@@ -1,0 +1,272 @@
+package com.lifeanchor.app
+
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.media.MediaPlayer
+import android.media.MediaRecorder
+import android.os.Build
+import android.os.Bundle
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
+import android.speech.tts.TextToSpeech
+import java.io.File
+import java.util.Locale
+import java.util.UUID
+
+class VoiceController(private val activity: MainActivity) {
+    private var permissionAction: (() -> Unit)? = null
+    private var permissionDenied: (() -> Unit)? = null
+    private var recognizer: SpeechRecognizer? = null
+    private var recorder: MediaRecorder? = null
+    private var recordingFile: File? = null
+    private var recordingResult: ((File?) -> Unit)? = null
+    private var player: MediaPlayer? = null
+    private var ttsReady = false
+    private val tts = TextToSpeech(activity) { ttsReady = it == TextToSpeech.SUCCESS }
+
+    val recording: Boolean get() = recorder != null
+    val listening: Boolean get() = recognizer != null
+    val canRecognize: Boolean get() =
+        Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(activity)
+    val canRequestLanguageDetection: Boolean get() = Build.VERSION.SDK_INT >= 34 && canRecognize
+
+    private fun microphone(
+        language: Language, explanation: String, allowed: () -> Unit, denied: () -> Unit,
+        skipped: () -> Unit = {},
+    ) {
+        if (activity.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            allowed()
+        } else {
+            val hindi = language == Language.HINDI
+            activity.confirmAction(
+                title = if (hindi) "माइक्रोफ़ोन का उपयोग करें?" else "Use the microphone?",
+                message = explanation,
+                accept = if (hindi) "आगे बढ़ें" else "Continue",
+                cancel = if (hindi) "अभी नहीं" else "Not now",
+                onCancel = skipped,
+            ) {
+                permissionAction = allowed
+                permissionDenied = denied
+                activity.requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), PERMISSION)
+            }
+        }
+    }
+
+    fun permissionResult(granted: Boolean) {
+        val action = if (granted) permissionAction else permissionDenied
+        cancelPendingPermission()
+        action?.invoke()
+    }
+
+    fun cancelPendingPermission() {
+        permissionAction = null
+        permissionDenied = null
+    }
+
+    fun listen(preferred: Language, mode: SpeechMode, status: (String) -> Unit, result: (String, Language) -> Unit) {
+        if (Build.VERSION.SDK_INT < 31 || !canRecognize) {
+            status("On-device speech isn’t available on this phone. You can type instead.")
+            return
+        }
+        val language = mode.fixedLanguage ?: preferred
+        val automatic = mode == SpeechMode.AUTOMATIC && canRequestLanguageDetection
+        val explanation = if (language == Language.HINDI) {
+            "Android माइक्रोफ़ोन की अनुमति माँगेगा। आपकी आवाज़ इसी फ़ोन पर समझी जाएगी। आप सवाल लिख भी सकते हैं।"
+        } else {
+            "Android will ask for microphone access. Life Anchor understands your words on this phone. You can also type."
+        }
+        microphone(language, explanation, {
+            stopPlayback()
+            tts.stop()
+            cancelListening()
+            try {
+                val engine = SpeechRecognizer.createOnDeviceSpeechRecognizer(activity)
+                recognizer = engine
+                engine.setRecognitionListener(object : RecognitionListener {
+                    private var detectedTag: String? = null
+
+                    override fun onReadyForSpeech(params: Bundle?) { status("Listening…") }
+                    override fun onBeginningOfSpeech() = Unit
+                    override fun onRmsChanged(rmsdB: Float) = Unit
+                    override fun onBufferReceived(buffer: ByteArray?) = Unit
+                    override fun onEndOfSpeech() { status("Checking your words…") }
+                    override fun onPartialResults(partialResults: Bundle?) = Unit
+                    override fun onEvent(eventType: Int, params: Bundle?) = Unit
+                    override fun onLanguageDetection(results: Bundle) {
+                        if (!automatic || recognizer !== engine) return
+                        if (results.getInt(SpeechRecognizer.LANGUAGE_DETECTION_CONFIDENCE_LEVEL) >=
+                            SpeechRecognizer.LANGUAGE_DETECTION_CONFIDENCE_LEVEL_CONFIDENT) {
+                            detectedTag = results.getString(SpeechRecognizer.DETECTED_LANGUAGE)
+                        }
+                    }
+                    override fun onError(error: Int) {
+                        if (recognizer !== engine) return
+                        cancelListening()
+                        status(when (error) {
+                            SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Microphone access was denied. You can type instead."
+                            SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED, SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE ->
+                                if (automatic) {
+                                    "Automatic listening needs English and Hindi offline speech models. Pick one language in Settings or type instead."
+                                } else "This language needs an offline speech model on your phone. You can type instead."
+                            SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "I didn’t hear a question. Please try again."
+                            else -> "On-device speech couldn’t finish. Try again or type instead."
+                        })
+                    }
+                    override fun onResults(results: Bundle?) {
+                        if (recognizer !== engine) return
+                        val words = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
+                        cancelListening()
+                        if (words.isBlank()) {
+                            status("I didn’t hear a question. Please try again.")
+                        } else {
+                            result(words, if (automatic) speechLanguage(detectedTag, words, language) else language)
+                        }
+                    }
+                })
+                status("Opening the microphone…")
+                val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE, language.tag)
+                    .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+                    .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+                if (automatic && Build.VERSION.SDK_INT >= 34) {
+                    val languages = ArrayList(Language.entries.map(Language::tag))
+                    intent.putExtra(RecognizerIntent.EXTRA_ENABLE_LANGUAGE_DETECTION, true)
+                        .putExtra(RecognizerIntent.EXTRA_ENABLE_LANGUAGE_SWITCH, RecognizerIntent.LANGUAGE_SWITCH_BALANCED)
+                        .putStringArrayListExtra(RecognizerIntent.EXTRA_LANGUAGE_DETECTION_ALLOWED_LANGUAGES, languages)
+                        .putStringArrayListExtra(RecognizerIntent.EXTRA_LANGUAGE_SWITCH_ALLOWED_LANGUAGES, languages)
+                }
+                engine.startListening(intent)
+            } catch (_: RuntimeException) {
+                cancelListening()
+                status("On-device speech couldn’t open. You can type instead.")
+            }
+        }, { status("Microphone access was denied. You can type instead.") })
+    }
+
+    fun cancelListening() {
+        val engine = recognizer
+        recognizer = null
+        engine?.cancel()
+        engine?.destroy()
+    }
+
+    fun speak(text: String, language: Language, status: (String) -> Unit) {
+        stopPlayback()
+        if (!ttsReady) {
+            status("The local voice isn’t ready. The text is still available.")
+            return
+        }
+        val locale = Locale.forLanguageTag(language.tag)
+        val voice = tts.voices.orEmpty().filter {
+            !it.isNetworkConnectionRequired && it.locale.language == locale.language && "notInstalled" !in it.features.orEmpty()
+        }.maxWithOrNull(compareBy({ it.locale == locale }, { it.quality }))
+        if (voice == null) {
+            status("No offline ${if (language == Language.HINDI) "Hindi" else "English"} voice is installed.")
+            return
+        }
+        tts.voice = voice
+        tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, UUID.randomUUID().toString())
+    }
+
+    fun play(file: File, status: (String) -> Unit) {
+        stopPlayback()
+        val media = MediaPlayer()
+        player = media
+        try {
+            media.setDataSource(file.absolutePath)
+            media.setOnPreparedListener { it.start() }
+            media.setOnCompletionListener { stopPlayback() }
+            media.setOnErrorListener { _, _, _ ->
+                stopPlayback()
+                status("This recording couldn’t be played.")
+                true
+            }
+            media.prepareAsync()
+        } catch (_: Exception) {
+            stopPlayback()
+            status("This recording couldn’t be played.")
+        }
+    }
+
+    fun record(status: (String) -> Unit, result: (File?) -> Unit) {
+        if (recording) return
+        microphone(Language.ENGLISH, "Android will ask for microphone access. This recording will stay on this phone.", {
+            stopPlayback()
+            cancelListening()
+            val file = File.createTempFile("step-", ".m4a", activity.cacheDir)
+            @Suppress("DEPRECATION")
+            val engine = if (Build.VERSION.SDK_INT >= 31) MediaRecorder(activity) else MediaRecorder()
+            try {
+                engine.setAudioSource(MediaRecorder.AudioSource.MIC)
+                engine.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+                engine.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+                engine.setMaxDuration(20_000)
+                engine.setOutputFile(file.absolutePath)
+                engine.setOnInfoListener { _, code, _ ->
+                    if (code == MediaRecorder.MEDIA_RECORDER_INFO_MAX_DURATION_REACHED) finishRecording()
+                }
+                engine.prepare()
+                engine.start()
+                recorder = engine
+                recordingFile = file
+                recordingResult = result
+                status("Recording this step…")
+            } catch (_: Exception) {
+                engine.release()
+                file.delete()
+                status("Couldn’t start the recording. Check the microphone permission.")
+                result(null)
+            }
+        }, {
+            status("Microphone access was denied.")
+            result(null)
+        }, {
+            status("Recording canceled.")
+            result(null)
+        })
+    }
+
+    fun finishRecording() {
+        val engine = recorder ?: return
+        val file = recordingFile
+        val callback = recordingResult
+        recorder = null
+        recordingFile = null
+        recordingResult = null
+        val saved = runCatching { engine.stop() }.isSuccess && file != null && file.length() > 0
+        engine.release()
+        if (!saved) file?.delete()
+        callback?.invoke(file?.takeIf { saved })
+    }
+
+    fun cancelRecording() {
+        val engine = recorder ?: return
+        val callback = recordingResult
+        recorder = null
+        recordingResult = null
+        runCatching { engine.stop() }
+        engine.release()
+        recordingFile?.delete()
+        recordingFile = null
+        callback?.invoke(null)
+    }
+
+    fun stopPlayback() {
+        tts.stop()
+        player?.release()
+        player = null
+    }
+
+    fun close() {
+        cancelPendingPermission()
+        cancelListening()
+        cancelRecording()
+        stopPlayback()
+        tts.shutdown()
+    }
+
+    companion object { const val PERMISSION = 41 }
+}

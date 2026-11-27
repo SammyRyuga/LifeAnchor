@@ -1,0 +1,7 @@
+services:
+  - type: web
+    name: life-anchor
+    runtime: static
+    buildCommand: 'test -s site/index.html && test -s site/product.css && test -s site/demo-links.js'
+    staticPublishPath: ./site
+    autoDeployTrigger: 'off'

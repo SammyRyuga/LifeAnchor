@@ -5,12 +5,16 @@ import { speak, speechStatus, transcribe } from './speech.mjs';
 
 const store = openLunchStore(process.env.DATA_DIR || '/data');
 const staticFiles = new Map([
-  ['/', ['index.html', 'text/html; charset=utf-8']],
-  ['/priya', ['priya.html', 'text/html; charset=utf-8']],
-  ['/asha.js', ['asha.js', 'text/javascript; charset=utf-8']],
-  ['/priya.js', ['priya.js', 'text/javascript; charset=utf-8']],
-  ['/shared.js', ['shared.js', 'text/javascript; charset=utf-8']],
-  ['/styles.css', ['styles.css', 'text/css; charset=utf-8']],
+  ['/', ['../site/index.html', 'text/html; charset=utf-8']],
+  ['/product.css', ['../site/product.css', 'text/css; charset=utf-8']],
+  ['/demo-links.js', ['../site/demo-links.js', 'text/javascript; charset=utf-8']],
+  ['/favicon.svg', ['../site/favicon.svg', 'image/svg+xml']],
+  ['/demo', ['public/index.html', 'text/html; charset=utf-8']],
+  ['/priya', ['public/priya.html', 'text/html; charset=utf-8']],
+  ['/asha.js', ['public/asha.js', 'text/javascript; charset=utf-8']],
+  ['/priya.js', ['public/priya.js', 'text/javascript; charset=utf-8']],
+  ['/shared.js', ['public/shared.js', 'text/javascript; charset=utf-8']],
+  ['/styles.css', ['public/styles.css', 'text/css; charset=utf-8']],
 ]);
 
 function send(response, status, body, type = 'application/json; charset=utf-8') {
@@ -71,7 +75,7 @@ async function route(request, response) {
   const file = staticFiles.get(url);
   if (method === 'GET' && file) {
     const [path, type] = file;
-    const body = await readFile(new URL(`./public/${path}`, import.meta.url));
+    const body = await readFile(new URL(path, import.meta.url));
     return send(response, 200, body, type);
   }
   if (method === 'GET' && url === '/api/speech-status') {

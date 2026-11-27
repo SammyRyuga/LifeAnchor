@@ -1,0 +1,245 @@
+package com.lifeanchor.app
+
+import android.content.Context
+import android.content.res.ColorStateList
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.ColorFilter
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.PixelFormat
+import android.graphics.Typeface
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
+import android.graphics.drawable.RippleDrawable
+import android.os.Build
+import android.text.InputType
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.Button
+import android.widget.EditText
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+
+object Palette {
+    val paper = Color.rgb(246, 242, 229)
+    val surface = Color.rgb(255, 253, 244)
+    val ink = Color.rgb(33, 39, 31)
+    val quiet = Color.rgb(65, 79, 64)
+    val mint = Color.rgb(185, 233, 162)
+    val yellow = Color.rgb(255, 219, 117)
+    val lavender = Color.rgb(233, 224, 249)
+    val blue = Color.rgb(217, 238, 245)
+    val focus = Color.rgb(24, 89, 165)
+}
+
+enum class Tone { MIC, PRIMARY, SECONDARY, TEXT, LAVENDER, BLUE }
+
+fun Context.dp(value: Int): Int = (value * resources.displayMetrics.density + .5f).toInt()
+
+fun Context.surface(fill: Int, border: Int = Palette.ink, thickness: Int = 2): GradientDrawable =
+    GradientDrawable().apply {
+        setColor(fill)
+        cornerRadius = dp(11).toFloat()
+        setStroke(dp(thickness), border)
+    }
+
+private fun Context.stampedSurface(fill: Int, offset: Int): Drawable = LayerDrawable(arrayOf(
+    surface(Palette.ink),
+    surface(fill),
+)).apply {
+    val depth = dp(offset)
+    setLayerInset(0, depth, depth, 0, 0)
+    setLayerInset(1, 0, 0, depth, depth)
+}
+
+class PaperTexture(private val context: Context) : Drawable() {
+    private val grain = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(22, 33, 39, 31) }
+
+    override fun draw(canvas: Canvas) {
+        canvas.drawColor(Palette.paper)
+        val step = context.dp(17)
+        for (y in bounds.top + step / 2 until bounds.bottom step step) {
+            for (x in bounds.left + step / 2 until bounds.right step step) {
+                canvas.drawCircle(x.toFloat(), y.toFloat(), context.dp(1) / 1.35f, grain)
+            }
+        }
+    }
+
+    override fun setAlpha(alpha: Int) { grain.alpha = alpha.coerceAtMost(22) }
+    override fun setColorFilter(colorFilter: ColorFilter?) { grain.colorFilter = colorFilter }
+    @Deprecated("Drawable pixel format remains required for platform compatibility.")
+    override fun getOpacity(): Int = PixelFormat.OPAQUE
+}
+
+class NavigationIcon(private val target: Screen) : Drawable() {
+    private val pen = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Palette.ink
+        style = Paint.Style.STROKE
+        strokeWidth = 1.7f
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
+    }
+
+    override fun draw(canvas: Canvas) {
+        canvas.save()
+        canvas.translate(bounds.left.toFloat(), bounds.top.toFloat())
+        canvas.scale(bounds.width() / 24f, bounds.height() / 24f)
+        when (target) {
+            Screen.HOME -> canvas.drawPath(Path().apply {
+                moveTo(4f, 11f); lineTo(12f, 4f); lineTo(20f, 11f)
+                lineTo(20f, 20f); lineTo(15f, 20f); lineTo(15f, 14f)
+                lineTo(9f, 14f); lineTo(9f, 20f); lineTo(4f, 20f); close()
+            }, pen)
+            Screen.REMEMBER -> {
+                canvas.drawRoundRect(5f, 4f, 19f, 20f, 2f, 2f, pen)
+                canvas.drawLine(9f, 9f, 15f, 9f, pen)
+                canvas.drawLine(9f, 13f, 15f, 13f, pen)
+                canvas.drawLine(9f, 16f, 12f, 16f, pen)
+            }
+            Screen.DAY -> {
+                canvas.drawRoundRect(4f, 6f, 20f, 20f, 2f, 2f, pen)
+                canvas.drawLine(8f, 4f, 8f, 8f, pen)
+                canvas.drawLine(16f, 4f, 16f, 8f, pen)
+                canvas.drawLine(4f, 11f, 20f, 11f, pen)
+                canvas.drawCircle(12f, 16f, 1.25f, pen)
+            }
+            Screen.GUIDE_LIST -> {
+                canvas.drawPath(Path().apply {
+                    moveTo(5f, 19f); lineTo(5f, 15f); lineTo(10f, 15f)
+                    lineTo(10f, 11f); lineTo(15f, 11f); lineTo(15f, 7f); lineTo(19f, 7f)
+                    moveTo(16f, 4f); lineTo(19f, 7f); lineTo(16f, 10f)
+                }, pen)
+            }
+            else -> Unit
+        }
+        canvas.restore()
+    }
+
+    override fun setAlpha(alpha: Int) { pen.alpha = alpha }
+    override fun setColorFilter(colorFilter: ColorFilter?) { pen.colorFilter = colorFilter }
+    @Deprecated("Drawable pixel format remains required for platform compatibility.")
+    override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
+}
+
+private fun LinearLayout.typeLine(text: String, size: Float, bold: Boolean = false, color: Int = Palette.ink): TextView =
+    TextView(context).apply {
+        this.text = text
+        textSize = size
+        setTextColor(color)
+        if (bold) setTypeface(Typeface.create("sans-serif", Typeface.BOLD))
+        setLineSpacing(context.dp(2).toFloat(), 1f)
+        addView(this, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+    }
+
+fun LinearLayout.heading(text: String): TextView = typeLine(text, if ((tag as? String) == "card") 23f else 33f, true)
+    .apply { if (Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true }
+
+fun LinearLayout.eyebrow(text: String): TextView = typeLine(text, 15f, true, Palette.quiet)
+fun LinearLayout.copy(text: String): TextView = typeLine(text, 17f)
+fun LinearLayout.status(text: String = ""): TextView = typeLine(text, 15f, color = Palette.quiet).apply {
+    accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+}
+
+fun LinearLayout.illustration(resource: Int, size: Int = 72) {
+    addView(ImageView(context).apply {
+        setImageResource(resource)
+        scaleType = ImageView.ScaleType.FIT_CENTER
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+    }, LinearLayout.LayoutParams(context.dp(size), context.dp(size)))
+}
+
+fun LinearLayout.illustratedHeading(text: String, resource: Int) {
+    val configuration = resources.configuration
+    if (configuration.screenWidthDp < 340 || configuration.fontScale > 1.3f) {
+        heading(text)
+        return
+    }
+    val row = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
+    addView(row)
+    row.heading(text).layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+    row.illustration(resource)
+}
+
+fun LinearLayout.gap(dp: Int = 12) {
+    addView(View(context), LinearLayout.LayoutParams(1, context.dp(dp)))
+}
+
+fun LinearLayout.card(block: LinearLayout.() -> Unit): LinearLayout = LinearLayout(context).apply {
+    orientation = LinearLayout.VERTICAL
+    tag = "card"
+    background = context.stampedSurface(Palette.surface, 3)
+    setPadding(context.dp(15), context.dp(13), context.dp(15), context.dp(15))
+    val params = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+    params.topMargin = context.dp(12)
+    this@card.addView(this, params)
+    block()
+}
+
+fun LinearLayout.action(text: String, tone: Tone = Tone.SECONDARY, onClick: () -> Unit): Button {
+    val fill = when (tone) {
+        Tone.MIC -> Palette.yellow
+        Tone.PRIMARY -> Palette.mint
+        Tone.SECONDARY -> Palette.surface
+        Tone.TEXT -> Palette.paper
+        Tone.LAVENDER -> Palette.lavender
+        Tone.BLUE -> Palette.blue
+    }
+    return Button(context).apply {
+        this.text = text
+        isAllCaps = false
+        textSize = if (tone == Tone.MIC) 22f else 16f
+        setTypeface(Typeface.create("sans-serif", Typeface.BOLD))
+        setTextColor(Palette.ink)
+        gravity = Gravity.CENTER
+        minHeight = context.dp(if (tone == Tone.MIC) 68 else 50)
+        minimumHeight = minHeight
+        stateListAnimator = null
+        background = RippleDrawable(
+            ColorStateList.valueOf(0x261859A5),
+            if (tone == Tone.TEXT) context.surface(fill, thickness = 0)
+            else context.stampedSurface(fill, if (tone == Tone.MIC) 4 else 2),
+            null,
+        )
+        setPadding(context.dp(12), context.dp(7), context.dp(12), context.dp(7))
+        setOnClickListener { onClick() }
+        val params = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        params.topMargin = context.dp(8)
+        addView(this, params)
+    }
+}
+
+fun LinearLayout.field(
+    label: String, hint: String = "", initial: String = "", lines: Int = 1,
+    inputType: Int = InputType.TYPE_CLASS_TEXT,
+): EditText {
+    gap(11)
+    val fieldId = View.generateViewId()
+    typeLine(label, 16f, true).labelFor = fieldId
+    return EditText(context).apply {
+        id = fieldId
+        this.hint = hint
+        setText(initial)
+        setTextColor(Palette.ink)
+        setHintTextColor(Palette.quiet)
+        textSize = 17f
+        val flags = if (lines > 1) InputType.TYPE_TEXT_FLAG_MULTI_LINE else 0
+        this.inputType = inputType or flags
+        if (lines > 1) {
+            minLines = lines
+            gravity = Gravity.TOP or Gravity.START
+        } else {
+            setSingleLine(true)
+        }
+        minHeight = context.dp(48)
+        background = context.surface(Palette.surface)
+        setPadding(context.dp(11), context.dp(8), context.dp(11), context.dp(8))
+        setOnFocusChangeListener { _, focused -> background = context.surface(Palette.surface, if (focused) Palette.focus else Palette.ink) }
+        val params = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        params.topMargin = context.dp(5)
+        addView(this, params)
+    }
+}

@@ -1,6 +1,6 @@
 # Life Anchor · Round 2
 
-A local, English voice prototype for two fictional people, Asha and Priya.
+A voice-first Android companion with a local browser demo for two fictional people, Asha and Priya.
 
 ## Run locally
 
@@ -10,7 +10,7 @@ With Docker running, open a terminal in this directory and run the root `docker-
 docker compose up
 ```
 
-Open [Asha’s view](http://localhost:3000) in Chrome. The first run builds the containers and downloads the public English speech model. Asha’s screen and typing are available while voice loads. **Ask aloud** enables when voice is ready. The app runs without a `.env` file, credentials, or cloud speech services.
+Open [the product page](http://localhost:3000) or go directly to [Asha’s browser demo](http://localhost:3000/demo) in Chrome. The first run builds the containers and downloads the public English speech model. Asha’s screen and typing are available while voice loads. **Ask aloud** enables when voice is ready. The app runs without a `.env` file, credentials, or cloud speech services.
 
 A first run starts with an empty fictional workspace. To repeat from an empty workspace, stop the current containers with `docker compose stop`, then run `docker compose -p lifeanchor-judge up` with a fresh project name. Each project has its own data volume.
 
@@ -28,6 +28,12 @@ A first run starts with an empty fictional workspace. To repeat from an empty wo
 Turn off **Speak replies automatically** for text and screen-reader use. **Listen again** still plays the answer on demand.
 
 Microphone audio goes only to the local containers for conversion and transcription. [whisper.cpp](https://github.com/ggml-org/whisper.cpp/tree/v1.7.6) transcribes it and eSpeak NG generates the spoken response. The Docker volume stores the shared lunch question, reply, and their timestamps. Asha and Priya are two roles in one shared local workspace. Use fictional data in both views.
+
+## Android preview
+
+The Kotlin app includes Asha’s voice home, saved memories, daily timeline and routines, plus Priya’s local family workspace. See the [Android build and installation guide](docs/android.md).
+
+The [connected Android setup](docs/backend.md) covers the optional Supabase connection for sharing lunch requests across Asha and Priya accounts.
 
 ## Repeat the clean-start browser test
 
@@ -62,5 +68,7 @@ On 28 November 2026, a separate copy built from the root Compose file using cach
 | Accessibility | Keyboard controls retained or restored focus through cancellation, consent, and reply. The speech preference survived a reload, and on-demand playback worked. Both views fit at 320 and 390 CSS pixels and at Chrome’s native 200% zoom. The receipt reveal was disabled with reduced motion. |
 
 Physical microphone capture, listening through speakers, and a live screen-reader walkthrough remain unverified. The browser suite uses synthetic audio and checks that Chrome completes playback.
+
+The updated product page and both demo views fit in Chrome at 320, 390, 800 and 1280 CSS pixels and at 200% zoom. A separate typed two-tab run passed decline, consent, Priya’s attributed reply and persistence after reloading both tabs. PostgreSQL checks passed for household isolation, role permissions, consent, future-time rejection and duplicate replies using a local Auth stub.
 
 [Original product brief](docs/original-brief.md)

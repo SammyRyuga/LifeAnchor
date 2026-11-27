@@ -6,9 +6,10 @@ import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium } from 'playwright-core';
 
-const project = 'lifeanchor-check';
+const project = process.env.LIFEANCHOR_TEST_PROJECT || 'lifeanchor-check';
 const projectDirectory = join(import.meta.dirname, '..');
 const origin = process.env.LIFEANCHOR_TEST_ORIGIN || 'http://localhost:3000';
+const demo = origin + '/demo';
 const composeFiles = process.env.LIFEANCHOR_TEST_OVERRIDE
   ? ['-f', 'docker-compose.yml', '-f', process.env.LIFEANCHOR_TEST_OVERRIDE] : [];
 const evidenceDirectory = process.env.LIFEANCHOR_TEST_EVIDENCE;
@@ -98,7 +99,7 @@ async function checkNativeZoom() {
     await settings.goto('chrome://settings/appearance');
     const asha = await profile.newPage();
     const priya = await profile.newPage();
-    await asha.goto(origin);
+    await asha.goto(demo);
     await priya.goto(origin + '/priya');
     await text(asha, '#source-name', /^Reported by Priya$/);
     await text(priya, '#saved-reply', /Reply saved/);
@@ -180,7 +181,7 @@ try {
   const context = await browser.newContext({ locale: 'en-US' });
   await context.grantPermissions(['microphone'], { origin });
   const asha = await context.newPage();
-  await asha.goto(origin);
+  await asha.goto(demo);
   await text(asha, '#page-title', /Check today’s lunch/);
   await text(asha, '#voice-status', /Local voice is unavailable/);
   assert.ok(await asha.getByRole('button', { name: 'Ask aloud' }).isDisabled());
@@ -214,7 +215,7 @@ try {
     permission: { name: 'microphone' }, setting: 'denied', origin, browserContextId: deniedId,
   });
   const denied = await deniedContext.newPage();
-  await denied.goto(origin);
+  await denied.goto(demo);
   await until(() => denied.getByRole('button', { name: 'Ask aloud' }).isEnabled(), 'denied tab readiness');
   await activate(denied, '#mic');
   await text(denied, '#mic-status', /Microphone access was denied/);

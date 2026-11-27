@@ -33,5 +33,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg espeak-n
     && mkdir /data && chown node:node /data
 WORKDIR /app
 COPY app/ ./
+COPY site/ /site/
 USER node
 CMD ["node", "server.mjs"]

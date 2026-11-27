@@ -1,0 +1,224 @@
+package com.lifeanchor.app
+
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+import java.time.format.ResolverStyle
+import java.util.Locale
+
+enum class Language(val tag: String) { ENGLISH("en-IN"), HINDI("hi-IN") }
+enum class SpeechMode(val fixedLanguage: Language?) { AUTOMATIC(null), ENGLISH(Language.ENGLISH), HINDI(Language.HINDI) }
+
+fun speechLanguage(tag: String?, transcript: String, fallback: Language): Language {
+    if (transcript.any { it in '\u0900'..'\u097f' }) return Language.HINDI
+    val detected = Locale.forLanguageTag(tag.orEmpty()).language
+    return Language.entries.firstOrNull { Locale.forLanguageTag(it.tag).language == detected } ?: fallback
+}
+enum class Category(val label: String) { OBJECT("Object"), PERSON("Person"), PLACE("Place") }
+enum class EventType(val label: String) {
+    BREAKFAST("Breakfast"), LUNCH("Lunch"), DINNER("Dinner"), APPOINTMENT("Appointment"), ACTIVITY("Activity")
+}
+
+data class Memory(
+    val id: String, val category: Category, val name: String, val detail: String,
+    val aliases: List<String>, val expires: String?, val recordedAt: Long, val author: String = "Priya",
+)
+data class DayEvent(
+    val id: String, val type: EventType, val title: String, val day: String, val time: String,
+    val recordedAt: Long, val author: String = "Priya",
+)
+data class RoutineStep(val words: String, val audio: String? = null)
+data class Routine(
+    val id: String, val name: String, val aliases: List<String>, val steps: List<RoutineStep>,
+    val recordedAt: Long, val author: String = "Priya",
+)
+data class Progress(val routineId: String, val index: Int, val paused: Boolean)
+data class Question(
+    val id: String, val key: String, val text: String, val day: String, val askedAt: Long,
+    val reply: String? = null, val replyAt: Long? = null, val author: String = "Priya",
+    val lunchTime: String? = null, val unconfirmed: Boolean = false,
+)
+data class Source(val name: String, val at: Long)
+data class Answer(
+    val message: String, val source: Source? = null, val shareKey: String? = null,
+    val routineId: String? = null,
+)
+
+private fun String.matchesKey(other: String) = normalized(this) == normalized(other)
+
+fun normalized(text: String): String = text.lowercase(Locale.ROOT)
+    .replace(Regex("[^\\p{L}\\p{M}\\p{N}]+"), " ").trim()
+
+private val mealQuestion = Regex("^(?:(?:did i (?:already )?(?:have|eat)|have i (?:already )?(?:had|eaten)) (?:my )?(breakfast|lunch|dinner)|what time (?:was |did i (?:have|eat) )(breakfast|lunch|dinner))(?: today)?$")
+
+private fun mealAskedAbout(q: String): EventType? {
+    val meal = mealQuestion.matchEntire(q)?.groupValues?.drop(1)?.firstOrNull { it.isNotBlank() }
+    return when {
+        meal != null -> EventType.valueOf(meal.uppercase(Locale.ROOT))
+        q in setOf("क्या मैंने आज दोपहर का खाना खाया", "क्या मैंने दोपहर का खाना खाया", "क्या मैंने आज खाना खाया", "मैंने दोपहर का खाना कितने बजे खाया", "दोपहर का खाना कितने बजे था") -> EventType.LUNCH
+        q in setOf("क्या मैंने आज नाश्ता किया", "क्या मैंने नाश्ता किया") -> EventType.BREAKFAST
+        q in setOf("क्या मैंने आज रात का खाना खाया", "क्या मैंने रात का खाना खाया") -> EventType.DINNER
+        else -> null
+    }
+}
+
+fun isLunchQuestion(text: String): Boolean = mealAskedAbout(normalized(text)) == EventType.LUNCH
+
+fun isMedication(text: String): Boolean = Regex(
+    "\\b(medicines?|medications?|pills?|doses?|tablets?|insulin|prescription)\\b|दवा|दवाई|गोली|खुराक",
+    RegexOption.IGNORE_CASE,
+).containsMatchIn(text)
+
+private val timeParser = DateTimeFormatter.ofPattern("HH:mm").withResolverStyle(ResolverStyle.STRICT)
+
+fun timeOrNull(value: String): LocalTime? =
+    runCatching { LocalTime.parse(value.trim(), timeParser) }.getOrNull()
+
+fun eventError(event: DayEvent, today: LocalDate, now: LocalTime): String? {
+    val date = runCatching { LocalDate.parse(event.day) }.getOrNull() ?: return "Enter a date as YYYY-MM-DD."
+    val hour = timeOrNull(event.time) ?: return "Enter a valid time in 24-hour HH:MM format."
+    if (event.title.isBlank() || isMedication(event.title)) return "Enter a non-medical activity."
+    if (event.type != EventType.APPOINTMENT && (date > today || (date == today && hour > now.withSecond(0).withNano(0)))) {
+        return "A completed activity needs a date and time that have already passed."
+    }
+    return null
+}
+
+fun timeLabel(time: String, language: Language = Language.ENGLISH): String =
+    timeOrNull(time)?.format(DateTimeFormatter.ofPattern("h:mm a", Locale.forLanguageTag(language.tag))) ?: time
+
+fun guideSteps(text: String): List<String> = text.trim().split(
+    Regex("[\\r\\n]+|[.!?।]+\\s*|[;,]\\s+|\\s+(?:and then|then|next|फिर)\\s+", RegexOption.IGNORE_CASE),
+).map { it.trim().replace(Regex("^(?:step\\s+)?[0-9]+[.)]?\\s+|^(?:first|then|next)[,:]?\\s+", RegexOption.IGNORE_CASE), "") }
+    .filter { it.isNotBlank() && it.lowercase(Locale.ROOT) !in setOf("first", "then", "next") }
+
+data class ActivityDraft(val type: EventType, val title: String, val time: String)
+
+fun activityDrafts(text: String): List<ActivityDraft> {
+    val clauses = text.split(Regex("[.;।]+|\\s+and\\s+(?:has|had|ate|finished|will)\\s+", RegexOption.IGNORE_CASE))
+    return clauses.mapNotNull { clause ->
+        val normalized = normalized(clause)
+        val type = when {
+            isMedication(clause) -> return@mapNotNull null
+            Regex("\\bbreakfast\\b|नाश्ता").containsMatchIn(normalized) -> EventType.BREAKFAST
+            Regex("\\blunch\\b|दोपहर का खाना").containsMatchIn(normalized) -> EventType.LUNCH
+            Regex("\\bdinner\\b|रात का खाना").containsMatchIn(normalized) -> EventType.DINNER
+            Regex("\\bappointment\\b|मुलाकात").containsMatchIn(normalized) -> EventType.APPOINTMENT
+            else -> return@mapNotNull null
+        }
+        if (Regex("\\b(?:not|no|might|maybe|missed|skipped|unsure|didn)\\b|नहीं|शायद").containsMatchIn(normalized)) {
+            return@mapNotNull null
+        }
+        val absoluteTime = Regex("\\b([01]?[0-9]|2[0-3]):([0-5][0-9])(?:\\s*([ap])\\.?m\\.?)?", RegexOption.IGNORE_CASE)
+            .find(clause)?.let { match ->
+                val hour = match.groupValues[1].toInt()
+                val marker = match.groupValues[3].lowercase(Locale.ROOT)
+                if (marker.isNotBlank() && hour !in 1..12) "" else
+                    "%02d:%s".format(Locale.ROOT, if (marker.isEmpty()) hour else hour % 12 + if (marker == "p") 12 else 0, match.groupValues[2])
+            }
+        val hourWords = listOf("one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve")
+        val withMeridiem = Regex("\\b(\\d{1,2}|${hourWords.joinToString("|")})\\s*([ap])\\.?m\\.?", RegexOption.IGNORE_CASE)
+            .find(clause)?.let { match ->
+                val word = match.groupValues[1].lowercase(Locale.ROOT)
+                val hour = word.toIntOrNull() ?: (hourWords.indexOf(word) + 1)
+                if (hour !in 1..12) "" else "%02d:00".format(Locale.ROOT, hour % 12 + if (match.groupValues[2].equals("p", true)) 12 else 0)
+            }
+        ActivityDraft(type, type.label, absoluteTime ?: withMeridiem.orEmpty())
+    }
+}
+
+fun answerQuestion(
+    text: String, language: Language, today: LocalDate, memories: List<Memory>,
+    events: List<DayEvent>, routines: List<Routine>, questions: List<Question>,
+): Answer {
+    val q = normalized(text)
+    fun choose(en: String, hi: String) = if (language == Language.HINDI) hi else en
+    if (q.isBlank()) return Answer(choose("I didn’t hear a question.", "मुझे कोई सवाल सुनाई नहीं दिया।"))
+    if (isMedication(q)) return Answer(choose(
+        "Life Anchor handles everyday memories, activities, and routines.",
+        "लाइफ एंकर रोज़मर्रा की यादों, गतिविधियों और दिनचर्या के लिए है।",
+    ))
+    val date = today.toString()
+    fun existingReply(key: String): Answer? {
+        val saved = questions.lastOrNull { it.day == date && it.key == key } ?: return null
+        val repliedAt = saved.replyAt ?: return Answer(choose(
+            "Your question is waiting for Priya.", "आपका सवाल प्रिया के जवाब का इंतज़ार कर रहा है।",
+        ))
+        val source = Source(saved.author, repliedAt)
+        if (saved.unconfirmed) return Answer(choose(
+            "${saved.author} couldn’t confirm this.", "${saved.author} इसकी पुष्टि नहीं कर सकीं।",
+        ), source)
+        if (saved.lunchTime != null) return Answer(choose(
+            "${saved.author} recorded that you had lunch at ${timeLabel(saved.lunchTime)}.",
+            "${saved.author} ने दर्ज किया कि आपने ${timeLabel(saved.lunchTime, language)} बजे दोपहर का खाना खाया।",
+        ), source)
+        return Answer(saved.reply.orEmpty(), source)
+    }
+    fun unknown(key: String, en: String, hi: String) = existingReply(key) ?: Answer(choose(en, hi), shareKey = key)
+
+    val routineName = Regex("^guide me through (.+)$|^(.+) की दिनचर्या$").matchEntire(q)?.groupValues
+        ?.drop(1)?.firstOrNull { it.isNotBlank() }
+    if (routineName != null || q in setOf("help me get ready", "मुझे तैयार होने में मदद करो", "तैयार होने में मदद करें")) {
+        val key = routineName ?: "get ready"
+        val routine = routines.firstOrNull { it.name.matchesKey(key) || it.aliases.any { alias -> alias.matchesKey(key) } }
+        if (routine != null) return Answer(choose("Let’s open ${routine.name}.", "${routine.name} खोलते हैं।"), routineId = routine.id)
+        return Answer(choose("I don’t have that routine saved.", "यह दिनचर्या सहेजी नहीं गई है।"))
+    }
+
+    val mealType = mealAskedAbout(q)
+    if (mealType != null) {
+        val key = "meal:" + mealType.name
+        existingReply(key)?.let { return it }
+        val matches = events.filter { it.type == mealType && it.day == date }
+        val mealName = mealType.label.lowercase(Locale.ROOT)
+        val hindiMeal = when (mealType) {
+            EventType.BREAKFAST -> "नाश्ता"
+            EventType.LUNCH -> "दोपहर का खाना"
+            else -> "रात का खाना"
+        }
+        if (matches.map { it.time }.distinct().size > 1) return unknown(
+            key, "I found different times for $mealName. Would you like me to ask Priya?",
+            "$hindiMeal के अलग-अलग समय दर्ज हैं। क्या मैं प्रिया से पूछूँ?",
+        )
+        val event = matches.maxByOrNull { it.recordedAt }
+        if (event != null) return Answer(choose(
+            "${event.author} recorded that you had $mealName at ${timeLabel(event.time)}.",
+            "${event.author} ने दर्ज किया कि आपने ${timeLabel(event.time, language)} बजे $hindiMeal लिया।",
+        ), Source(event.author, event.recordedAt))
+        return unknown(key, "I don’t have a $mealName record for today. Would you like me to ask Priya?",
+            "आज के $hindiMeal का कोई रिकॉर्ड नहीं है। क्या मैं प्रिया से पूछूँ?")
+    }
+
+    if (q in setOf("what are my appointments", "what appointments do i have today", "do i have an appointment today",
+            "what is my next appointment", "next appointment", "आज मेरी कौन सी मुलाकात है", "मेरी आज की मुलाकातें")) {
+        val nextOnly = q.contains("next")
+        val candidates = events.filter { it.type == EventType.APPOINTMENT && if (nextOnly) it.day >= date else it.day == date }
+            .sortedWith(compareBy({ it.day }, { it.time }))
+        if (candidates.isEmpty()) return unknown("appointments", "I don’t have an appointment saved. Would you like me to ask Priya?",
+            "कोई मुलाकात दर्ज नहीं है। क्या मैं प्रिया से पूछूँ?")
+        return Answer(candidates.take(if (nextOnly) 1 else 3).joinToString(" ") {
+            choose("${it.title} at ${timeLabel(it.time)}, ${it.day}.", "${it.title} ${it.day} को ${timeLabel(it.time, language)} बजे।")
+        }, candidates.singleOrNull()?.let { Source(it.author, it.recordedAt) })
+    }
+
+    val match = Regex("^(?:where (?:is|are) (?:my |the )?|who (?:is|are) |tell me about )(.+)$").matchEntire(q)
+    val hindiMatch = Regex("^(?:(?:मेरा |मेरी |मेरे )?(.+?) (?:कहाँ|कहां|कौन) (?:है|हैं|हूँ))$").matchEntire(q)
+    val name = match?.groupValues?.get(1) ?: hindiMatch?.groupValues?.get(1)
+    if (name != null && !Regex("\\b(today|yesterday|tomorrow|before|after|and|or)\\b|आज|कल|पहले").containsMatchIn(name)) {
+        val allMatches = memories.filter { it.name.matchesKey(name) || it.aliases.any { alias -> alias.matchesKey(name) } }
+        val valid = allMatches.filter { it.expires == null || it.expires >= date }
+        val key = "memory:$name"
+        if (valid.map { normalized(it.detail) }.distinct().size > 1) return unknown(key,
+            "I found conflicting records. Would you like me to ask Priya?", "अलग-अलग जवाब दर्ज हैं। क्या मैं प्रिया से पूछूँ?")
+        val memory = valid.maxByOrNull { it.recordedAt }
+        if (memory != null) return Answer(memory.detail, Source(memory.author, memory.recordedAt))
+        if (allMatches.isNotEmpty()) return unknown(key, "That record has expired. Would you like a fresh answer from Priya?",
+            "वह रिकॉर्ड पुराना है। क्या मैं प्रिया से नया जवाब पूछूँ?")
+        return unknown(key, "I don’t have that saved. Would you like me to ask Priya?", "यह जानकारी दर्ज नहीं है। क्या मैं प्रिया से पूछूँ?")
+    }
+
+    return Answer(choose(
+        "Try asking about something saved, today’s lunch, an appointment, or a familiar routine.",
+        "किसी सहेजी हुई जानकारी, आज के खाने, मुलाकात या दिनचर्या के बारे में पूछें।",
+    ))
+}

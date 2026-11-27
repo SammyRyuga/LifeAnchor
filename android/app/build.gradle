@@ -1,0 +1,32 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+}
+
+android {
+    namespace 'com.lifeanchor.app'
+    compileSdk 36
+    buildFeatures { buildConfig true }
+    defaultConfig {
+        applicationId 'com.lifeanchor.app'
+        minSdk 26
+        targetSdk 36
+        versionCode 1
+        versionName '1.0.0'
+        buildConfigField 'String', 'LIFE_ANCHOR_URL', groovy.json.JsonOutput.toJson(
+            providers.environmentVariable('LIFEANCHOR_SUPABASE_URL').orElse('').get())
+        buildConfigField 'String', 'LIFE_ANCHOR_PUBLISHABLE_KEY', groovy.json.JsonOutput.toJson(
+            providers.environmentVariable('LIFEANCHOR_SUPABASE_PUBLISHABLE_KEY').orElse('').get())
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+    }
+}
+dependencies { testImplementation 'junit:junit:4.13.2' }

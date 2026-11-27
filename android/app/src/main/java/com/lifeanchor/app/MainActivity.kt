@@ -1,0 +1,280 @@
+package com.lifeanchor.app
+
+import android.app.Activity
+import android.app.Dialog
+import android.content.pm.PackageManager
+import android.graphics.Typeface
+import android.os.Build
+import android.os.Bundle
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.view.WindowInsets
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.FrameLayout
+import android.widget.TextView
+import android.widget.Button
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+enum class Screen {
+    HOME, REMEMBER, DAY, GUIDE_LIST, GUIDE_DETAIL, QUESTIONS,
+    FAMILY, FAMILY_LOCK, FAMILY_MEMORY, FAMILY_EVENTS, FAMILY_GUIDES, FAMILY_INBOX, CONNECTED, SHARED_LUNCH,
+    WELCOME, SIGN_IN, PROFILE, SETTINGS, ABOUT;
+
+    val isFamily: Boolean get() = name.startsWith("FAMILY")
+    val isEntry: Boolean get() = this == WELCOME || this == SIGN_IN
+}
+
+class MainActivity : Activity() {
+    lateinit var content: LinearLayout
+        private set
+    lateinit var store: LifeStore
+        private set
+    lateinit var voice: VoiceController
+        private set
+    lateinit var cloud: CloudLunch
+        private set
+    private var visible = false
+
+    var familyUnlocked = false
+    var lastQuestion = ""
+    var lastAnswer: Answer? = null
+    var lastAnswerLanguage: Language? = null
+    private var current = Screen.HOME
+    private var currentId: String? = null
+    internal var activePanel: Dialog? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        store = LifeStore(this)
+        voice = VoiceController(this)
+        cloud = CloudLunch.get(this)
+        if (Build.VERSION.SDK_INT >= 30) {
+            window.setDecorFitsSystemWindows(false)
+            window.insetsController?.setSystemBarsAppearance(
+                android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS,
+                android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS,
+            )
+        }
+        val restored = savedInstanceState?.getString("screen")?.let { runCatching { Screen.valueOf(it) }.getOrNull() }
+        val start = when {
+            cloud.role == CloudRole.PRIYA -> Screen.SHARED_LUNCH
+            cloud.role == CloudRole.ASHA -> Screen.HOME
+            !store.finishedOnboarding -> Screen.WELCOME
+            else -> Screen.HOME
+        }
+        navigate(restored ?: start, savedInstanceState?.getString("screenId"))
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putString("screen", current.name)
+        outState.putString("screenId", currentId)
+        super.onSaveInstanceState(outState)
+    }
+
+    fun today(): LocalDate = LocalDate.now(HOUSEHOLD_ZONE)
+    fun now(): LocalTime = LocalTime.now(HOUSEHOLD_ZONE)
+
+    fun showError(message: String) {
+        openPanel("Life Anchor") { dialog ->
+            copy(message)
+            action("OK", Tone.PRIMARY) { dialog.dismiss() }
+        }
+    }
+
+    fun speak(text: String, status: TextView, language: Language = store.language) {
+        if (visible) voice.speak(text, language) { status.text = it }
+    }
+
+    fun <T> cloudWork(status: TextView, work: () -> T, complete: (Result<T>) -> Unit) {
+        cloud.worker.execute {
+            val result = runCatching(work)
+            runOnUiThread {
+                if (!isDestroyed && status.isAttachedToWindow) complete(result)
+            }
+        }
+    }
+
+    fun navigate(screen: Screen, id: String? = null) {
+        activePanel?.dismiss()
+        voice.cancelPendingPermission()
+        voice.cancelListening()
+        voice.cancelRecording()
+        voice.stopPlayback()
+        if (!screen.isFamily) familyUnlocked = false
+        current = if (screen.isFamily && !familyUnlocked && screen != Screen.FAMILY_LOCK) Screen.FAMILY_LOCK else screen
+        currentId = id
+        renderShell()
+        when (current) {
+            Screen.HOME -> renderHome()
+            Screen.REMEMBER -> renderRemember()
+            Screen.DAY -> renderDay(id)
+            Screen.GUIDE_LIST -> renderGuideList()
+            Screen.GUIDE_DETAIL -> renderGuideDetail(id)
+            Screen.QUESTIONS -> renderQuestions()
+            Screen.FAMILY -> renderFamily()
+            Screen.FAMILY_LOCK -> renderFamilyLock()
+            Screen.FAMILY_MEMORY -> renderFamilyMemories()
+            Screen.FAMILY_EVENTS -> renderFamilyEvents()
+            Screen.FAMILY_GUIDES -> renderFamilyGuides()
+            Screen.FAMILY_INBOX -> renderFamilyInbox()
+            Screen.CONNECTED -> renderConnectedSharing()
+            Screen.SHARED_LUNCH -> renderSharedLunch()
+            Screen.WELCOME -> renderWelcome()
+            Screen.SIGN_IN -> renderSignIn()
+            Screen.PROFILE -> renderProfile()
+            Screen.SETTINGS -> renderSettings()
+            Screen.ABOUT -> renderAbout()
+        }
+        content.gap(12)
+    }
+
+    private fun renderShell() {
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = PaperTexture(this@MainActivity)
+            if (Build.VERSION.SDK_INT >= 30) {
+                setOnApplyWindowInsetsListener { view, insets ->
+                    val padding = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.ime())
+                    view.setPadding(padding.left, padding.top, padding.right, padding.bottom)
+                    insets
+                }
+            }
+        }
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setBackgroundColor(Palette.paper)
+            setPadding(dp(16), dp(9), dp(16), dp(9))
+        }
+        val brand = TextView(this).apply {
+            text = "Life Anchor"
+            textSize = 20f
+            setTextColor(Palette.ink)
+            setTypeface(Typeface.DEFAULT, Typeface.BOLD)
+            background = surface(Palette.mint)
+            setPadding(dp(9), dp(6), dp(9), dp(6))
+        }
+        header.addView(brand, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
+        val spacer = View(this)
+        header.addView(spacer, LinearLayout.LayoutParams(0, 1, 1f))
+        if (!current.isEntry && current != Screen.PROFILE) {
+            val switch = Button(this).apply {
+                text = if (current.isFamily) "Asha’s view" else "Profile"
+                textSize = 16f
+                isAllCaps = false
+                setTextColor(Palette.ink)
+                setTypeface(Typeface.DEFAULT, Typeface.BOLD)
+                minHeight = dp(48)
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(10), 0, dp(4), 0)
+                background = surface(Palette.paper, thickness = 0)
+                stateListAnimator = null
+                setOnClickListener { navigate(if (current.isFamily) Screen.HOME else Screen.PROFILE) }
+            }
+            header.addView(switch, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
+        }
+        root.addView(header)
+        root.addView(View(this).apply { setBackgroundColor(Palette.ink) }, LinearLayout.LayoutParams(MATCH_PARENT, dp(2)))
+
+        val scroll = ScrollView(this).apply { isFillViewport = true }
+        content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(18), dp(16), dp(12))
+        }
+        scroll.addView(content, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        root.addView(scroll, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+        if (!current.isFamily && !current.isEntry) addNavigation(root)
+        setContentView(root)
+        root.requestApplyInsets()
+    }
+
+    private fun addNavigation(root: LinearLayout) {
+        root.addView(View(this).apply { setBackgroundColor(Palette.ink) }, LinearLayout.LayoutParams(MATCH_PARENT, dp(2)))
+        val nav = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setBackgroundColor(Palette.paper)
+            setPadding(dp(8), dp(5), dp(8), dp(6))
+        }
+        val active = if (current == Screen.GUIDE_DETAIL) Screen.GUIDE_LIST else current
+        for ((target, label) in listOf(Screen.HOME to "Home", Screen.REMEMBER to "Remember", Screen.DAY to "My day", Screen.GUIDE_LIST to "Guide")) {
+            val button = android.widget.Button(this).apply {
+                text = label
+                textSize = 13f
+                isAllCaps = false
+                isSelected = target == active
+                setTextColor(Palette.ink)
+                setTypeface(Typeface.DEFAULT, if (isSelected) Typeface.BOLD else Typeface.NORMAL)
+                minWidth = 0
+                minimumWidth = 0
+                minHeight = dp(57)
+                setPadding(dp(2), dp(4), dp(2), dp(4))
+                stateListAnimator = null
+                background = surface(if (isSelected) Palette.mint else Palette.paper, thickness = if (isSelected) 2 else 0)
+                val icon = NavigationIcon(target).apply { setBounds(0, 0, dp(22), dp(22)) }
+                setCompoundDrawables(null, icon, null, null)
+                compoundDrawablePadding = dp(2)
+                setOnClickListener { navigate(target) }
+            }
+            nav.addView(button, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        }
+        root.addView(nav)
+    }
+
+    @Deprecated("Handles the Android back button for this single-activity workspace.")
+    override fun onBackPressed() {
+        when (current) {
+            Screen.HOME, Screen.WELCOME -> super.onBackPressed()
+            Screen.SIGN_IN -> navigate(if (store.finishedOnboarding) Screen.CONNECTED else Screen.WELCOME)
+            Screen.SETTINGS, Screen.ABOUT, Screen.CONNECTED -> navigate(Screen.PROFILE)
+            Screen.GUIDE_DETAIL -> navigate(Screen.GUIDE_LIST)
+            Screen.FAMILY, Screen.FAMILY_LOCK -> navigate(Screen.HOME)
+            Screen.FAMILY_MEMORY, Screen.FAMILY_EVENTS, Screen.FAMILY_GUIDES, Screen.FAMILY_INBOX -> navigate(Screen.FAMILY)
+            Screen.SHARED_LUNCH -> navigate(Screen.CONNECTED)
+            else -> navigate(Screen.HOME)
+        }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == VoiceController.PERMISSION) {
+            voice.permissionResult(grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED)
+        }
+    }
+
+    override fun onDestroy() {
+        activePanel?.dismiss()
+        voice.close()
+        store.close()
+        super.onDestroy()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        visible = true
+    }
+
+    override fun onStop() {
+        visible = false
+        voice.cancelPendingPermission()
+        voice.cancelListening()
+        voice.cancelRecording()
+        voice.stopPlayback()
+        super.onStop()
+    }
+
+    companion object { val HOUSEHOLD_ZONE: ZoneId = ZoneId.of("Asia/Kolkata") }
+}
+
+fun cloudFeedback(error: Throwable): String =
+    if (error is CloudProblem) error.message.orEmpty() else "Couldn’t reach shared lunch records. Check your connection and try again."
+
+fun timestamp(milliseconds: Long): String = java.time.Instant.ofEpochMilli(milliseconds)
+    .atZone(MainActivity.HOUSEHOLD_ZONE)
+    .format(DateTimeFormatter.ofPattern("d MMM yyyy, h:mm a 'IST'", Locale.ENGLISH))
