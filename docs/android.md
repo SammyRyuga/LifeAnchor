@@ -36,7 +36,7 @@ See [connected sharing setup](backend.md) to pair accounts. Local records and Fa
 
 ## Verified locally
 
-The debug APK built and seven Android unit tests passed, including installed-model selection and English/Hindi response routing.
+Ten Android unit tests passed, including installed-model selection, English/Hindi response routing, QR generation and decoding, rejection of unrelated QR payloads, and normalization of pasted invitation codes.
 
 An isolated copy on the Samsung checked swipe onboarding, separate sign-up and sign-in, empty records, the first-time guide, Profile, Settings, the spoken-replies switch, private decline, and the reply form. The local reply showed the name entered in Family space. A separate connected-account check displayed a Supabase reply with its source and timestamp before and after restarting the app. The temporary hosted QA accounts were removed after verification.
 
