@@ -21,6 +21,7 @@ fun MainActivity.renderProfile() {
         }
         gap()
         action("Settings") { navigate(Screen.SETTINGS) }
+        action("How to use Life Anchor") { navigate(Screen.TUTORIAL, Screen.PROFILE.name) }
         action("About Life Anchor") { navigate(Screen.ABOUT) }
         action("Family space on this phone") { navigate(Screen.FAMILY) }
     }

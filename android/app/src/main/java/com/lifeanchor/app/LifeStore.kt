@@ -199,6 +199,13 @@ class LifeStore(context: Context) : SQLiteOpenHelper(context, "life-anchor.db", 
     fun createLocalProfile(name: String) {
         prefs.edit().putString("profile-name", name).putBoolean("finished-onboarding", true).apply()
     }
+
+    fun sawTutorial(role: CloudRole?): Boolean =
+        prefs.getBoolean(if (role == CloudRole.PRIYA) "reply-tutorial" else "ask-tutorial", false)
+
+    fun finishTutorial(role: CloudRole?) {
+        prefs.edit().putBoolean(if (role == CloudRole.PRIYA) "reply-tutorial" else "ask-tutorial", true).apply()
+    }
 }
 
 fun newId(): String = UUID.randomUUID().toString()

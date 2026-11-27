@@ -19,6 +19,7 @@ fun MainActivity.renderWelcome(page: Int) {
     )
     val step = page.coerceIn(pages.indices)
     val (title, detail) = pages[step]
+    val artwork = listOf(R.drawable.illustration_notes, R.drawable.illustration_listen, R.drawable.illustration_trusted)
     fun move(offset: Int) {
         val next = step + offset
         if (next in pages.indices) navigate(Screen.WELCOME, next.toString())
@@ -28,8 +29,8 @@ fun MainActivity.renderWelcome(page: Int) {
         val slide = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             minimumHeight = context.dp(245)
-            if (step == 0) illustration(R.drawable.illustration_voice, 72)
-            gap(if (step == 0) 8 else 28)
+            illustration(artwork[step], if (resources.configuration.fontScale > 1.3f) 54 else 76)
+            gap(8)
             heading(title)
             gap(8)
             copy(detail)
@@ -85,7 +86,7 @@ fun MainActivity.renderSignUp() {
                 (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager)
                     .hideSoftInputFromWindow(name.windowToken, 0)
                 store.createLocalProfile(displayName)
-                navigate(Screen.HOME)
+                openAfterSetup(Screen.HOME)
             }
         }
         action("Sign in to an existing account") { navigate(Screen.SIGN_IN, "welcome") }
@@ -129,11 +130,11 @@ fun MainActivity.renderSignIn(fromWelcome: Boolean) {
                     lastQuestion = ""
                     lastAnswer = null
                     lastAnswerLanguage = null
-                    navigate(when (cloud.role) {
-                        CloudRole.PRIYA -> Screen.SHARED_LUNCH
-                        CloudRole.ASHA -> Screen.HOME
-                        null -> Screen.HOUSEHOLD
-                    })
+                    when (cloud.role) {
+                        CloudRole.PRIYA -> openAfterSetup(Screen.SHARED_LUNCH)
+                        CloudRole.ASHA -> openAfterSetup(Screen.HOME)
+                        null -> navigate(Screen.HOUSEHOLD)
+                    }
                 }.onFailure { feedback.text = cloudFeedback(it) }
             }
         }
@@ -146,5 +147,35 @@ fun MainActivity.renderSignIn(fromWelcome: Boolean) {
     }
     host.action(if (fromWelcome) "Back to welcome" else "Back to Connected sharing", Tone.TEXT) {
         if (fromWelcome) navigate(Screen.WELCOME, "2") else navigate(Screen.CONNECTED)
+    }
+}
+
+fun MainActivity.renderTutorial(destination: String?) {
+    val replying = cloud.role == CloudRole.PRIYA
+    val steps = if (replying) listOf(
+        "Open shared requests" to "The inbox shows questions someone chose to share. Tap Review and reply to open one.",
+        "Save what you can confirm" to "Enter the lunch time or choose I can’t confirm. Your name and the time you save the reply appear on the record.",
+        "Check for a new request" to "Use Refresh requests to update the inbox. The other person can ask again to hear your reply.",
+    ) else listOf(
+        "Ask about your day" to "Tap Ask aloud and speak when Listening appears. Use Type instead whenever you prefer.",
+        "Choose whether to share" to "If there’s no record, choose Keep this private or Share question. A saved reply shows who answered and when.",
+        "Open something you saved" to "Use Remember for saved details, My day for activities, and Guide for routines. Add records in Family space from Profile.",
+    )
+    content.apply {
+        heading("How to use Life Anchor")
+        for ((title, detail) in steps) {
+            card {
+                heading(title)
+                copy(detail)
+            }
+        }
+        gap(10)
+        val label = when (destination) {
+            Screen.PROFILE.name -> "Back to Profile"
+            Screen.SHARED_LUNCH.name -> "Open shared requests"
+            Screen.CONNECTED.name -> "Open Connected sharing"
+            else -> "Go to Home"
+        }
+        action(label, Tone.PRIMARY) { finishTutorial(destination) }
     }
 }

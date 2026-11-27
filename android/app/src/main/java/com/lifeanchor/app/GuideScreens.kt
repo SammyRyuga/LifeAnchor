@@ -16,9 +16,17 @@ private fun Routine.savedBy(): String =
 fun MainActivity.renderGuideList() {
     content.eyebrow("Guide")
     content.heading("Your routines")
-    content.copy("Choose a familiar routine and take it one step at a time.")
     val routines = store.routines()
-    if (routines.isEmpty()) content.copy("No routines have been saved yet.")
+    if (routines.isEmpty()) {
+        content.card {
+            illustration(R.drawable.illustration_routine, 70)
+            copy("No routines have been saved yet.")
+            copy("Create a routine in Family space to use it here.")
+            action("Open Family space", Tone.TEXT) { navigate(Screen.FAMILY) }
+        }
+        return
+    }
+    content.copy("Choose a familiar routine and take it one step at a time.")
     for (routine in routines) {
         val progress = store.progress(routine.id)
         content.card {

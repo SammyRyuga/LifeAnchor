@@ -324,7 +324,11 @@ fun MainActivity.renderRemember() {
     val memories = store.memories()
     if (memories.isEmpty()) {
         host.gap()
-        host.card { copy(words("No memories have been saved yet.", "अभी कोई याद सहेजी नहीं गई है।")) }
+        host.card {
+            illustration(R.drawable.illustration_notes, 66)
+            copy(words("No memories have been saved yet.", "अभी कोई याद सहेजी नहीं गई है।"))
+            copy(words("Add a memory in Family space.", "परिवार अनुभाग में कोई याद जोड़ें।"))
+        }
         return
     }
     val date = today().toString()
@@ -367,7 +371,7 @@ fun MainActivity.renderDay(selection: String? = null) {
     val isToday = date == current
     val dayKey = date.toString()
     host.eyebrow(displayName)
-    host.illustratedHeading(words("My day", "मेरा दिन"), R.drawable.illustration_calendar)
+    host.heading(words("My day", "मेरा दिन"))
     host.card {
         eyebrow(if (isToday) words("Today", "आज") else words("Selected date", "चुनी हुई तारीख"))
         heading(date.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.forLanguageTag(store.language.tag))))
@@ -383,6 +387,7 @@ fun MainActivity.renderDay(selection: String? = null) {
     host.eyebrow(words("Daily record", "दिन का रिकॉर्ड"))
     if (events.isEmpty()) {
         host.card {
+            illustration(R.drawable.illustration_calendar, 66)
             copy(if (isToday) words("Nothing has been logged for today yet.", "आज के लिए अभी कुछ दर्ज नहीं है।")
                 else words("Nothing has been logged for this date.", "इस तारीख के लिए कुछ दर्ज नहीं है।"))
             if (isToday) action(words("Ask about today", "आज के बारे में पूछें"), Tone.TEXT) { navigate(Screen.HOME) }
@@ -426,6 +431,7 @@ fun MainActivity.renderQuestions() {
     host.gap()
     if (questions.isEmpty()) {
         host.card {
+            illustration(R.drawable.illustration_trusted, 62)
             copy(words("You haven’t shared a question yet.", "आपने अभी तक कोई सवाल साझा नहीं किया है।"))
             action(words("Go to Ask aloud", "बोलकर पूछें"), Tone.TEXT) { navigate(Screen.HOME) }
         }

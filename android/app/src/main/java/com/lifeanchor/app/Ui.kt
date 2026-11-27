@@ -81,7 +81,7 @@ class NavigationIcon(private val target: Screen) : Drawable() {
     private val pen = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Palette.ink
         style = Paint.Style.STROKE
-        strokeWidth = 1.7f
+        strokeWidth = 1.8f
         strokeCap = Paint.Cap.ROUND
         strokeJoin = Paint.Join.ROUND
     }
@@ -92,28 +92,58 @@ class NavigationIcon(private val target: Screen) : Drawable() {
         canvas.scale(bounds.width() / 24f, bounds.height() / 24f)
         when (target) {
             Screen.HOME -> canvas.drawPath(Path().apply {
-                moveTo(4f, 11f); lineTo(12f, 4f); lineTo(20f, 11f)
-                lineTo(20f, 20f); lineTo(15f, 20f); lineTo(15f, 14f)
-                lineTo(9f, 14f); lineTo(9f, 20f); lineTo(4f, 20f); close()
+                moveTo(3f, 11f)
+                lineTo(12f, 3.5f)
+                lineTo(21f, 11f)
+                moveTo(5f, 10f)
+                lineTo(5f, 19f)
+                quadTo(5f, 20.5f, 6.5f, 20.5f)
+                lineTo(9.5f, 20.5f)
+                lineTo(9.5f, 14f)
+                lineTo(14.5f, 14f)
+                lineTo(14.5f, 20.5f)
+                lineTo(17.5f, 20.5f)
+                quadTo(19f, 20.5f, 19f, 19f)
+                lineTo(19f, 10f)
             }, pen)
             Screen.REMEMBER -> {
-                canvas.drawRoundRect(5f, 4f, 19f, 20f, 2f, 2f, pen)
-                canvas.drawLine(9f, 9f, 15f, 9f, pen)
-                canvas.drawLine(9f, 13f, 15f, 13f, pen)
-                canvas.drawLine(9f, 16f, 12f, 16f, pen)
+                canvas.drawRoundRect(4f, 4f, 20f, 20f, 2.8f, 2.8f, pen)
+                canvas.drawPath(Path().apply {
+                    moveTo(13f, 4f)
+                    lineTo(13f, 12f)
+                    lineTo(15.5f, 10f)
+                    lineTo(18f, 12f)
+                    lineTo(18f, 4f)
+                    moveTo(7.5f, 14f)
+                    lineTo(11f, 14f)
+                    moveTo(7.5f, 17f)
+                    lineTo(16.5f, 17f)
+                }, pen)
             }
             Screen.DAY -> {
-                canvas.drawRoundRect(4f, 6f, 20f, 20f, 2f, 2f, pen)
+                canvas.drawRoundRect(3.5f, 6f, 20.5f, 20.5f, 2.8f, 2.8f, pen)
                 canvas.drawLine(8f, 4f, 8f, 8f, pen)
                 canvas.drawLine(16f, 4f, 16f, 8f, pen)
                 canvas.drawLine(4f, 11f, 20f, 11f, pen)
-                canvas.drawCircle(12f, 16f, 1.25f, pen)
+                canvas.drawPath(Path().apply {
+                    moveTo(9f, 16f)
+                    lineTo(11f, 18f)
+                    lineTo(15.5f, 13.5f)
+                }, pen)
             }
             Screen.GUIDE_LIST -> {
+                canvas.drawCircle(5.5f, 18.5f, 2f, pen)
+                canvas.drawCircle(12f, 12f, 2f, pen)
+                canvas.drawCircle(18.5f, 5.5f, 2f, pen)
                 canvas.drawPath(Path().apply {
-                    moveTo(5f, 19f); lineTo(5f, 15f); lineTo(10f, 15f)
-                    lineTo(10f, 11f); lineTo(15f, 11f); lineTo(15f, 7f); lineTo(19f, 7f)
-                    moveTo(16f, 4f); lineTo(19f, 7f); lineTo(16f, 10f)
+                    moveTo(7.5f, 18.5f)
+                    lineTo(10f, 18.5f)
+                    quadTo(12f, 18.5f, 12f, 16.5f)
+                    lineTo(12f, 14f)
+                    moveTo(14f, 12f)
+                    lineTo(16.5f, 12f)
+                    quadTo(18.5f, 12f, 18.5f, 10f)
+                    lineTo(18.5f, 7.5f)
                 }, pen)
             }
             else -> Unit

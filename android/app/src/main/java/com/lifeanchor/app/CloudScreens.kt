@@ -81,7 +81,7 @@ fun MainActivity.renderHouseholdSetup() {
             cloudWork(feedback, { cloud.connectHousehold(display, code.takeIf { joining }) }) { result ->
                 start.isEnabled = true
                 join.isEnabled = true
-                result.onSuccess { navigate(if (cloud.role == CloudRole.PRIYA) Screen.SHARED_LUNCH else Screen.CONNECTED) }
+                result.onSuccess { openAfterSetup(if (cloud.role == CloudRole.PRIYA) Screen.SHARED_LUNCH else Screen.CONNECTED) }
                     .onFailure { feedback.text = cloudFeedback(it) }
             }
         }

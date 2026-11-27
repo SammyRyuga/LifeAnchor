@@ -21,6 +21,7 @@ adb shell am start -n com.lifeanchor.app/.MainActivity
 ## Try the app
 
 - Swipe through the three welcome screens or use **Next**. **Sign up** creates a named local profile. **Sign in** opens the separate account screen for connected sharing. The person asking questions lands on Home, and their trusted person lands in the shared lunch inbox.
+- The first-time guide explains the controls for asking or replying. Open **How to use Life Anchor** from **Profile** to revisit it.
 - **Home** asks about everyday records. Try “Where are my glasses?”, “Did I have lunch today?”, or “Help me get ready.” Use the microphone or type.
 - The mic meter shows input level during listening. It clears when listening ends and uses a static indicator when Android animations are disabled.
 - **Remember** shows saved people, places, and objects with their source. **My day** shows completed events and upcoming appointments. **Guide** shows one step at a time and remembers where you paused.
@@ -34,4 +35,8 @@ See [connected sharing setup](backend.md) to pair accounts. Local records and Fa
 
 ## Verified locally
 
-The debug APK built and seven Android unit tests passed, including installed-model selection and English/Hindi response routing. Earlier Samsung checks covered the microphone explanation, calendar selection, consent, and a saved Supabase reply. The browser workflow is available from the same repository through [Docker Compose](../README.md#run-locally).
+The debug APK built and seven Android unit tests passed, including installed-model selection and English/Hindi response routing.
+
+An isolated copy on the Samsung checked swipe onboarding, separate sign-up and sign-in, empty records, the first-time guide, Profile, Settings, the spoken-replies switch, private decline, and the reply form. The local reply showed the name entered in Family space. A separate connected-account check displayed a Supabase reply with its source and timestamp before and after restarting the app. The temporary hosted QA accounts were removed after verification.
+
+The Compose browser suite checked microphone permissions, the recording meter, local transcription, playback completion, consent, name attribution, and persistence at 320 CSS pixels and 200% zoom. Live human microphone capture, audible playback, and bilingual switching still need a direct check. [Docker Compose setup](../README.md#run-locally)

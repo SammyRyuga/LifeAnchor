@@ -3,7 +3,9 @@ package com.lifeanchor.app
 import android.app.Activity
 import android.app.Dialog
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
 import android.graphics.Typeface
+import android.graphics.drawable.RippleDrawable
 import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
@@ -25,10 +27,10 @@ import java.util.Locale
 enum class Screen {
     HOME, REMEMBER, DAY, GUIDE_LIST, GUIDE_DETAIL, QUESTIONS,
     FAMILY, FAMILY_LOCK, FAMILY_MEMORY, FAMILY_EVENTS, FAMILY_GUIDES, FAMILY_INBOX, CONNECTED, SHARED_LUNCH,
-    WELCOME, SIGN_IN, SIGN_UP, PROFILE, SETTINGS, ABOUT, HOUSEHOLD;
+    WELCOME, SIGN_IN, SIGN_UP, PROFILE, SETTINGS, ABOUT, HOUSEHOLD, TUTORIAL;
 
     val isFamily: Boolean get() = name.startsWith("FAMILY")
-    val isEntry: Boolean get() = this == WELCOME || this == SIGN_IN || this == SIGN_UP
+    val isEntry: Boolean get() = this == WELCOME || this == SIGN_IN || this == SIGN_UP || this == TUTORIAL
 }
 
 class MainActivity : Activity() {
@@ -71,7 +73,11 @@ class MainActivity : Activity() {
             !store.finishedOnboarding -> Screen.WELCOME
             else -> Screen.HOME
         }
-        navigate(restored ?: start, savedInstanceState?.getString("screenId"))
+        if (restored == null && store.finishedOnboarding && start in setOf(Screen.HOME, Screen.SHARED_LUNCH)) {
+            openAfterSetup(start)
+        } else {
+            navigate(restored ?: start, savedInstanceState?.getString("screenId"))
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -82,6 +88,22 @@ class MainActivity : Activity() {
 
     fun today(): LocalDate = LocalDate.now(HOUSEHOLD_ZONE)
     fun now(): LocalTime = LocalTime.now(HOUSEHOLD_ZONE)
+
+    fun openAfterSetup(destination: Screen) {
+        if (store.sawTutorial(cloud.role)) navigate(destination)
+        else navigate(Screen.TUTORIAL, destination.name)
+    }
+
+    fun finishTutorial(destination: String?) {
+        store.finishTutorial(cloud.role)
+        val screen = when (destination) {
+            Screen.PROFILE.name -> Screen.PROFILE
+            Screen.CONNECTED.name -> Screen.CONNECTED
+            Screen.SHARED_LUNCH.name -> Screen.SHARED_LUNCH
+            else -> Screen.HOME
+        }
+        navigate(screen)
+    }
 
     fun showError(message: String) {
         openPanel("Life Anchor") { dialog ->
@@ -135,6 +157,7 @@ class MainActivity : Activity() {
             Screen.SETTINGS -> renderSettings()
             Screen.ABOUT -> renderAbout()
             Screen.HOUSEHOLD -> renderHouseholdSetup()
+            Screen.TUTORIAL -> renderTutorial(id)
         }
         content.gap(12)
     }
@@ -170,15 +193,23 @@ class MainActivity : Activity() {
         header.addView(spacer, LinearLayout.LayoutParams(0, 1, 1f))
         if (!current.isEntry && current != Screen.PROFILE) {
             val switch = Button(this).apply {
-                text = if (current.isFamily) "My space" else "Profile"
-                textSize = 16f
+                val label = if (current.isFamily) "My space" else "Profile"
+                val compact = resources.configuration.screenWidthDp < 350 || resources.configuration.fontScale > 1.35f
+                text = if (compact) "" else label
+                if (compact) contentDescription = label
+                textSize = 15f
                 isAllCaps = false
                 setTextColor(Palette.ink)
                 setTypeface(Typeface.DEFAULT, Typeface.BOLD)
                 minHeight = dp(48)
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(10), 0, dp(4), 0)
-                background = surface(Palette.paper, thickness = 0)
+                minWidth = dp(48)
+                gravity = Gravity.CENTER
+                val icon = if (current.isFamily) NavigationIcon(Screen.HOME) else getDrawable(R.drawable.ic_profile)
+                setCompoundDrawablesRelative(icon?.apply { setBounds(0, 0, dp(21), dp(21)) }, null, null, null)
+                compoundDrawablePadding = if (compact) 0 else dp(7)
+                val horizontalPadding = dp(if (compact) 13 else 10)
+                setPadding(horizontalPadding, 0, horizontalPadding, 0)
+                background = RippleDrawable(ColorStateList.valueOf(0x261859A5), surface(Palette.surface), null)
                 stateListAnimator = null
                 setOnClickListener { navigate(if (current.isFamily) Screen.HOME else Screen.PROFILE) }
             }
@@ -217,16 +248,19 @@ class MainActivity : Activity() {
                 setTypeface(Typeface.DEFAULT, if (isSelected) Typeface.BOLD else Typeface.NORMAL)
                 minWidth = 0
                 minimumWidth = 0
-                minHeight = dp(57)
-                setPadding(dp(2), dp(4), dp(2), dp(4))
+                minHeight = dp(62)
+                setSingleLine(false)
+                maxLines = 2
+                setPadding(dp(2), dp(5), dp(2), dp(5))
                 stateListAnimator = null
-                background = surface(if (isSelected) Palette.mint else Palette.paper, thickness = if (isSelected) 2 else 0)
-                val icon = NavigationIcon(target).apply { setBounds(0, 0, dp(22), dp(22)) }
+                background = RippleDrawable(ColorStateList.valueOf(0x261859A5),
+                    surface(if (isSelected) Palette.mint else Palette.paper, thickness = if (isSelected) 2 else 0), null)
+                val icon = NavigationIcon(target).apply { setBounds(0, 0, dp(24), dp(24)) }
                 setCompoundDrawables(null, icon, null, null)
-                compoundDrawablePadding = dp(2)
+                compoundDrawablePadding = dp(4)
                 setOnClickListener { navigate(target) }
             }
-            nav.addView(button, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+            nav.addView(button, LinearLayout.LayoutParams(0, MATCH_PARENT, 1f))
         }
         root.addView(nav)
     }
@@ -241,6 +275,7 @@ class MainActivity : Activity() {
             }
             Screen.SIGN_IN -> if (currentId == "welcome") navigate(Screen.WELCOME, "2") else navigate(Screen.CONNECTED)
             Screen.SIGN_UP -> navigate(Screen.WELCOME, "2")
+            Screen.TUTORIAL -> finishTutorial(currentId)
             Screen.SETTINGS, Screen.ABOUT, Screen.CONNECTED -> navigate(Screen.PROFILE)
             Screen.GUIDE_DETAIL -> navigate(Screen.GUIDE_LIST)
             Screen.FAMILY, Screen.FAMILY_LOCK -> navigate(Screen.HOME)
