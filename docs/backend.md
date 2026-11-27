@@ -4,7 +4,7 @@ The connected Android flow shares lunch questions and replies between two accoun
 
 ## Connect Android
 
-**Sign up** creates a local profile. For sharing between phones, the project administrator provisions two already-confirmed accounts. Choose **Sign in** on the last welcome screen or from **Profile → Connected sharing**. The person asking questions creates a household and privately shares one invitation code. The trusted person signs in to their own account and joins with that code. Each code expires after 24 hours and can be redeemed once. Email-based account registration is deferred.
+**Sign up** creates a local profile. For sharing between phones, the project administrator provisions two already-confirmed accounts. Choose **Sign in** on the last welcome screen or from **Profile → Connected sharing**. The person asking questions starts a family and opens **Invite someone you trust** to show an invitation. The trusted person uses **Scan a family invitation** in Life Anchor or enters the code manually, signs in to their own account, and confirms with **Join family**. Each invitation works once, expires after 24 hours, and replaces the previous invitation. Email-based account registration is deferred.
 
 The preview installed on the Samsung has the project URL and publishable key configured. Other Android builds can enter those values in the app or set `LIFEANCHOR_SUPABASE_URL` and `LIFEANCHOR_SUPABASE_PUBLISHABLE_KEY` when building. Those two values identify the project and are suitable for the app. The app stores its signed-in session encrypted with Android Keystore and never stores the account password. [Supabase API keys](https://supabase.com/docs/guides/api/api-keys)
 

@@ -71,8 +71,9 @@ class CloudLunch private constructor(context: Context) {
 
     fun connectHousehold(name: String, invite: String?) {
         if (name.trim().length !in 1..40) throw CloudProblem("Enter a name between 1 and 40 characters.")
-        val code = invite?.trim()?.lowercase(Locale.ROOT)
-        if (code != null && !Regex("[a-f0-9]{32}").matches(code)) throw CloudProblem("Enter the invitation code you received.")
+        val code = invite?.let {
+            FamilyInvitation.parseCode(it) ?: throw CloudProblem("Enter the invitation code you received.")
+        }
         try {
             withSession { current ->
                 request(current, "/rest/v1/rpc/lifeanchor_connect_household", "POST", JSONObject()

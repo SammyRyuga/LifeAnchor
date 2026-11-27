@@ -2,6 +2,7 @@ package com.lifeanchor.app
 
 import android.app.Activity
 import android.app.Dialog
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.graphics.Typeface
@@ -54,6 +55,7 @@ class MainActivity : Activity() {
     private var tutorial: TutorialSession? = null
     val isTutorialVisible: Boolean get() = tutorial != null
     internal var activePanel: Dialog? = null
+    internal var pendingFamilyInvitation: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -154,6 +156,7 @@ class MainActivity : Activity() {
     }
 
     fun navigate(screen: Screen, id: String? = null) {
+        if (screen != Screen.SIGN_IN || id != "family-invite") pendingFamilyInvitation = null
         activePanel?.dismiss()
         voice.cancelPendingPermission()
         voice.cancelListening()
@@ -334,6 +337,17 @@ class MainActivity : Activity() {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == VoiceController.PERMISSION) {
             voice.permissionResult(grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED)
+        }
+    }
+
+    @Deprecated("Handles results from the app’s private scanner activity.")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != FamilyInviteScannerActivity.REQUEST || resultCode != RESULT_OK || data == null) return
+        if (current != Screen.HOUSEHOLD && current != Screen.CONNECTED) return
+        val scanned = data.getStringExtra(FamilyInviteScannerActivity.INVITE_CODE)?.let(FamilyInvitation::parseCode)
+        if (scanned != null || data.getBooleanExtra(FamilyInviteScannerActivity.ENTER_CODE, false)) {
+            reviewFamilyInvitation(scanned)
         }
     }
 

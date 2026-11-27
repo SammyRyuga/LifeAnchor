@@ -130,10 +130,14 @@ fun MainActivity.renderSignIn(fromWelcome: Boolean) {
                     lastQuestion = ""
                     lastAnswer = null
                     lastAnswerLanguage = null
+                    val invitation = pendingFamilyInvitation
                     when (cloud.role) {
                         CloudRole.PRIYA -> openAfterSetup(Screen.SHARED_LUNCH)
                         CloudRole.ASHA -> openAfterSetup(Screen.HOME)
-                        null -> navigate(Screen.HOUSEHOLD)
+                        null -> {
+                            navigate(Screen.HOUSEHOLD)
+                            if (invitation != null) reviewFamilyInvitation(invitation)
+                        }
                     }
                 }.onFailure { feedback.text = cloudFeedback(it) }
             }
