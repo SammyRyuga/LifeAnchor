@@ -51,6 +51,8 @@ class MainActivity : Activity() {
     var lastAnswerLanguage: Language? = null
     private var current = Screen.HOME
     private var currentId: String? = null
+    private var tutorial: TutorialSession? = null
+    val isTutorialVisible: Boolean get() = tutorial != null
     internal var activePanel: Dialog? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -66,6 +68,11 @@ class MainActivity : Activity() {
             )
         }
         val restored = savedInstanceState?.getString("screen")?.let { runCatching { Screen.valueOf(it) }.getOrNull() }
+        val tutorialDestination = savedInstanceState?.getString("tutorial-destination")
+            ?.let { runCatching { Screen.valueOf(it) }.getOrNull() }
+        if (tutorialDestination != null) {
+            tutorial = TutorialSession(tutorialDestination, cloud.role, savedInstanceState.getInt("tutorial-step", -1))
+        }
         val start = when {
             cloud.role == CloudRole.PRIYA -> Screen.SHARED_LUNCH
             cloud.role == CloudRole.ASHA -> Screen.HOME
@@ -73,7 +80,9 @@ class MainActivity : Activity() {
             !store.finishedOnboarding -> Screen.WELCOME
             else -> Screen.HOME
         }
-        if (restored == null && store.finishedOnboarding && start in setOf(Screen.HOME, Screen.SHARED_LUNCH)) {
+        if (restored == Screen.TUTORIAL && tutorial == null) {
+            startTutorial(start)
+        } else if (restored == null && store.finishedOnboarding && start in setOf(Screen.HOME, Screen.SHARED_LUNCH)) {
             openAfterSetup(start)
         } else {
             navigate(restored ?: start, savedInstanceState?.getString("screenId"))
@@ -83,6 +92,10 @@ class MainActivity : Activity() {
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putString("screen", current.name)
         outState.putString("screenId", currentId)
+        tutorial?.let {
+            outState.putString("tutorial-destination", it.destination.name)
+            outState.putInt("tutorial-step", it.step)
+        }
         super.onSaveInstanceState(outState)
     }
 
@@ -91,18 +104,33 @@ class MainActivity : Activity() {
 
     fun openAfterSetup(destination: Screen) {
         if (store.sawTutorial(cloud.role)) navigate(destination)
-        else navigate(Screen.TUTORIAL, destination.name)
+        else startTutorial(destination)
     }
 
-    fun finishTutorial(destination: String?) {
-        store.finishTutorial(cloud.role)
-        val screen = when (destination) {
-            Screen.PROFILE.name -> Screen.PROFILE
-            Screen.CONNECTED.name -> Screen.CONNECTED
-            Screen.SHARED_LUNCH.name -> Screen.SHARED_LUNCH
-            else -> Screen.HOME
+    fun startTutorial(destination: Screen) {
+        tutorial = TutorialSession(destination, cloud.role, -1)
+        navigate(Screen.TUTORIAL)
+    }
+
+    private fun moveTutorial(session: TutorialSession, step: Int) {
+        val steps = tutorialSteps(session.role)
+        if (step >= steps.size) {
+            finishTutorial()
+        } else {
+            tutorial = session.copy(step = step)
+            navigate(steps.getOrNull(step)?.screen ?: Screen.TUTORIAL)
         }
-        navigate(screen)
+    }
+
+    fun advanceTutorial() {
+        tutorial?.let { moveTutorial(it, it.step + 1) }
+    }
+
+    fun finishTutorial() {
+        val completed = tutorial ?: return
+        tutorial = null
+        store.finishTutorial(completed.role)
+        navigate(completed.destination)
     }
 
     fun showError(message: String) {
@@ -135,6 +163,17 @@ class MainActivity : Activity() {
         current = if (screen.isFamily && !familyUnlocked && screen != Screen.FAMILY_LOCK) Screen.FAMILY_LOCK else screen
         currentId = id
         renderShell()
+        tutorial?.let { session ->
+            val steps = tutorialSteps(session.role)
+            val step = steps.getOrNull(session.step)
+            if (step != null && !current.isEntry) {
+                if (current == step.screen) {
+                    content.tutorialTip(step, session.step + 1, steps.size, ::advanceTutorial)
+                } else {
+                    content.action("Resume tutorial", Tone.TEXT) { navigate(step.screen) }
+                }
+            }
+        }
         when (current) {
             Screen.HOME -> renderHome()
             Screen.REMEMBER -> renderRemember()
@@ -157,7 +196,7 @@ class MainActivity : Activity() {
             Screen.SETTINGS -> renderSettings()
             Screen.ABOUT -> renderAbout()
             Screen.HOUSEHOLD -> renderHouseholdSetup()
-            Screen.TUTORIAL -> renderTutorial(id)
+            Screen.TUTORIAL -> renderTutorial(tutorial?.role)
         }
         content.gap(12)
     }
@@ -267,6 +306,11 @@ class MainActivity : Activity() {
 
     @Deprecated("Handles the Android back button for this single-activity workspace.")
     override fun onBackPressed() {
+        val session = tutorial
+        if (session != null && tutorialSteps(session.role).getOrNull(session.step)?.screen == current) {
+            moveTutorial(session, session.step - 1)
+            return
+        }
         when (current) {
             Screen.HOME -> super.onBackPressed()
             Screen.WELCOME -> {
@@ -275,7 +319,7 @@ class MainActivity : Activity() {
             }
             Screen.SIGN_IN -> if (currentId == "welcome") navigate(Screen.WELCOME, "2") else navigate(Screen.CONNECTED)
             Screen.SIGN_UP -> navigate(Screen.WELCOME, "2")
-            Screen.TUTORIAL -> finishTutorial(currentId)
+            Screen.TUTORIAL -> finishTutorial()
             Screen.SETTINGS, Screen.ABOUT, Screen.CONNECTED -> navigate(Screen.PROFILE)
             Screen.GUIDE_DETAIL -> navigate(Screen.GUIDE_LIST)
             Screen.FAMILY, Screen.FAMILY_LOCK -> navigate(Screen.HOME)

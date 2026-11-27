@@ -149,33 +149,3 @@ fun MainActivity.renderSignIn(fromWelcome: Boolean) {
         if (fromWelcome) navigate(Screen.WELCOME, "2") else navigate(Screen.CONNECTED)
     }
 }
-
-fun MainActivity.renderTutorial(destination: String?) {
-    val replying = cloud.role == CloudRole.PRIYA
-    val steps = if (replying) listOf(
-        "Open shared requests" to "The inbox shows questions someone chose to share. Tap Review and reply to open one.",
-        "Save what you can confirm" to "Enter the lunch time or choose I can’t confirm. Your name and the time you save the reply appear on the record.",
-        "Check for a new request" to "Use Refresh requests to update the inbox. The other person can ask again to hear your reply.",
-    ) else listOf(
-        "Ask about your day" to "Tap Ask aloud and speak when Listening appears. Use Type instead whenever you prefer.",
-        "Choose whether to share" to "If there’s no record, choose Keep this private or Share question. A saved reply shows who answered and when.",
-        "Open something you saved" to "Use Remember for saved details, My day for activities, and Guide for routines. Add records in Family space from Profile.",
-    )
-    content.apply {
-        heading("How to use Life Anchor")
-        for ((title, detail) in steps) {
-            card {
-                heading(title)
-                copy(detail)
-            }
-        }
-        gap(10)
-        val label = when (destination) {
-            Screen.PROFILE.name -> "Back to Profile"
-            Screen.SHARED_LUNCH.name -> "Open shared requests"
-            Screen.CONNECTED.name -> "Open Connected sharing"
-            else -> "Go to Home"
-        }
-        action(label, Tone.PRIMARY) { finishTutorial(destination) }
-    }
-}

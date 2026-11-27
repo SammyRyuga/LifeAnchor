@@ -229,10 +229,10 @@ fun LinearLayout.toggle(label: String, active: Boolean, onChange: (Boolean) -> U
     })
 }
 
-fun LinearLayout.card(block: LinearLayout.() -> Unit): LinearLayout = LinearLayout(context).apply {
+fun LinearLayout.card(fill: Int = Palette.surface, block: LinearLayout.() -> Unit): LinearLayout = LinearLayout(context).apply {
     orientation = LinearLayout.VERTICAL
     tag = "card"
-    background = context.stampedSurface(Palette.surface, 3)
+    background = context.stampedSurface(fill, 3)
     setPadding(context.dp(15), context.dp(13), context.dp(15), context.dp(15))
     val params = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
     params.topMargin = context.dp(12)

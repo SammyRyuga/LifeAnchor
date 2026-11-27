@@ -21,7 +21,7 @@ adb shell am start -n com.lifeanchor.app/.MainActivity
 ## Try the app
 
 - Swipe through the three welcome screens or use **Next**. **Sign up** creates a named local profile. **Sign in** opens the separate account screen for connected sharing. The person asking questions lands on Home, and their trusted person lands in the shared lunch inbox.
-- The first-time guide explains the controls for asking or replying. Open **How to use Life Anchor** from **Profile** to revisit it.
+- **Start tutorial** opens a guided walkthrough of the actual screens for asking or replying. The tips sit above the normal controls, and **Next step** opens the next screen. Open **How to use Life Anchor** from **Profile** to revisit it.
 - **Home** asks about everyday records. Try “Where are my glasses?”, “Did I have lunch today?”, or “Help me get ready.” Use the microphone or type.
 - The mic meter shows input level during listening. It clears when listening ends and uses a static indicator when Android animations are disabled.
 - **Remember** shows saved people, places, and objects with their source. **My day** shows completed events and upcoming appointments. **Guide** shows one step at a time and remembers where you paused.

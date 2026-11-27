@@ -1,6 +1,13 @@
 package com.lifeanchor.app
 
+import android.content.res.ColorStateList
+import android.graphics.Typeface
+import android.graphics.drawable.RippleDrawable
+import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.RadioButton
 import android.widget.RadioGroup
@@ -10,23 +17,70 @@ fun MainActivity.renderProfile() {
     val role = cloud.role
     content.apply {
         heading("Profile")
-        card {
-            heading(displayName)
-            copy(when {
-                role != null -> "Connected to your household."
-                cloud.reconnectRequired -> "Sign in again to use shared lunch records."
-                else -> "You’re using Life Anchor on this phone."
+        card(Palette.mint) {
+            val compact = resources.configuration.fontScale > 1.35f ||
+                resources.configuration.screenWidthDp < 350
+            val identity = LinearLayout(context).apply {
+                orientation = if (compact) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            identity.illustration(R.drawable.ic_profile, if (compact) 52 else 62)
+            val name = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                tag = "card"
+                eyebrow(if (role != null) "Connected account" else "Local profile")
+                heading(displayName)
+                copy(when {
+                    role != null -> "Lunch questions can be shared with your household."
+                    cloud.reconnectRequired -> "Sign in again to see shared requests."
+                    else -> "Your records are saved on this phone."
+                })
+            }
+            identity.addView(name, if (compact) LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
+                topMargin = context.dp(5)
+            } else LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply {
+                marginStart = context.dp(12)
             })
-            action("Connected sharing", Tone.PRIMARY) { navigate(Screen.CONNECTED) }
+            addView(identity)
+            action("Connected sharing") { navigate(Screen.CONNECTED) }
         }
-        gap()
-        action("Settings") { navigate(Screen.SETTINGS) }
-        action("How to use Life Anchor") { navigate(Screen.TUTORIAL, Screen.PROFILE.name) }
-        action("About Life Anchor") { navigate(Screen.ABOUT) }
-        action("Family space on this phone") { navigate(Screen.FAMILY) }
+        card(Palette.blue) {
+            copy("Add and manage memories, activities, and routines.")
+            action("Family space on this phone") { navigate(Screen.FAMILY) }
+        }
+        card {
+            profileLink("Settings") { navigate(Screen.SETTINGS) }
+            if (!isTutorialVisible) {
+                profileDivider()
+                profileLink("How to use Life Anchor") { startTutorial(Screen.PROFILE) }
+            }
+            profileDivider()
+            profileLink("About Life Anchor") { navigate(Screen.ABOUT) }
+        }
     }
 }
 
+private fun LinearLayout.profileDivider() {
+    addView(View(context).apply { setBackgroundColor(0x3021271F) }, LinearLayout.LayoutParams(MATCH_PARENT, context.dp(1)))
+}
+
+private fun LinearLayout.profileLink(label: String, open: () -> Unit) {
+    addView(Button(context).apply {
+        text = label
+        isAllCaps = false
+        textSize = 17f
+        setTextColor(Palette.ink)
+        setTypeface(typeface, Typeface.BOLD)
+        gravity = Gravity.CENTER_VERTICAL or Gravity.START
+        minHeight = context.dp(52)
+        setPadding(context.dp(4), context.dp(7), context.dp(4), context.dp(7))
+        setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, R.drawable.ic_profile_arrow, 0)
+        compoundDrawablePadding = context.dp(8)
+        background = RippleDrawable(ColorStateList.valueOf(0x261859A5), context.surface(Palette.surface, thickness = 0), null)
+        stateListAnimator = null
+        setOnClickListener { open() }
+    }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+}
 fun MainActivity.renderSettings() {
     content.apply {
         heading("Settings")
