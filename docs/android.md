@@ -38,6 +38,8 @@ See [connected sharing setup](backend.md) to pair accounts. Local records and Fa
 
 Ten Android unit tests passed, including installed-model selection, English/Hindi response routing, QR generation and decoding, rejection of unrelated QR payloads, and normalization of pasted invitation codes.
 
+On a physical Samsung phone, Life Anchor scanned a non-redeemable test QR displayed on a Mac. The app showed **Family invitation found** and **Sign in to continue**. This camera check ended at the prompt. Joining a family across two physical phones still needs an end-to-end check with confirmed accounts.
+
 An isolated copy on the Samsung checked swipe onboarding, separate sign-up and sign-in, empty records, the first-time guide, Profile, Settings, the spoken-replies switch, private decline, and the reply form. The local reply showed the name entered in Family space. A separate connected-account check displayed a Supabase reply with its source and timestamp before and after restarting the app. The temporary hosted QA accounts were removed after verification.
 
 The Compose browser suite checked microphone permissions, the recording meter, local transcription, playback completion, consent, name attribution, and persistence at 320 CSS pixels and 200% zoom. Live human microphone capture, audible playback, and bilingual switching still need a direct check. [Docker Compose setup](../README.md#run-locally)
