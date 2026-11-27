@@ -12,8 +12,17 @@ class DomainTest {
         assertEquals(Language.HINDI, speechLanguage(null, "क्या मैंने खाना खाया?", Language.ENGLISH))
         assertEquals(Language.ENGLISH, speechLanguage("fr-FR", "Did I have lunch?", Language.ENGLISH))
     }
+
+    @Test fun choosesInstalledSpeechVariantsAndOnlySwitchesWithBothModels() {
+        assertEquals(SpeechModels("en-US", listOf("en-US", "hi-IN")),
+            offlineSpeechModels(Language.ENGLISH, SpeechMode.AUTOMATIC, listOf("en-US", "hi-IN", "fr-FR")))
+        assertEquals(SpeechModels("en-GB", emptyList()),
+            offlineSpeechModels(Language.HINDI, SpeechMode.AUTOMATIC, listOf("en-GB")))
+        assertEquals(SpeechModels("hi-IN", emptyList()),
+            offlineSpeechModels(Language.ENGLISH, SpeechMode.HINDI, listOf("en-US")))
+    }
     private val day = LocalDate.parse("2026-11-28")
-    private val glasses = Memory("1", Category.OBJECT, "Glasses", "On the bedside table.", listOf("चश्मा"), null, 1L)
+    private val glasses = Memory("1", Category.OBJECT, "Glasses", "On the bedside table.", listOf("चश्मा"), null, 1L, author = "Priya")
 
     private fun query(
         text: String,
@@ -45,7 +54,7 @@ class DomainTest {
         val question = "Did I have lunch today?"
         val initial = query(question)
         assertEquals("meal:LUNCH", initial.shareKey)
-        val pending = Question("1", initial.shareKey!!, question, day.toString(), 2L)
+        val pending = Question("1", initial.shareKey!!, question, day.toString(), 2L, author = "Priya")
         assertTrue(query(question, questions = listOf(pending)).message.contains("waiting"))
         val confirmed = pending.copy(lunchTime = "13:00", replyAt = 4L)
         val answer = query(question, questions = listOf(confirmed))

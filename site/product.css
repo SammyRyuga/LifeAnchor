@@ -318,47 +318,6 @@ h1 {
 
 .phone-answer > p + p { margin-top: .35rem; }
 
-.phone-attribution {
-  display: grid;
-  gap: .14rem;
-  margin-top: .63rem;
-  padding: .46rem .5rem;
-  border-top: 2px dashed var(--ink);
-  background: var(--mint);
-  font-size: .72rem;
-}
-
-.phone-attribution span { font-weight: 500; }
-
-.preview-reply {
-  position: absolute;
-  right: clamp(.95rem, 5cqi, 1.65rem);
-  top: 34%;
-  display: grid;
-  justify-items: center;
-  width: 5.7rem;
-  gap: .3rem;
-  padding: .55rem .45rem .65rem;
-  border: var(--rule);
-  border-radius: .75rem;
-  background: #e9e0f9;
-  box-shadow: 3px 3px var(--ink);
-  font-size: .9rem;
-  font-weight: 850;
-  text-align: center;
-  line-height: 1.05;
-  transform: rotate(9deg);
-}
-
-.preview-reply svg {
-  width: 2.2rem;
-  height: 2.2rem;
-  stroke: currentColor;
-  stroke-width: 2.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
 .preview figcaption {
   max-width: 48ch;
   margin-top: .9rem;
@@ -369,7 +328,7 @@ h1 {
 @container (max-width: 27rem) {
   .preview-layout { min-height: 0; }
   .phone { width: min(88%, 16.5rem); transform: none; }
-  .preview-reply { display: none; }
+
 }
 
 .section-block { padding-block: clamp(2.8rem, 6vw, 5.25rem); }
@@ -481,19 +440,6 @@ h1 {
 .story-steps .story-recorded::before { background: var(--mint); }
 .story-steps .story-recorded { box-shadow: 3px 3px var(--ink); }
 .story-steps p { margin-top: .45rem; }
-
-.story-receipt {
-  display: grid;
-  gap: .1rem;
-  margin-top: .8rem;
-  padding: .55rem .65rem;
-  border: 1px solid var(--ink);
-  border-radius: .45rem;
-  background: var(--mint-pale);
-  line-height: 1.35;
-}
-
-.story-receipt span { font-size: .92rem; }
 
 .try-section { margin-bottom: clamp(2.2rem, 4vw, 3.8rem); }
 .try-card {

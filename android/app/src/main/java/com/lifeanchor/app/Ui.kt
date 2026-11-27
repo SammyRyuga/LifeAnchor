@@ -13,6 +13,7 @@ import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.RippleDrawable
+import android.graphics.drawable.StateListDrawable
 import android.os.Build
 import android.text.InputType
 import android.view.Gravity
@@ -22,6 +23,7 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.Switch
 import android.widget.TextView
 
 object Palette {
@@ -166,6 +168,35 @@ fun LinearLayout.illustratedHeading(text: String, resource: Int) {
 
 fun LinearLayout.gap(dp: Int = 12) {
     addView(View(context), LinearLayout.LayoutParams(1, context.dp(dp)))
+}
+
+fun LinearLayout.toggle(label: String, active: Boolean, onChange: (Boolean) -> Unit) {
+    val track = StateListDrawable().apply {
+        addState(intArrayOf(android.R.attr.state_checked), context.surface(Palette.mint).apply {
+            setSize(context.dp(52), context.dp(26))
+        })
+        addState(intArrayOf(), context.surface(Palette.paper).apply {
+            setSize(context.dp(52), context.dp(26))
+        })
+    }
+    addView(Switch(context).apply {
+        text = label
+        textSize = 17f
+        setTextColor(Palette.ink)
+        minHeight = context.dp(54)
+        switchMinWidth = context.dp(56)
+        switchPadding = context.dp(12)
+        splitTrack = false
+        showText = false
+        trackTintList = null
+        thumbTintList = null
+        trackDrawable = track
+        thumbDrawable = context.surface(Palette.surface).apply {
+            setSize(context.dp(24), context.dp(24))
+        }
+        isChecked = active
+        setOnCheckedChangeListener { _, checked -> onChange(checked) }
+    })
 }
 
 fun LinearLayout.card(block: LinearLayout.() -> Unit): LinearLayout = LinearLayout(context).apply {

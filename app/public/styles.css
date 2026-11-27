@@ -116,6 +116,9 @@ button:disabled, button[aria-disabled="true"] { cursor: default; }
 .playback .status:not(:empty) { margin: 0; }
 label { display: block; margin: .75rem 0 .35rem; font-weight: 600; }
 input { max-width: 100%; min-height: 2.7rem; min-width: 0; color: var(--ink); background: #fff; border: var(--line); }
+#responder-name { display: block; width: 100%; margin-bottom: .75rem; }
+.mic-meter { display: block; width: 120px; height: 30px; }
+.mic-meter[hidden] { display: none; }
 .speech-preference { display: inline-flex; align-items: center; gap: .55rem; min-height: 2.7rem; margin: .15rem 0 0; }
 .speech-preference input { width: 1.2rem; height: 1.2rem; min-height: 0; margin: 0; padding: 0; accent-color: var(--ink); }
 #question { flex: 1 1 14rem; }

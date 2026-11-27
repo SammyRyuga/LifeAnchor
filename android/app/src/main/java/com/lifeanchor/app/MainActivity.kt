@@ -25,10 +25,10 @@ import java.util.Locale
 enum class Screen {
     HOME, REMEMBER, DAY, GUIDE_LIST, GUIDE_DETAIL, QUESTIONS,
     FAMILY, FAMILY_LOCK, FAMILY_MEMORY, FAMILY_EVENTS, FAMILY_GUIDES, FAMILY_INBOX, CONNECTED, SHARED_LUNCH,
-    WELCOME, SIGN_IN, PROFILE, SETTINGS, ABOUT;
+    WELCOME, SIGN_IN, SIGN_UP, PROFILE, SETTINGS, ABOUT, HOUSEHOLD;
 
     val isFamily: Boolean get() = name.startsWith("FAMILY")
-    val isEntry: Boolean get() = this == WELCOME || this == SIGN_IN
+    val isEntry: Boolean get() = this == WELCOME || this == SIGN_IN || this == SIGN_UP
 }
 
 class MainActivity : Activity() {
@@ -40,6 +40,7 @@ class MainActivity : Activity() {
         private set
     lateinit var cloud: CloudLunch
         private set
+    val displayName: String get() = cloud.displayName ?: store.profileName
     private var visible = false
 
     var familyUnlocked = false
@@ -66,6 +67,7 @@ class MainActivity : Activity() {
         val start = when {
             cloud.role == CloudRole.PRIYA -> Screen.SHARED_LUNCH
             cloud.role == CloudRole.ASHA -> Screen.HOME
+            cloud.signedIn -> Screen.HOUSEHOLD
             !store.finishedOnboarding -> Screen.WELCOME
             else -> Screen.HOME
         }
@@ -126,11 +128,13 @@ class MainActivity : Activity() {
             Screen.FAMILY_INBOX -> renderFamilyInbox()
             Screen.CONNECTED -> renderConnectedSharing()
             Screen.SHARED_LUNCH -> renderSharedLunch()
-            Screen.WELCOME -> renderWelcome()
-            Screen.SIGN_IN -> renderSignIn()
+            Screen.WELCOME -> renderWelcome(id?.toIntOrNull() ?: 0)
+            Screen.SIGN_IN -> renderSignIn(id == "welcome")
+            Screen.SIGN_UP -> renderSignUp()
             Screen.PROFILE -> renderProfile()
             Screen.SETTINGS -> renderSettings()
             Screen.ABOUT -> renderAbout()
+            Screen.HOUSEHOLD -> renderHouseholdSetup()
         }
         content.gap(12)
     }
@@ -166,7 +170,7 @@ class MainActivity : Activity() {
         header.addView(spacer, LinearLayout.LayoutParams(0, 1, 1f))
         if (!current.isEntry && current != Screen.PROFILE) {
             val switch = Button(this).apply {
-                text = if (current.isFamily) "Asha’s view" else "Profile"
+                text = if (current.isFamily) "My space" else "Profile"
                 textSize = 16f
                 isAllCaps = false
                 setTextColor(Palette.ink)
@@ -230,13 +234,19 @@ class MainActivity : Activity() {
     @Deprecated("Handles the Android back button for this single-activity workspace.")
     override fun onBackPressed() {
         when (current) {
-            Screen.HOME, Screen.WELCOME -> super.onBackPressed()
-            Screen.SIGN_IN -> navigate(if (store.finishedOnboarding) Screen.CONNECTED else Screen.WELCOME)
+            Screen.HOME -> super.onBackPressed()
+            Screen.WELCOME -> {
+                val page = currentId?.toIntOrNull() ?: 0
+                if (page > 0) navigate(Screen.WELCOME, (page - 1).toString()) else super.onBackPressed()
+            }
+            Screen.SIGN_IN -> if (currentId == "welcome") navigate(Screen.WELCOME, "2") else navigate(Screen.CONNECTED)
+            Screen.SIGN_UP -> navigate(Screen.WELCOME, "2")
             Screen.SETTINGS, Screen.ABOUT, Screen.CONNECTED -> navigate(Screen.PROFILE)
             Screen.GUIDE_DETAIL -> navigate(Screen.GUIDE_LIST)
             Screen.FAMILY, Screen.FAMILY_LOCK -> navigate(Screen.HOME)
             Screen.FAMILY_MEMORY, Screen.FAMILY_EVENTS, Screen.FAMILY_GUIDES, Screen.FAMILY_INBOX -> navigate(Screen.FAMILY)
             Screen.SHARED_LUNCH -> navigate(Screen.CONNECTED)
+            Screen.HOUSEHOLD -> navigate(Screen.CONNECTED)
             else -> navigate(Screen.HOME)
         }
     }

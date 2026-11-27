@@ -3,6 +3,7 @@ import { api, byId, post, showTimestamp } from './shared.js';
 const mic = byId('mic');
 const cancelRecordingButton = byId('cancel-recording');
 const micStatus = byId('mic-status');
+const micMeter = byId('mic-meter');
 const voiceStatus = byId('voice-status');
 const typeToggle = byId('type-toggle');
 const typeForm = byId('type-form');
@@ -27,6 +28,7 @@ let recorder;
 let recordingTimer;
 let discarded = false;
 let audioContext;
+let stopMeter = () => {};
 let audioReady;
 let playbackRequest;
 let playing;
@@ -41,6 +43,7 @@ const voiceMessages = {
 
 function setMode(next) {
   mode = next;
+  if (next !== 'recording') stopMeter();
   mic.disabled = !ready && next !== 'recording';
   mic.setAttribute('aria-disabled', String(['requesting', 'processing', 'sharing'].includes(next)));
   mic.textContent = next === 'recording' ? 'Finish speaking' : 'Ask aloud';
@@ -48,6 +51,55 @@ function setMode(next) {
   typeSubmit.disabled = next !== 'idle';
   share.disabled = next !== 'idle';
   decline.disabled = next !== 'idle';
+}
+
+function showMeter(stream) {
+  const sketch = micMeter.getContext('2d');
+  if (!audioContext || !sketch) return;
+  let input;
+  let analyser;
+  try {
+    input = audioContext.createMediaStreamSource(stream);
+    analyser = audioContext.createAnalyser();
+    analyser.fftSize = 256;
+    input.connect(analyser);
+  } catch {
+    input?.disconnect();
+    return;
+  }
+  const samples = new Uint8Array(analyser.fftSize);
+  const weights = [.4, .67, .87, 1, .87, .67, .4];
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let level = 0;
+  let timer;
+  function draw() {
+    analyser.getByteTimeDomainData(samples);
+    let total = 0;
+    for (const sample of samples) total += ((sample - 128) / 128) ** 2;
+    const measured = Math.min(1, 5 * Math.sqrt(total / samples.length));
+    level = reducedMotion ? .35 : .5 * level + .5 * measured;
+    sketch.clearRect(0, 0, micMeter.width, micMeter.height);
+    sketch.strokeStyle = '#21271f';
+    sketch.lineWidth = 4;
+    sketch.lineCap = 'round';
+    weights.forEach((weight, index) => {
+      const x = 30 + index * 10;
+      const radius = 2 + 10 * weight * level;
+      sketch.beginPath();
+      sketch.moveTo(x, 15 - radius);
+      sketch.lineTo(x, 15 + radius);
+      sketch.stroke();
+    });
+    if (!reducedMotion) timer = setTimeout(draw, 65);
+  }
+  micMeter.hidden = false;
+  draw();
+  stopMeter = () => {
+    clearTimeout(timer);
+    input.disconnect();
+    micMeter.hidden = true;
+    stopMeter = () => {};
+  };
 }
 
 async function checkSpeech() {
@@ -132,8 +184,8 @@ function showAnswer(result, question, play = true) {
   answer.textContent = result.message;
   byId('answer-title').textContent = {
     unknown: 'No lunch record',
-    pending: 'Asked Priya',
-    sent: 'Asked Priya',
+    pending: 'Question shared',
+    sent: 'Question shared',
     recorded: 'Lunch recorded',
     unconfirmed: 'Lunch unconfirmed',
     declined: 'Question kept private',
@@ -226,6 +278,7 @@ async function startRecording() {
     capture.start();
     recordingTimer = setTimeout(finishRecording, 12_000);
     setMode('recording');
+    showMeter(stream);
     micStatus.textContent = 'Listening… tap Finish speaking when you’re done.';
   } catch (error) {
     stream?.getTracks().forEach((track) => track.stop());
@@ -277,7 +330,7 @@ share.addEventListener('click', async () => {
   setMode('sharing');
   try {
     await post('request', { consent: true, day: latestAnswer.day });
-    showAnswer({ kind: 'sent', message: 'I’ve asked Priya. Ask me again after she replies.' });
+    showAnswer({ kind: 'sent', message: 'Your question is shared. Ask again after someone replies.' });
     focusQuestionControl();
   } catch (error) {
     shareStatus.textContent = error.message;

@@ -18,7 +18,7 @@ fun MainActivity.renderGuideList() {
     content.heading("Your routines")
     content.copy("Choose a familiar routine and take it one step at a time.")
     val routines = store.routines()
-    if (routines.isEmpty()) content.copy("Priya hasn’t saved a routine yet.")
+    if (routines.isEmpty()) content.copy("No routines have been saved yet.")
     for (routine in routines) {
         val progress = store.progress(routine.id)
         content.card {
@@ -112,7 +112,7 @@ fun MainActivity.renderFamilyGuides() {
     }
     content.eyebrow("Family space")
     content.heading("Teach a routine")
-    content.copy("Save short steps Asha can follow at her own pace.")
+    content.copy("Save short steps someone can follow at their own pace.")
     content.action("Create routine", Tone.PRIMARY) { showGuideEditor(null) }
     val routines = store.routines()
     if (routines.isEmpty()) content.copy("Your saved routines will appear here.")
@@ -154,7 +154,7 @@ private class GuideEditor(
     fun render() = with(view) {
         eyebrow("Family space")
         heading(if (original == null) "Create a routine" else "Edit routine")
-        copy("Review each step before saving. Asha will see one step at a time.")
+        copy("Review each step before saving. Each step is shown separately.")
         val name = field("Routine name", "For example, Get ready", original?.name.orEmpty())
         val aliases = field("Other names, optional", "Separate names with commas", original?.aliases.orEmpty().joinToString(", "))
 
@@ -227,7 +227,7 @@ private class GuideEditor(
         action("Cancel editing", Tone.TEXT) { activity.navigate(Screen.FAMILY_GUIDES) }
         if (original != null) action("Delete routine", Tone.TEXT) {
             activity.confirmAction(
-                "Delete this routine?", "Asha’s steps and the saved recordings will be removed from this phone.",
+                "Delete this routine?", "The steps and saved recordings will be removed from this phone.",
                 "Delete routine", "Keep routine",
             ) {
                 try {
@@ -364,7 +364,7 @@ private class GuideEditor(
         val resetProgress = stepTextChanged && progress != null && (progress.index > 0 || progress.paused)
         if (resetProgress) {
             activity.confirmAction(
-                "Save steps and reset progress?", "Asha will start with the first step next time.",
+                "Save steps and reset progress?", "The routine will start with the first step next time.",
                 "Save and reset", "Keep editing",
             ) { persist(name, aliases, progress, announcement) }
         } else {

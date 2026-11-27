@@ -1,43 +1,103 @@
 package com.lifeanchor.app
 
 import android.content.Context
+import android.text.InputFilter
 import android.text.InputType
+import android.view.MotionEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
+import android.widget.LinearLayout
+import kotlin.math.abs
 
-fun MainActivity.renderWelcome() {
+fun MainActivity.renderWelcome(page: Int) {
+    val pages = listOf(
+        "A little help remembering." to "Life Anchor helps you check everyday details, like where you left your glasses.",
+        "Ask in your own words." to "Speak or type a question. If there’s no record, Life Anchor says so.",
+        "Share only if you choose." to "Ask someone you trust. Their reply shows who answered and when.",
+    )
+    val step = page.coerceIn(pages.indices)
+    val (title, detail) = pages[step]
+    fun move(offset: Int) {
+        val next = step + offset
+        if (next in pages.indices) navigate(Screen.WELCOME, next.toString())
+    }
     content.apply {
-        illustration(R.drawable.illustration_voice, 86)
-        gap(8)
-        heading("A little help remembering.")
-        gap(6)
-        copy("Ask Life Anchor about an everyday detail, like where your glasses are or whether you had lunch.")
-        card {
-            heading("Ask in your own words")
-            copy("Speak or type your question. If there’s no lunch record, Life Anchor says so.")
+        status("${step + 1} of ${pages.size}")
+        val slide = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            minimumHeight = context.dp(245)
+            if (step == 0) illustration(R.drawable.illustration_voice, 72)
+            gap(if (step == 0) 8 else 28)
+            heading(title)
+            gap(8)
+            copy(detail)
         }
-        card {
-            heading("Share only if you choose")
-            copy("Ask Priya, then come back for a reply that shows who recorded it and when.")
+        var startX = 0f
+        var startY = 0f
+        slide.setOnTouchListener { view, event ->
+            val distance = event.x - startX
+            val horizontal = abs(distance) > abs(event.y - startY) * 1.4f
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    startX = event.x
+                    startY = event.y
+                }
+                MotionEvent.ACTION_MOVE -> if (horizontal && abs(distance) > view.context.dp(12)) {
+                    view.parent.requestDisallowInterceptTouchEvent(true)
+                }
+                MotionEvent.ACTION_UP -> {
+                    view.parent.requestDisallowInterceptTouchEvent(false)
+                    if (horizontal && abs(distance) >= view.context.dp(48)) move(if (distance < 0) 1 else -1)
+                    else view.performClick()
+                }
+                MotionEvent.ACTION_CANCEL -> view.parent.requestDisallowInterceptTouchEvent(false)
+            }
+            true
         }
+        addView(slide, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         gap(12)
-        action("Continue to sign in", Tone.PRIMARY) { navigate(Screen.SIGN_IN) }
-        action("Try on this phone", Tone.SECONDARY) {
-            store.finishedOnboarding = true
-            navigate(Screen.HOME)
+        if (step == pages.lastIndex) {
+            action("Sign up", Tone.PRIMARY) { navigate(Screen.SIGN_UP) }
+            action("Sign in") { navigate(Screen.SIGN_IN, "welcome") }
+        } else {
+            action("Next", Tone.PRIMARY) { move(1) }
         }
-        gap(8)
-        status("Use fictional information for this preview.")
+        if (step > 0) action("Previous", Tone.TEXT) { move(-1) }
     }
 }
 
-fun MainActivity.renderSignIn() {
+fun MainActivity.renderSignUp() {
+    content.apply {
+        heading("Sign up")
+        gap(8)
+        copy("Create a profile on this phone. Your name helps people recognize requests and replies.")
+        val name = field("Your name")
+        name.filters = arrayOf(InputFilter.LengthFilter(40))
+        val feedback = status()
+        action("Create local profile", Tone.PRIMARY) {
+            val displayName = name.text.toString().trim()
+            if (displayName.isEmpty()) {
+                feedback.text = "Enter a name."
+                name.requestFocus()
+            } else {
+                (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager)
+                    .hideSoftInputFromWindow(name.windowToken, 0)
+                store.createLocalProfile(displayName)
+                navigate(Screen.HOME)
+            }
+        }
+        action("Sign in to an existing account") { navigate(Screen.SIGN_IN, "welcome") }
+        action("Back to welcome", Tone.TEXT) { navigate(Screen.WELCOME, "2") }
+    }
+}
+
+fun MainActivity.renderSignIn(fromWelcome: Boolean) {
     val host = content
     host.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
     host.heading("Sign in to Life Anchor")
-    host.copy("Use your assigned Asha or Priya account to share lunch questions across phones.")
+    host.copy("Use your connected account to share lunch questions across phones.")
     host.card {
         val hasPreset = BuildConfig.LIFE_ANCHOR_URL.isNotBlank() &&
             BuildConfig.LIFE_ANCHOR_PUBLISHABLE_KEY.isNotBlank()
@@ -45,7 +105,7 @@ fun MainActivity.renderSignIn() {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
         val key = if (hasPreset) null else field("Publishable key", "sb_publishable_…",
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS)
-        val email = field("Fictional account email", inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS)
+        val email = field("Account email", inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS)
         val password = field("Account password", inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
         email.imeOptions = EditorInfo.IME_ACTION_NEXT
         email.nextFocusForwardId = password.id
@@ -69,7 +129,11 @@ fun MainActivity.renderSignIn() {
                     lastQuestion = ""
                     lastAnswer = null
                     lastAnswerLanguage = null
-                    navigate(if (cloud.role == CloudRole.PRIYA) Screen.SHARED_LUNCH else Screen.HOME)
+                    navigate(when (cloud.role) {
+                        CloudRole.PRIYA -> Screen.SHARED_LUNCH
+                        CloudRole.ASHA -> Screen.HOME
+                        null -> Screen.HOUSEHOLD
+                    })
                 }.onFailure { feedback.text = cloudFeedback(it) }
             }
         }
@@ -80,8 +144,7 @@ fun MainActivity.renderSignIn() {
             } else false
         }
     }
-    val returning = store.finishedOnboarding
-    host.action(if (returning) "Back to Connected sharing" else "Back to welcome", Tone.TEXT) {
-        navigate(if (returning) Screen.CONNECTED else Screen.WELCOME)
+    host.action(if (fromWelcome) "Back to welcome" else "Back to Connected sharing", Tone.TEXT) {
+        if (fromWelcome) navigate(Screen.WELCOME, "2") else navigate(Screen.CONNECTED)
     }
 }

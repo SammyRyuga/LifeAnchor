@@ -7,7 +7,11 @@ import android.media.MediaPlayer
 import android.media.MediaRecorder
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.speech.RecognitionListener
+import android.speech.RecognitionSupport
+import android.speech.RecognitionSupportCallback
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
@@ -19,6 +23,7 @@ class VoiceController(private val activity: MainActivity) {
     private var permissionAction: (() -> Unit)? = null
     private var permissionDenied: (() -> Unit)? = null
     private var recognizer: SpeechRecognizer? = null
+    private var micLevel: ((Float?) -> Unit)? = null
     private var recorder: MediaRecorder? = null
     private var recordingFile: File? = null
     private var recordingResult: ((File?) -> Unit)? = null
@@ -65,13 +70,17 @@ class VoiceController(private val activity: MainActivity) {
         permissionDenied = null
     }
 
-    fun listen(preferred: Language, mode: SpeechMode, status: (String) -> Unit, result: (String, Language) -> Unit) {
+    fun listen(
+        preferred: Language, mode: SpeechMode, status: (String) -> Unit,
+        onLevel: ((Float?) -> Unit)? = null, result: (String, Language) -> Unit,
+    ) {
         if (Build.VERSION.SDK_INT < 31 || !canRecognize) {
             status("On-device speech isn’t available on this phone. You can type instead.")
             return
         }
         val language = mode.fixedLanguage ?: preferred
-        val automatic = mode == SpeechMode.AUTOMATIC && canRequestLanguageDetection
+        var automatic = false
+        var responseLanguage = language
         val explanation = if (language == Language.HINDI) {
             "Android माइक्रोफ़ोन की अनुमति माँगेगा। आपकी आवाज़ इसी फ़ोन पर समझी जाएगी। आप सवाल लिख भी सकते हैं।"
         } else {
@@ -84,14 +93,28 @@ class VoiceController(private val activity: MainActivity) {
             try {
                 val engine = SpeechRecognizer.createOnDeviceSpeechRecognizer(activity)
                 recognizer = engine
+                micLevel = onLevel
                 engine.setRecognitionListener(object : RecognitionListener {
                     private var detectedTag: String? = null
+                    private var hasAudio = false
 
-                    override fun onReadyForSpeech(params: Bundle?) { status("Listening…") }
+                    override fun onReadyForSpeech(params: Bundle?) {
+                        if (recognizer !== engine) return
+                        hasAudio = true
+                        micLevel?.invoke(0f)
+                        status("Listening…")
+                    }
                     override fun onBeginningOfSpeech() = Unit
-                    override fun onRmsChanged(rmsdB: Float) = Unit
+                    override fun onRmsChanged(rmsdB: Float) {
+                        if (recognizer === engine && hasAudio) micLevel?.invoke(rmsdB)
+                    }
                     override fun onBufferReceived(buffer: ByteArray?) = Unit
-                    override fun onEndOfSpeech() { status("Checking your words…") }
+                    override fun onEndOfSpeech() {
+                        if (recognizer !== engine) return
+                        hasAudio = false
+                        micLevel?.invoke(null)
+                        status("Checking your words…")
+                    }
                     override fun onPartialResults(partialResults: Bundle?) = Unit
                     override fun onEvent(eventType: Int, params: Bundle?) = Unit
                     override fun onLanguageDetection(results: Bundle) {
@@ -121,24 +144,47 @@ class VoiceController(private val activity: MainActivity) {
                         if (words.isBlank()) {
                             status("I didn’t hear a question. Please try again.")
                         } else {
-                            result(words, if (automatic) speechLanguage(detectedTag, words, language) else language)
+                            result(words, if (automatic) speechLanguage(detectedTag, words, responseLanguage) else responseLanguage)
                         }
                     }
                 })
-                status("Opening the microphone…")
                 val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
                     .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE, language.tag)
                     .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
                     .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
-                if (automatic && Build.VERSION.SDK_INT >= 34) {
-                    val languages = ArrayList(Language.entries.map(Language::tag))
-                    intent.putExtra(RecognizerIntent.EXTRA_ENABLE_LANGUAGE_DETECTION, true)
-                        .putExtra(RecognizerIntent.EXTRA_ENABLE_LANGUAGE_SWITCH, RecognizerIntent.LANGUAGE_SWITCH_BALANCED)
-                        .putStringArrayListExtra(RecognizerIntent.EXTRA_LANGUAGE_DETECTION_ALLOWED_LANGUAGES, languages)
-                        .putStringArrayListExtra(RecognizerIntent.EXTRA_LANGUAGE_SWITCH_ALLOWED_LANGUAGES, languages)
+                var started = false
+                fun start(installed: List<String>?) {
+                    if (started || recognizer !== engine) return
+                    started = true
+                    val models = offlineSpeechModels(preferred, mode, installed)
+                    responseLanguage = speechLanguage(models.primary, "", language)
+                    intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, models.primary)
+                    if (Build.VERSION.SDK_INT >= 34 && models.automatic.isNotEmpty()) {
+                        automatic = true
+                        val languages = ArrayList(models.automatic)
+                        intent.putExtra(RecognizerIntent.EXTRA_ENABLE_LANGUAGE_DETECTION, true)
+                            .putExtra(RecognizerIntent.EXTRA_ENABLE_LANGUAGE_SWITCH, RecognizerIntent.LANGUAGE_SWITCH_BALANCED)
+                            .putStringArrayListExtra(RecognizerIntent.EXTRA_LANGUAGE_DETECTION_ALLOWED_LANGUAGES, languages)
+                            .putStringArrayListExtra(RecognizerIntent.EXTRA_LANGUAGE_SWITCH_ALLOWED_LANGUAGES, languages)
+                    }
+                    status("Opening the microphone…")
+                    try {
+                        engine.startListening(intent)
+                    } catch (_: RuntimeException) {
+                        cancelListening()
+                        status("On-device speech couldn’t open. You can type instead.")
+                    }
                 }
-                engine.startListening(intent)
+                if (Build.VERSION.SDK_INT >= 33) {
+                    status("Checking offline speech models…")
+                    Handler(Looper.getMainLooper()).postDelayed({ start(null) }, 1200)
+                    engine.checkRecognitionSupport(Intent(intent), activity.mainExecutor, object : RecognitionSupportCallback {
+                        override fun onSupportResult(support: RecognitionSupport) = start(support.installedOnDeviceLanguages)
+                        override fun onError(error: Int) = start(null)
+                    })
+                } else {
+                    start(null)
+                }
             } catch (_: RuntimeException) {
                 cancelListening()
                 status("On-device speech couldn’t open. You can type instead.")
@@ -149,6 +195,8 @@ class VoiceController(private val activity: MainActivity) {
     fun cancelListening() {
         val engine = recognizer
         recognizer = null
+        micLevel?.invoke(null)
+        micLevel = null
         engine?.cancel()
         engine?.destroy()
     }

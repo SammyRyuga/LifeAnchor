@@ -10,6 +10,7 @@ const staticFiles = new Map([
   ['/demo-links.js', ['../site/demo-links.js', 'text/javascript; charset=utf-8']],
   ['/favicon.svg', ['../site/favicon.svg', 'image/svg+xml']],
   ['/demo', ['public/index.html', 'text/html; charset=utf-8']],
+  ['/reply', ['public/priya.html', 'text/html; charset=utf-8']],
   ['/priya', ['public/priya.html', 'text/html; charset=utf-8']],
   ['/asha.js', ['public/asha.js', 'text/javascript; charset=utf-8']],
   ['/priya.js', ['public/priya.js', 'text/javascript; charset=utf-8']],
@@ -112,21 +113,24 @@ async function route(request, response) {
   }
   if (method === 'POST' && url === '/api/request') {
     const { consent, day } = await readJson(request);
-    if (consent !== true) throw new RequestError(400, 'Asha must agree before sharing the question.');
+    if (consent !== true) throw new RequestError(400, 'You must agree before sharing the question.');
     if (day !== today()) throw new RequestError(409, 'The day changed. Ask your question again.');
     return send(response, 200, { request: requestLunchReview(store, day) });
   }
   if (method === 'POST' && url === '/api/reply') {
-    const { id, lunchTime, outcome = 'confirmed' } = await readJson(request);
+    const { id, lunchTime, recordedBy, outcome = 'confirmed' } = await readJson(request);
     const now = new Date();
     const day = today(now);
     const entry = store.get(day);
     if (!entry || entry.id !== id) throw new RequestError(404, 'That request is no longer open.');
-    if (entry.reply) throw new RequestError(409, 'Priya has already saved a reply.');
+    if (entry.reply) throw new RequestError(409, 'A reply is already saved.');
     if (outcome !== 'confirmed' && outcome !== 'unconfirmed') {
       throw new RequestError(400, 'Choose whether you can confirm lunch.');
     }
-    const reply = { outcome, recordedBy: 'Priya', recordedAt: now.toISOString() };
+    if (typeof recordedBy !== 'string' || !recordedBy.trim() || recordedBy.trim().length > 40) {
+      throw new RequestError(422, 'Enter the name to show with your reply.');
+    }
+    const reply = { outcome, recordedBy: recordedBy.trim(), recordedAt: now.toISOString() };
     if (outcome === 'confirmed') {
       const error = lunchTimeError(lunchTime, now);
       if (error) throw new RequestError(422, error);

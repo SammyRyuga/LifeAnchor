@@ -70,8 +70,8 @@ export function answerLunch(text, store, now = new Date()) {
   }
 
   const message = 'I don’t have a lunch record for today.';
-  if (entry) return { kind: 'pending', message: `${message} I’ve asked Priya.` };
-  return { kind: 'unknown', message: `${message} Would you like me to ask Priya?`, day };
+  if (entry) return { kind: 'pending', message: `${message} Your question is waiting for a reply.` };
+  return { kind: 'unknown', message: `${message} Would you like to share the question?`, day };
 }
 
 export function requestLunchReview(store, day) {

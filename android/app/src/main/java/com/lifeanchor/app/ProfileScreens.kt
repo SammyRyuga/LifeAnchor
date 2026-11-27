@@ -4,7 +4,6 @@ import android.view.View
 import android.widget.LinearLayout
 import android.widget.RadioButton
 import android.widget.RadioGroup
-import android.widget.Switch
 import java.util.Locale
 
 fun MainActivity.renderProfile() {
@@ -12,9 +11,9 @@ fun MainActivity.renderProfile() {
     content.apply {
         heading("Profile")
         card {
-            heading(if (role == CloudRole.PRIYA) "Priya" else "Asha")
+            heading(displayName)
             copy(when {
-                role != null -> "Connected to your fictional household."
+                role != null -> "Connected to your household."
                 cloud.reconnectRequired -> "Sign in again to use shared lunch records."
                 else -> "You’re using Life Anchor on this phone."
             })
@@ -54,13 +53,7 @@ fun MainActivity.renderSettings() {
         }
         card {
             heading("Spoken replies")
-            addView(Switch(context).apply {
-                text = "Speak replies automatically"
-                textSize = 17f
-                minHeight = context.dp(48)
-                isChecked = store.autoSpeak
-                setOnCheckedChangeListener { _, checked -> store.autoSpeak = checked }
-            })
+            toggle("Speak replies automatically", store.autoSpeak) { store.autoSpeak = it }
         }
     }
 }
@@ -92,9 +85,10 @@ fun MainActivity.renderAbout() {
         }
         card {
             heading("You choose what to share")
-            copy("Speech recognition runs on your phone. Connected sharing sends the lunch question only after you choose Ask Priya.")
+            copy("Speech recognition runs on your phone. Connected sharing sends the lunch question only after you choose to share it.")
         }
+        if (cloud.role == null) action("View welcome screens", Tone.TEXT) { navigate(Screen.WELCOME) }
         gap(12)
-        status("Life Anchor ${BuildConfig.VERSION_NAME} · Fictional preview")
+        status("Life Anchor ${BuildConfig.VERSION_NAME}")
     }
 }

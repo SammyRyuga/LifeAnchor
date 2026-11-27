@@ -3,7 +3,7 @@
 create role anon;
 create role authenticated;
 create schema auth;
-create table auth.users (id uuid primary key);
+create table auth.users (id uuid primary key, email_confirmed_at timestamptz default now());
 create function auth.uid() returns uuid language sql stable
     as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
 grant usage on schema auth to anon, authenticated;
@@ -13,7 +13,10 @@ grant usage on schema auth to anon, authenticated;
 insert into auth.users (id) values
     ('00000000-0000-0000-0000-000000000001'),
     ('00000000-0000-0000-0000-000000000002'),
-    ('00000000-0000-0000-0000-000000000003');
+    ('00000000-0000-0000-0000-000000000003'),
+    ('00000000-0000-0000-0000-000000000004'),
+    ('00000000-0000-0000-0000-000000000005'),
+    ('00000000-0000-0000-0000-000000000006');
 insert into public.lifeanchor_households (id) values
     ('10000000-0000-0000-0000-000000000001'),
     ('10000000-0000-0000-0000-000000000002');
@@ -21,6 +24,12 @@ insert into public.lifeanchor_members values
     ('10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000001', 'asha'),
     ('10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000002', 'priya'),
     ('10000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000003', 'priya');
+
+\ir ../supabase/household-names.sql
+update public.lifeanchor_members set display_name = 'Nila'
+    where user_id = '00000000-0000-0000-0000-000000000002';
+
+\ir ../supabase/household-pairing.sql
 
 set role authenticated;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
@@ -126,7 +135,7 @@ begin
     if not exists (
         select from public.lifeanchor_lunch_replies
         where outcome = 'confirmed' and lunch_time = time '00:00'
-            and source_name = 'Priya' and reported_at is not null
+            and source_name = 'Nila' and reported_at is not null
             and reported_by = '00000000-0000-0000-0000-000000000002'
     ) or not exists (
         select from public.lifeanchor_lunch_replies where outcome = 'unconfirmed' and lunch_time is null
@@ -161,3 +170,45 @@ end $$;
 reset role;
 
 \echo PASS consent, roles, household isolation, IST day, elapsed time, attribution, uncertainty and duplicate replies
+
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000004';
+do $$
+begin
+    perform public.lifeanchor_connect_household('Mira');
+    perform set_config('lifeanchor.test_invitation', public.lifeanchor_create_invite(), false);
+    if (select display_name from public.lifeanchor_members) is distinct from 'Mira' then
+        raise exception 'Household creation did not save the account name';
+    end if;
+end
+$$;
+
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000005';
+do $$
+begin
+    perform public.lifeanchor_connect_household('Anil', current_setting('lifeanchor.test_invitation'));
+    if (select role from public.lifeanchor_members) is distinct from 'priya' then
+        raise exception 'Joining with an invitation assigned the wrong role';
+    end if;
+    begin
+        perform public.lifeanchor_create_invite();
+        raise exception 'A trusted person could issue a new invitation';
+    exception when insufficient_privilege then null; end;
+end
+$$;
+
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000006';
+do $$
+begin
+    begin
+        perform public.lifeanchor_connect_household('Other', current_setting('lifeanchor.test_invitation'));
+        raise exception 'A redeemed invitation was accepted again';
+    exception when invalid_parameter_value then null; end;
+    if exists (select from public.lifeanchor_members) then
+        raise exception 'A replay created a membership';
+    end if;
+end
+$$;
+reset role;
+
+\echo PASS confirmed account pairing, one-use invitations, and role enforcement

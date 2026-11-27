@@ -16,23 +16,23 @@ fun MainActivity.renderFamily() {
         .filter { it.day == today().toString() }
         .sortedBy { it.time }
     content.apply {
-        eyebrow("Priya’s view · Fictional household")
+        eyebrow(store.helperName)
         heading("Family space")
         gap()
-        copy("Answer Asha’s questions and save the details she can ask for later.")
+        copy("Answer shared questions and save details that can be looked up later.")
         card {
-            eyebrow("Asha’s requests")
+            eyebrow("Shared requests")
             heading(when (pending.size) {
                 0 -> "You’re all caught up"
                 1 -> "One question waiting"
                 else -> "${pending.size} questions waiting"
             })
             gap(5)
-            copy(latestQuestion?.text ?: "When Asha shares a question, it will appear here.")
+            copy(latestQuestion?.text ?: "Shared questions will appear here.")
             action("Answer requests", Tone.PRIMARY) { navigate(Screen.FAMILY_INBOX) }
         }
         gap(20)
-        eyebrow("Help Asha remember")
+        eyebrow("Saved details")
         action("Manage memories", Tone.LAVENDER) { navigate(Screen.FAMILY_MEMORY) }
         action("Record activities", Tone.BLUE) { navigate(Screen.FAMILY_EVENTS) }
         action("Teach a routine") { navigate(Screen.FAMILY_GUIDES) }
@@ -64,7 +64,8 @@ fun MainActivity.renderFamilyLock() {
         heading(if (setup) "Set a family passcode" else "Unlock family space")
         gap()
         copy(if (setup) "Choose a six-digit passcode for saving and editing records on this phone."
-            else "Enter your six-digit family passcode to update Asha’s records.")
+            else "Enter your six-digit family passcode to update records.")
+        val name = if (setup) field("Your name", "Name shown on records you save").limited(40) else null
         val pin = pinField("Family passcode")
         val repeated = if (setup) pinField("Confirm passcode") else null
         val feedback = status()
@@ -72,6 +73,12 @@ fun MainActivity.renderFamilyLock() {
         lateinit var unlock: android.widget.Button
         unlock = action(if (setup) "Set passcode and continue" else "Unlock", Tone.PRIMARY) {
             val value = pin.text.toString()
+            val author = name?.text?.toString()?.trim().orEmpty()
+            if (setup && author.isEmpty()) {
+                feedback.text = "Enter the name to show on records you save."
+                name?.requestFocus()
+                return@action
+            }
             if (value.length != 6 || value.any { it !in '0'..'9' }) {
                 feedback.text = "Enter six digits."
                 pin.requestFocus()
@@ -89,7 +96,7 @@ fun MainActivity.renderFamilyLock() {
             unlock.isEnabled = false
             feedback.text = if (setup) "Setting passcode…" else "Checking passcode…"
             Thread {
-                val check = runCatching { if (setup) { store.setPin(value); true } else store.checkPin(value) }
+                val check = runCatching { if (setup) { store.setPin(value, author); true } else store.checkPin(value) }
                 runOnUiThread {
                     if (isFinishing || isDestroyed || !form.isAttachedToWindow) return@runOnUiThread
                     unlock.isEnabled = true
@@ -112,7 +119,7 @@ fun MainActivity.renderFamilyLock() {
                 }
             }.start()
         }
-        action("Back to Asha", Tone.TEXT) { navigate(Screen.HOME) }
+        action("Back to Home", Tone.TEXT) { navigate(Screen.HOME) }
     }
 }
 
@@ -129,7 +136,7 @@ fun MainActivity.renderFamilyMemories() {
         eyebrow("Family space")
         heading("Manage memories")
         gap()
-        copy("Save a clear answer for a person, object or place Asha might ask about.")
+        copy("Save a clear answer about a person, object, or place.")
         action("Add a memory", Tone.PRIMARY) { renderMemoryEditor(null) }
         if (memories.isEmpty()) {
             card {
@@ -161,11 +168,10 @@ private fun MainActivity.renderMemoryEditor(memory: Memory?) {
         eyebrow("Manage memories")
         heading(if (memory == null) "Add a memory" else "Edit memory")
         gap()
-        copy("Write the answer as Asha should hear it.")
+        copy("Write the answer as it should be read aloud.")
         val category = choice("Category", Category.entries.map { it.label }, memory?.category?.ordinal ?: 0)
         val name = field("Name", "For example, glasses", memory?.name.orEmpty()).limited(80)
-        val detail = field("Answer Asha can hear", "For example, Your glasses are on the bedside table.",
-            memory?.detail.orEmpty(), lines = 3).limited(480)
+        val detail = field("Answer to read aloud", initial = memory?.detail.orEmpty(), lines = 3).limited(480)
         val aliases = field("Other ways to ask · optional", "Separate names with commas",
             memory?.aliases?.joinToString(", ").orEmpty()).limited(240)
         val expires = dateField("Available through · optional", memory?.expires.orEmpty())
@@ -178,7 +184,7 @@ private fun MainActivity.renderMemoryEditor(memory: Memory?) {
             val otherNames = aliases.text.toString().split(',', '،', '，').map(String::trim)
                 .filter(String::isNotEmpty).distinctBy(::normalized)
             when {
-                title.isBlank() || words.isBlank() -> feedback.text = "Enter a name and the answer Asha can hear."
+                title.isBlank() || words.isBlank() -> feedback.text = "Enter a name and the answer to read aloud."
                 (listOf(title, words) + otherNames).any(::isMedication) ->
                     feedback.text = "Save an everyday, non-medical memory."
                 end.isNotEmpty() && runCatching { LocalDate.parse(end) }.isFailure ->
@@ -205,7 +211,7 @@ fun MainActivity.renderFamilyEvents() {
         eyebrow("Family space")
         heading("Record activities")
         gap()
-        copy("Save activities that happened and appointments Asha can ask about.")
+        copy("Save completed activities and upcoming appointments.")
         action("Add an activity or appointment", Tone.PRIMARY) { renderEventEditor(null) }
         lateinit var dictate: android.widget.Button
         val feedback = status()
@@ -223,7 +229,7 @@ fun MainActivity.renderFamilyEvents() {
                         feedback.text = message
                         dictate.text = if (voice.listening) "Cancel dictation" else "Dictate an activity"
                     },
-                    { words, _ -> if (dictate.isAttachedToWindow) renderActivityReview(words) },
+                    result = { words, _ -> if (dictate.isAttachedToWindow) renderActivityReview(words) },
                 )
             }
         }
@@ -348,11 +354,11 @@ fun MainActivity.renderFamilyInbox() {
         eyebrow("Family space")
         heading("Answer requests")
         gap()
-        copy("Asha chooses which questions to share with you.")
+        copy("Only questions someone chose to share appear here.")
         if (requests.isEmpty()) {
             card {
                 heading("No requests yet")
-                copy("Questions Asha chooses to share will appear here.")
+                copy("Shared questions will appear here.")
             }
         }
         renderRequestCards(this, requests) { renderFamilyReply(it) }
@@ -387,7 +393,7 @@ fun MainActivity.renderFamilyReply(request: Question, connected: Boolean = false
     val inbox = if (connected) Screen.SHARED_LUNCH else Screen.FAMILY_INBOX
     content.removeAllViews()
     content.apply {
-        eyebrow("Asha’s request")
+        eyebrow("Shared question")
         heading(request.text)
         gap()
         copy("Asked ${timestamp(request.askedAt)}")
@@ -396,7 +402,7 @@ fun MainActivity.renderFamilyReply(request: Question, connected: Boolean = false
             copy("Only enter a lunch time if you can confirm it.")
             timeField("Confirmed lunch time · IST", "")
         } else {
-            field("Answer Asha can hear", "Write a short, confirmed answer.", lines = 3).limited(480)
+            field("Answer to read aloud", "Write a short, confirmed answer.", lines = 3).limited(480)
         }
         val feedback = status()
         gap(5)
@@ -425,7 +431,7 @@ fun MainActivity.renderFamilyReply(request: Question, connected: Boolean = false
                 val time = if (unconfirmed) null else checkNotNull(timeOrNull(input))
                 saveButton.isEnabled = false
                 unsureButton.isEnabled = false
-                feedback.text = "Saving Priya’s reply…"
+                feedback.text = "Saving your reply…"
                 cloudWork(feedback, { cloud.reply(current, time) }) { result ->
                     saveButton.isEnabled = true
                     unsureButton.isEnabled = true
@@ -435,6 +441,7 @@ fun MainActivity.renderFamilyReply(request: Question, connected: Boolean = false
                 saveFamilyChange(feedback, inbox) {
                     store.saveQuestion(current.copy(
                         reply = input.takeUnless { unconfirmed || lunch }, replyAt = at,
+                        author = store.helperName,
                         lunchTime = input.takeIf { lunch && !unconfirmed }, unconfirmed = unconfirmed,
                     ))
                 }

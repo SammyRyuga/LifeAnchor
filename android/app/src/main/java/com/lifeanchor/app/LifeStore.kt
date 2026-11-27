@@ -15,28 +15,37 @@ import java.util.UUID
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.PBEKeySpec
 
-class LifeStore(context: Context) : SQLiteOpenHelper(context, "life-anchor.db", null, 1) {
+class LifeStore(context: Context) : SQLiteOpenHelper(context, "life-anchor.db", null, 2) {
     private val prefs = context.getSharedPreferences("life-anchor", Context.MODE_PRIVATE)
     private val audioDirectory = File(context.filesDir, "approved-audio")
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE entries (kind TEXT NOT NULL, id TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY(kind, id))")
-        val at = System.currentTimeMillis()
-        write(db, "memory", "sample-glasses", JSONObject()
-            .put("category", "OBJECT").put("name", "Glasses")
-            .put("detail", "Your glasses were last recorded on the bedside table.")
-            .put("aliases", JSONArray(listOf("glasses", "चश्मा", "चश्मे"))).put("at", at))
-        write(db, "memory", "sample-ravi", JSONObject()
-            .put("category", "PERSON").put("name", "Ravi")
-            .put("detail", "Ravi is a family member in this fictional household.")
-            .put("aliases", JSONArray(listOf("रवि"))).put("at", at))
-        write(db, "routine", "sample-ready", JSONObject().put("name", "Get ready")
-            .put("aliases", JSONArray(listOf("तैयार हो जाओ")))
-            .put("steps", JSONArray(listOf("Brush your teeth.", "Choose your clothes.", "Put your glasses on.")
-                .map { JSONObject().put("words", it) })).put("at", at))
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion >= 2) return
+        val seeds = mapOf("sample-glasses" to "memory", "sample-ravi" to "memory", "sample-ready" to "routine")
+        for ((id, kind) in seeds) {
+            val record = db.query("entries", arrayOf("data"), "kind = ? AND id = ?", arrayOf(kind, id),
+                null, null, null).use { cursor -> if (cursor.moveToFirst()) JSONObject(cursor.getString(0)) else null } ?: continue
+            val untouched = when (id) {
+                "sample-glasses" -> record.optString("name") == "Glasses" && record.optString("category") == "OBJECT" &&
+                    record.optString("detail") == "Your glasses were last recorded on the bedside table." &&
+                    record.strings("aliases") == listOf("glasses", "चश्मा", "चश्मे")
+                "sample-ravi" -> record.optString("name") == "Ravi" && record.optString("category") == "PERSON" &&
+                    record.optString("detail") == "Ravi is a family member in this fictional household." &&
+                    record.strings("aliases") == listOf("रवि")
+                else -> record.optString("name") == "Get ready" && record.strings("aliases") == listOf("तैयार हो जाओ") &&
+                    record.optJSONArray("steps")?.toString() ==
+                    """[{"words":"Brush your teeth."},{"words":"Choose your clothes."},{"words":"Put your glasses on."}]"""
+            }
+            if (untouched && record.isNull("expires") && !record.has("author")) {
+                db.delete("entries", "kind = ? AND id = ?", arrayOf(kind, id))
+                if (kind == "routine") db.delete("entries", "kind = ? AND id = ?", arrayOf("progress", id))
+            }
+        }
+    }
 
     private fun write(db: SQLiteDatabase, kind: String, id: String, data: JSONObject) {
         val values = ContentValues().apply { put("kind", kind); put("id", id); put("data", data.toString()) }
@@ -58,29 +67,33 @@ class LifeStore(context: Context) : SQLiteOpenHelper(context, "life-anchor.db", 
     }
 
     fun memories() = rows("memory").map { (id, j) -> Memory(id, Category.valueOf(j.getString("category")),
-        j.getString("name"), j.getString("detail"), j.strings("aliases"), j.stringOrNull("expires"), j.getLong("at")) }
+        j.getString("name"), j.getString("detail"), j.strings("aliases"), j.stringOrNull("expires"), j.getLong("at"),
+        j.optString("author", "Trusted person")) }
 
     fun saveMemory(memory: Memory) = save("memory", memory.id, JSONObject()
         .put("category", memory.category.name).put("name", memory.name).put("detail", memory.detail)
-        .put("aliases", JSONArray(memory.aliases)).put("expires", memory.expires).put("at", memory.recordedAt))
+        .put("aliases", JSONArray(memory.aliases)).put("expires", memory.expires).put("at", memory.recordedAt)
+        .put("author", helperName))
 
     fun events() = rows("event").map { (id, j) -> DayEvent(id, EventType.valueOf(j.getString("type")),
-        j.getString("title"), j.getString("day"), j.getString("time"), j.getLong("at")) }
+        j.getString("title"), j.getString("day"), j.getString("time"), j.getLong("at"), j.optString("author", "Trusted person")) }
 
     fun saveEvent(event: DayEvent) = save("event", event.id, JSONObject().put("type", event.type.name)
-        .put("title", event.title).put("day", event.day).put("time", event.time).put("at", event.recordedAt))
+        .put("title", event.title).put("day", event.day).put("time", event.time).put("at", event.recordedAt)
+        .put("author", helperName))
 
     fun routines() = rows("routine").map { (id, j) ->
         val steps = j.getJSONArray("steps")
         Routine(id, j.getString("name"), j.strings("aliases"), List(steps.length()) { index ->
             val step = steps.getJSONObject(index)
             RoutineStep(step.getString("words"), step.stringOrNull("audio"))
-        }, j.getLong("at"))
+        }, j.getLong("at"), j.optString("author", "Trusted person"))
     }
 
     fun saveRoutine(routine: Routine) = save("routine", routine.id, JSONObject().put("name", routine.name)
         .put("aliases", JSONArray(routine.aliases)).put("at", routine.recordedAt)
-        .put("steps", JSONArray(routine.steps.map { JSONObject().put("words", it.words).put("audio", it.audio) })))
+        .put("steps", JSONArray(routine.steps.map { JSONObject().put("words", it.words).put("audio", it.audio) }))
+        .put("author", helperName))
 
     fun progress(id: String): Progress = rows("progress").firstOrNull { it.first == id }?.second?.let {
         Progress(id, it.getInt("index"), it.getBoolean("paused"))
@@ -92,7 +105,7 @@ class LifeStore(context: Context) : SQLiteOpenHelper(context, "life-anchor.db", 
     fun questions() = rows("question").map { (id, j) -> Question(
         id, j.getString("key"), j.getString("text"), j.getString("day"), j.getLong("askedAt"),
         j.stringOrNull("reply"), if (j.isNull("replyAt")) null else j.getLong("replyAt"),
-        lunchTime = j.stringOrNull("lunchTime"), unconfirmed = j.optBoolean("unconfirmed"),
+        author = j.optString("author", "Trusted person"), lunchTime = j.stringOrNull("lunchTime"), unconfirmed = j.optBoolean("unconfirmed"),
     ) }
 
     fun ask(key: String, text: String, day: LocalDate): Question {
@@ -107,7 +120,8 @@ class LifeStore(context: Context) : SQLiteOpenHelper(context, "life-anchor.db", 
     fun saveQuestion(question: Question) = save("question", question.id, JSONObject()
         .put("key", question.key).put("text", question.text).put("day", question.day).put("askedAt", question.askedAt)
         .put("reply", question.reply).put("replyAt", question.replyAt)
-        .put("lunchTime", question.lunchTime).put("unconfirmed", question.unconfirmed))
+        .put("lunchTime", question.lunchTime).put("unconfirmed", question.unconfirmed)
+        .put("author", question.author.takeIf { question.replyAt != null }))
 
     fun delete(kind: String, id: String) {
         require(kind in setOf("memory", "event", "routine"))
@@ -132,11 +146,14 @@ class LifeStore(context: Context) : SQLiteOpenHelper(context, "life-anchor.db", 
     val hasPin: Boolean get() = prefs.contains("family-pin-hash")
     val lockedUntil: Long get() = prefs.getLong("family-pin-lock", 0)
 
-    fun setPin(pin: String) {
-        require(!hasPin && pin.matches(Regex("[0-9]{6}")))
+    val helperName: String get() = prefs.getString("helper-name", null) ?: "Trusted person"
+
+    fun setPin(pin: String, name: String) {
+        require(!hasPin && pin.matches(Regex("[0-9]{6}")) && name.length in 1..40)
         val salt = ByteArray(24).also { SecureRandom().nextBytes(it) }
         prefs.edit().putString("family-pin-salt", Base64.encodeToString(salt, Base64.NO_WRAP))
-            .putString("family-pin-hash", Base64.encodeToString(hashPin(pin, salt), Base64.NO_WRAP)).apply()
+            .putString("family-pin-hash", Base64.encodeToString(hashPin(pin, salt), Base64.NO_WRAP))
+            .putString("helper-name", name).apply()
     }
 
     fun checkPin(pin: String): Boolean {
@@ -176,6 +193,12 @@ class LifeStore(context: Context) : SQLiteOpenHelper(context, "life-anchor.db", 
     var finishedOnboarding: Boolean
         get() = prefs.getBoolean("finished-onboarding", false)
         set(value) { prefs.edit().putBoolean("finished-onboarding", value).apply() }
+
+    val profileName: String get() = prefs.getString("profile-name", null) ?: "My space"
+
+    fun createLocalProfile(name: String) {
+        prefs.edit().putString("profile-name", name).putBoolean("finished-onboarding", true).apply()
+    }
 }
 
 fun newId(): String = UUID.randomUUID().toString()

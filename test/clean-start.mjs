@@ -15,7 +15,7 @@ const composeFiles = process.env.LIFEANCHOR_TEST_OVERRIDE
 const evidenceDirectory = process.env.LIFEANCHOR_TEST_EVIDENCE;
 const scratch = mkdtempSync(join(tmpdir(), 'lifeanchor-'));
 const question = 'Did I have lunch today?';
-const cleanState = 'Asha hasn’t shared a question today.';
+const cleanState = 'No questions have been shared today.';
 
 function compose(...args) {
   return execFileSync('docker', ['compose', ...composeFiles, '-p', project, ...args], {
@@ -138,11 +138,13 @@ async function ask(page, expectedMessage) {
   await activate(page, '#mic');
   await page.getByRole('button', { name: 'Finish speaking' }).waitFor();
   await text(page, '#mic-status', /^Listening/);
+  assert.equal(await page.locator('#mic-meter').isVisible(), true);
   await expectFocus(page, '#mic');
   await delay(3500);
   const finishedAt = performance.now();
   await page.keyboard.press('Enter');
   await text(page, '#mic-status', /^Transcribing/);
+  assert.equal(await page.locator('#mic-meter').isVisible(), false);
 
   const voice = await transcribed;
   assert.ok(voice, await page.locator('#mic-status').innerText());
@@ -196,7 +198,7 @@ try {
     context.waitForEvent('page'),
     activate(asha, '.view-link'),
   ]);
-  await text(priya, '#request-status', /^Asha hasn’t shared/);
+  await text(priya, '#request-status', /^No questions have been shared/);
   const restartAt = performance.now();
   compose('start', 'speech');
   speechStopped = false;
@@ -237,7 +239,7 @@ try {
   asha.off('request', watchUpload);
   console.log('PASS  Keyboard cancellation discards microphone input and returns focus.');
 
-  const unknownMessage = 'I don’t have a lunch record for today. Would you like me to ask Priya?';
+  const unknownMessage = 'I don’t have a lunch record for today. Would you like to share the question?';
   await ask(asha, unknownMessage);
   await checkReflow(asha);
   await capture(asha, 'asha-consent');
@@ -245,25 +247,26 @@ try {
   await activate(asha, '#decline');
   await text(asha, '#answer', /Your question wasn’t shared/);
   await expectFocus(asha, '#mic');
-  assert.equal(await text(priya, '#request-status', /hasn’t shared/), cleanState);
+  assert.equal(await text(priya, '#request-status', /No questions have been shared/), cleanState);
   assert.equal((await get('/api/request')).request, null);
   console.log('PASS  Browser microphone capture, local transcription, no-record lookup, playback, and declined sharing.');
 
   await ask(asha, unknownMessage);
   await activate(asha, '#share');
-  await text(asha, '#answer', /I’ve asked Priya/);
-  await text(asha, '#answer-title', 'Asked Priya');
+  await text(asha, '#answer', /Your question is shared/);
+  await text(asha, '#answer-title', 'Question shared');
   await expectFocus(asha, '#mic');
   assert.equal(await text(priya, '#request-question', /Did I have lunch today/), question);
   await checkReflow(priya);
   await capture(priya, 'priya-question');
-  assert.match(await priya.locator('main').ariaSnapshot(), /What time did Asha have lunch\?/);
+  assert.match(await priya.locator('main').ariaSnapshot(), /What time was lunch\?/);
+  await priya.getByLabel('Your name').fill('Priya');
   const now = new Intl.DateTimeFormat('en-GB', {
     timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
   }).format(new Date());
   // At the last minute of the day every valid time is already eligible.
   if (now < '23:59') {
-    await priya.getByLabel('What time did Asha have lunch?').fill('23:59');
+    await priya.getByLabel('What time was lunch?').fill('23:59');
     await activate(priya, '#save-reply');
     await text(priya, '#reply-error', /already passed today/);
     await expectFocus(priya, '#lunch-time');
@@ -274,10 +277,10 @@ try {
   const lunchTime = now >= '13:00' ? '13:00' : '00:00';
   const [hour, minute] = lunchTime.split(':');
   const typedHour = String(Number(hour) % 12 || 12).padStart(2, '0');
-  await priya.getByLabel('What time did Asha have lunch?').fill('');
+  await priya.getByLabel('What time was lunch?').fill('');
   await tabTo(priya, '#lunch-time');
   for (const key of [...typedHour, ...minute, hour === '13' ? 'P' : 'A']) await priya.keyboard.press(key);
-  assert.equal(await priya.getByLabel('What time did Asha have lunch?').inputValue(), lunchTime);
+  assert.equal(await priya.getByLabel('What time was lunch?').inputValue(), lunchTime);
   await activate(priya, '#save-reply');
   await text(priya, '#saved-reply', /Reply saved/);
   await expectFocus(priya, '#saved-reply');

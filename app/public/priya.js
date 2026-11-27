@@ -3,6 +3,7 @@ import { api, byId, post, showTimestamp } from './shared.js';
 const requestStatus = byId('request-status');
 const card = byId('request-card');
 const form = byId('reply-form');
+const responder = byId('responder-name');
 const lunchTime = byId('lunch-time');
 const save = byId('save-reply');
 const unconfirmed = byId('unconfirmed-reply');
@@ -17,18 +18,18 @@ let saving = false;
 function render(entry) {
   if (current?.id !== entry?.id) {
     lunchTime.value = '';
-    announcement.textContent = entry && !entry.reply ? 'Asha shared a lunch question.' : '';
+    announcement.textContent = entry && !entry.reply ? 'A lunch question was shared.' : '';
   }
   current = entry;
   card.hidden = !entry;
-  requestStatus.textContent = entry ? '' : 'Asha hasn’t shared a question today.';
+  requestStatus.textContent = entry ? '' : 'No questions have been shared today.';
   if (!entry) return;
   byId('request-question').textContent = entry.question;
   showTimestamp(byId('request-time'), entry.sentAt);
   form.hidden = Boolean(entry.reply);
   saved.hidden = !entry.reply;
   if (entry.reply) {
-    saved.textContent = 'Reply saved. Priya couldn’t confirm lunch.';
+    saved.textContent = 'Reply saved without confirming lunch.';
     if (entry.reply.lunchTime) {
       const meal = timeLabel.format(new Date(`2000-01-01T${entry.reply.lunchTime}:00Z`));
       saved.textContent = `Reply saved with a lunch time of ${meal}.`;
@@ -53,6 +54,11 @@ async function refresh() {
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
   if (!current || current.reply || saving) return;
+  if (!responder.value.trim()) {
+    error.textContent = 'Enter the name to show with your reply.';
+    responder.focus();
+    return;
+  }
   saving = true;
   save.disabled = true;
   unconfirmed.disabled = true;
@@ -60,7 +66,7 @@ form.addEventListener('submit', async (event) => {
   lunchTime.removeAttribute('aria-invalid');
   try {
     const outcome = event.submitter?.value || 'confirmed';
-    const response = await post('reply', { id: current.id, lunchTime: lunchTime.value, outcome });
+    const response = await post('reply', { id: current.id, lunchTime: lunchTime.value, recordedBy: responder.value, outcome });
     const { request } = await response.json();
     render(request);
     saved.focus();

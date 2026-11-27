@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f6f2e5">
-  <title>Asha · Life Anchor</title>
+  <title>Ask · Life Anchor</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/styles.css">
   <script type="module" src="/asha.js"></script>
@@ -13,11 +13,11 @@
   <a class="skip-link" href="#main">Skip to content</a>
   <header class="shell masthead">
     <a class="brand" href="/">Life Anchor</a>
-    <a class="view-link" href="/priya" target="_blank" rel="noopener">Open Priya’s view ↗</a>
+    <a class="view-link" href="/reply" target="_blank" rel="noopener">Open reply view ↗</a>
   </header>
   <main id="main" class="shell" tabindex="-1">
     <section class="intro" aria-labelledby="page-title">
-      <p class="person">Asha’s view · Fictional demo</p>
+      <p class="person">My space</p>
       <h1 id="page-title">Check today’s lunch</h1>
       <p class="example">Try asking “Did I have lunch today?”</p>
       <div class="controls">
@@ -26,6 +26,7 @@
         <button id="type-toggle" class="text-button" type="button" aria-expanded="false" aria-controls="type-form">Type instead</button>
       </div>
       <p id="voice-status" class="status" role="status">Voice is warming up. You can type a question now.</p>
+      <canvas id="mic-meter" class="mic-meter" width="120" height="30" aria-hidden="true" hidden></canvas>
       <p id="mic-status" class="status" role="status"></p>
       <label class="speech-preference"><input id="speak-replies" type="checkbox" checked> Speak replies automatically</label>
       <form id="type-form" class="type-form" hidden>
@@ -48,9 +49,9 @@
         </p>
       </div>
       <div id="consent" hidden>
-        <p id="local-sharing" class="status">Sharing sends the lunch question to Priya’s view on this computer.</p>
+        <p id="local-sharing" class="status">Sharing makes this question available in the reply view on this computer.</p>
         <div class="controls">
-          <button id="share" class="primary" type="button" aria-describedby="local-sharing">Ask Priya</button>
+          <button id="share" class="primary" type="button" aria-describedby="local-sharing">Share question</button>
           <button id="decline" class="secondary" type="button">No, thanks</button>
         </div>
       </div>
@@ -61,6 +62,6 @@
       <p id="share-status" class="status" role="status"></p>
     </section>
   </main>
-  <footer class="shell">English voice · Local demo</footer>
+  <footer class="shell">English voice · Runs on this computer</footer>
 </body>
 </html>

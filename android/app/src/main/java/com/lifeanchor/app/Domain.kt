@@ -14,6 +14,22 @@ fun speechLanguage(tag: String?, transcript: String, fallback: Language): Langua
     val detected = Locale.forLanguageTag(tag.orEmpty()).language
     return Language.entries.firstOrNull { Locale.forLanguageTag(it.tag).language == detected } ?: fallback
 }
+
+data class SpeechModels(val primary: String, val automatic: List<String>)
+
+fun offlineSpeechModels(preferred: Language, mode: SpeechMode, installed: List<String>?): SpeechModels {
+    val requested = mode.fixedLanguage ?: preferred
+    if (installed == null) return SpeechModels(requested.tag,
+        if (mode == SpeechMode.AUTOMATIC) Language.entries.map(Language::tag) else emptyList())
+    val matches = Language.entries.associateWith { language ->
+        val family = Locale.forLanguageTag(language.tag).language
+        val variants = installed.filter { Locale.forLanguageTag(it).language == family }
+        variants.firstOrNull { it.equals(language.tag, ignoreCase = true) } ?: variants.firstOrNull()
+    }
+    val available = matches.values.filterNotNull()
+    val primary = matches[requested] ?: (if (mode == SpeechMode.AUTOMATIC) available.firstOrNull() else null) ?: requested.tag
+    return SpeechModels(primary, if (mode == SpeechMode.AUTOMATIC && available.size == 2) available else emptyList())
+}
 enum class Category(val label: String) { OBJECT("Object"), PERSON("Person"), PLACE("Place") }
 enum class EventType(val label: String) {
     BREAKFAST("Breakfast"), LUNCH("Lunch"), DINNER("Dinner"), APPOINTMENT("Appointment"), ACTIVITY("Activity")
@@ -21,21 +37,21 @@ enum class EventType(val label: String) {
 
 data class Memory(
     val id: String, val category: Category, val name: String, val detail: String,
-    val aliases: List<String>, val expires: String?, val recordedAt: Long, val author: String = "Priya",
+    val aliases: List<String>, val expires: String?, val recordedAt: Long, val author: String = "Trusted person",
 )
 data class DayEvent(
     val id: String, val type: EventType, val title: String, val day: String, val time: String,
-    val recordedAt: Long, val author: String = "Priya",
+    val recordedAt: Long, val author: String = "Trusted person",
 )
 data class RoutineStep(val words: String, val audio: String? = null)
 data class Routine(
     val id: String, val name: String, val aliases: List<String>, val steps: List<RoutineStep>,
-    val recordedAt: Long, val author: String = "Priya",
+    val recordedAt: Long, val author: String = "Trusted person",
 )
 data class Progress(val routineId: String, val index: Int, val paused: Boolean)
 data class Question(
     val id: String, val key: String, val text: String, val day: String, val askedAt: Long,
-    val reply: String? = null, val replyAt: Long? = null, val author: String = "Priya",
+    val reply: String? = null, val replyAt: Long? = null, val author: String = "Trusted person",
     val lunchTime: String? = null, val unconfirmed: Boolean = false,
 )
 data class Source(val name: String, val at: Long)
@@ -142,7 +158,7 @@ fun answerQuestion(
     fun existingReply(key: String): Answer? {
         val saved = questions.lastOrNull { it.day == date && it.key == key } ?: return null
         val repliedAt = saved.replyAt ?: return Answer(choose(
-            "Your question is waiting for Priya.", "आपका सवाल प्रिया के जवाब का इंतज़ार कर रहा है।",
+            "Your question is waiting for a reply.", "आपका सवाल जवाब का इंतज़ार कर रहा है।",
         ))
         val source = Source(saved.author, repliedAt)
         if (saved.unconfirmed) return Answer(choose(
@@ -177,16 +193,16 @@ fun answerQuestion(
             else -> "रात का खाना"
         }
         if (matches.map { it.time }.distinct().size > 1) return unknown(
-            key, "I found different times for $mealName. Would you like me to ask Priya?",
-            "$hindiMeal के अलग-अलग समय दर्ज हैं। क्या मैं प्रिया से पूछूँ?",
+            key, "I found different times for $mealName. Would you like to share the question?",
+            "$hindiMeal के अलग-अलग समय दर्ज हैं। क्या यह सवाल साझा करें?",
         )
         val event = matches.maxByOrNull { it.recordedAt }
         if (event != null) return Answer(choose(
             "${event.author} recorded that you had $mealName at ${timeLabel(event.time)}.",
             "${event.author} ने दर्ज किया कि आपने ${timeLabel(event.time, language)} बजे $hindiMeal लिया।",
         ), Source(event.author, event.recordedAt))
-        return unknown(key, "I don’t have a $mealName record for today. Would you like me to ask Priya?",
-            "आज के $hindiMeal का कोई रिकॉर्ड नहीं है। क्या मैं प्रिया से पूछूँ?")
+        return unknown(key, "I don’t have a $mealName record for today. Would you like to share the question?",
+            "आज के $hindiMeal का कोई रिकॉर्ड नहीं है। क्या यह सवाल साझा करें?")
     }
 
     if (q in setOf("what are my appointments", "what appointments do i have today", "do i have an appointment today",
@@ -194,8 +210,8 @@ fun answerQuestion(
         val nextOnly = q.contains("next")
         val candidates = events.filter { it.type == EventType.APPOINTMENT && if (nextOnly) it.day >= date else it.day == date }
             .sortedWith(compareBy({ it.day }, { it.time }))
-        if (candidates.isEmpty()) return unknown("appointments", "I don’t have an appointment saved. Would you like me to ask Priya?",
-            "कोई मुलाकात दर्ज नहीं है। क्या मैं प्रिया से पूछूँ?")
+        if (candidates.isEmpty()) return unknown("appointments", "I don’t have an appointment saved. Would you like to share the question?",
+            "कोई मुलाकात दर्ज नहीं है। क्या यह सवाल साझा करें?")
         return Answer(candidates.take(if (nextOnly) 1 else 3).joinToString(" ") {
             choose("${it.title} at ${timeLabel(it.time)}, ${it.day}.", "${it.title} ${it.day} को ${timeLabel(it.time, language)} बजे।")
         }, candidates.singleOrNull()?.let { Source(it.author, it.recordedAt) })
@@ -209,12 +225,12 @@ fun answerQuestion(
         val valid = allMatches.filter { it.expires == null || it.expires >= date }
         val key = "memory:$name"
         if (valid.map { normalized(it.detail) }.distinct().size > 1) return unknown(key,
-            "I found conflicting records. Would you like me to ask Priya?", "अलग-अलग जवाब दर्ज हैं। क्या मैं प्रिया से पूछूँ?")
+            "I found conflicting records. Would you like to share the question?", "अलग-अलग जवाब दर्ज हैं। क्या यह सवाल साझा करें?")
         val memory = valid.maxByOrNull { it.recordedAt }
         if (memory != null) return Answer(memory.detail, Source(memory.author, memory.recordedAt))
-        if (allMatches.isNotEmpty()) return unknown(key, "That record has expired. Would you like a fresh answer from Priya?",
-            "वह रिकॉर्ड पुराना है। क्या मैं प्रिया से नया जवाब पूछूँ?")
-        return unknown(key, "I don’t have that saved. Would you like me to ask Priya?", "यह जानकारी दर्ज नहीं है। क्या मैं प्रिया से पूछूँ?")
+        if (allMatches.isNotEmpty()) return unknown(key, "That record has expired. Would you like to ask for an updated answer?",
+            "वह रिकॉर्ड पुराना है। क्या नया जवाब पूछें?")
+        return unknown(key, "I don’t have that saved. Would you like to share the question?", "यह जानकारी दर्ज नहीं है। क्या यह सवाल साझा करें?")
     }
 
     return Answer(choose(
