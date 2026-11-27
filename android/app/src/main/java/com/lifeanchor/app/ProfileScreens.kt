@@ -132,18 +132,22 @@ private fun <T> LinearLayout.options(entries: List<Pair<T, String>>, current: T,
 fun MainActivity.renderAbout() {
     content.apply {
         heading("About Life Anchor")
-        gap(8)
-        copy("Our mission is to help people stay independent by making everyday details easier to remember and check.")
-        card {
+        card(Palette.mint) {
+            illustration(R.drawable.illustration_mission, if (resources.configuration.fontScale > 1.3f) 76 else 104)
+            gap(8)
+            eyebrow("Our mission")
+            heading("Support everyday independence")
+            copy("Life Anchor helps you check everyday details, follow familiar routines, and ask someone you trust when you need help.")
+        }
+        card(Palette.blue) {
             heading("Answers you can trace")
-            copy("Life Anchor looks up what you or your family saved. When there’s no record, it says so. Shared replies show who answered and when.")
+            copy("See what was saved, who answered, and when. If there’s no record, Life Anchor says so.")
         }
         card {
             heading("You choose what to share")
-            copy("Speech recognition runs on your phone. Connected sharing sends the lunch question only after you choose to share it.")
+            copy("Your speech is processed on this phone. A lunch question is shared only when you choose to send it.")
         }
-        if (cloud.role == null) action("View welcome screens", Tone.TEXT) { navigate(Screen.WELCOME) }
         gap(12)
-        status("Life Anchor ${BuildConfig.VERSION_NAME}")
+        status("Version ${BuildConfig.VERSION_NAME}")
     }
 }
