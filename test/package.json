@@ -1,0 +1,10 @@
+{
+  "name": "lifeanchor-local-test",
+  "private": true,
+  "scripts": {
+    "test": "node clean-start.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "1.65.1"
+  }
+}

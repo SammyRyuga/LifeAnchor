@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f2e5">
+  <title>Priya · Life Anchor</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/priya.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="shell masthead">
+    <a class="brand" href="/">Life Anchor</a>
+    <a class="view-link" href="/">Asha’s view</a>
+  </header>
+  <main id="main" class="shell" tabindex="-1">
+    <section class="intro" aria-labelledby="page-title">
+      <p class="person">Priya’s view · Fictional demo</p>
+      <h1 id="page-title">Asha’s questions</h1>
+    </section>
+    <section class="panel" aria-labelledby="request-title">
+      <h2 id="request-title">Today’s lunch question</h2>
+      <p id="reply-announcement" class="sr-only" role="status"></p>
+      <p id="request-status" class="status" role="status">Checking for a question…</p>
+      <div id="request-card" hidden>
+        <p id="request-question" class="answer-text"></p>
+        <p class="transcript">Shared by Asha · <time id="request-time"></time></p>
+        <form id="reply-form" hidden>
+          <label for="lunch-time">What time did Asha have lunch?</label>
+          <div class="controls">
+            <input id="lunch-time" name="lunch-time" type="time" aria-describedby="reply-error" required>
+            <button id="save-reply" type="submit" class="primary">Save reply</button>
+            <button id="unconfirmed-reply" type="submit" class="secondary" value="unconfirmed" formnovalidate>I can’t confirm</button>
+          </div>
+        </form>
+        <p id="saved-reply" class="source" tabindex="-1" hidden></p>
+      </div>
+      <p id="reply-error" class="status" role="status"></p>
+    </section>
+  </main>
+  <footer class="shell">Fictional demo · Replies are saved on this computer</footer>
+</body>
+</html>

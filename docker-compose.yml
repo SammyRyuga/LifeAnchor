@@ -1,0 +1,21 @@
+name: lifeanchor
+
+services:
+  web:
+    build:
+      context: .
+      target: web
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - lunch-data:/data
+  speech:
+    build:
+      context: .
+      target: speech
+    read_only: true
+    tmpfs:
+      - /tmp
+
+volumes:
+  lunch-data:

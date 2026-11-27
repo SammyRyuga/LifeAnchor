@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f2e5">
+  <title>Asha · Life Anchor</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/asha.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="shell masthead">
+    <a class="brand" href="/">Life Anchor</a>
+    <a class="view-link" href="/priya" target="_blank" rel="noopener">Open Priya’s view ↗</a>
+  </header>
+  <main id="main" class="shell" tabindex="-1">
+    <section class="intro" aria-labelledby="page-title">
+      <p class="person">Asha’s view · Fictional demo</p>
+      <h1 id="page-title">Check today’s lunch</h1>
+      <p class="example">Try asking “Did I have lunch today?”</p>
+      <div class="controls">
+        <button id="mic" class="primary" type="button" disabled>Ask aloud</button>
+        <button id="cancel-recording" class="secondary" type="button" hidden>Cancel recording</button>
+        <button id="type-toggle" class="text-button" type="button" aria-expanded="false" aria-controls="type-form">Type instead</button>
+      </div>
+      <p id="voice-status" class="status" role="status">Voice is warming up. You can type a question now.</p>
+      <p id="mic-status" class="status" role="status"></p>
+      <label class="speech-preference"><input id="speak-replies" type="checkbox" checked> Speak replies automatically</label>
+      <form id="type-form" class="type-form" hidden>
+        <label for="question">Your question</label>
+        <div class="controls">
+          <input id="question" name="question" maxlength="240" required>
+          <button id="type-submit" class="secondary" type="submit">Ask</button>
+        </div>
+      </form>
+    </section>
+    <p id="answer-announcement" class="sr-only" role="status"></p>
+    <section id="answer-card" class="panel answer" aria-labelledby="answer-title" hidden>
+      <h2 id="answer-title">Life Anchor’s answer</h2>
+      <div>
+        <p id="transcript" class="transcript" hidden></p>
+        <p id="answer" class="answer-text"></p>
+        <p id="source" class="source" hidden>
+          <strong id="source-name"></strong>
+          <span>Recorded <time id="source-time"></time></span>
+        </p>
+      </div>
+      <div id="consent" hidden>
+        <p id="local-sharing" class="status">Sharing sends the lunch question to Priya’s view on this computer.</p>
+        <div class="controls">
+          <button id="share" class="primary" type="button" aria-describedby="local-sharing">Ask Priya</button>
+          <button id="decline" class="secondary" type="button">No, thanks</button>
+        </div>
+      </div>
+      <div class="playback">
+        <button id="replay" class="text-button" type="button">Listen again</button>
+        <span id="audio-status" class="status" role="status"></span>
+      </div>
+      <p id="share-status" class="status" role="status"></p>
+    </section>
+  </main>
+  <footer class="shell">English voice · Local demo</footer>
+</body>
+</html>
