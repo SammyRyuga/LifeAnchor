@@ -655,19 +655,28 @@ h1 {
 .sharing-roles dt { font-weight: 850; }
 .sharing-roles dd { margin: .15rem 0 0; color: var(--muted); }
 
-.sharing-heading .sharing-accounts {
-  margin-top: 1.2rem;
-  padding: .85rem 1rem;
-  border-left: var(--rule);
-  background: var(--surface);
-  font-size: 1rem;
-}
-
 .sharing-instructions {
   border: var(--rule);
   border-radius: .9rem;
   background: var(--surface);
   box-shadow: 4px 4px var(--ink);
+}
+
+.sharing-prerequisite {
+  padding: .85rem clamp(.9rem, 3vw, 1.45rem);
+  border-block-end: var(--rule);
+  border-radius: .75rem .75rem 0 0;
+  background: var(--paper);
+}
+
+.sharing-prerequisite h3 {
+  font-size: 1.15rem;
+  font-weight: 850;
+}
+
+.sharing-prerequisite p {
+  margin-block-start: .35rem;
+  color: var(--muted);
 }
 
 .sharing-steps {

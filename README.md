@@ -2,19 +2,19 @@
 
 ![An anchor beside three steps showing a spoken question, a choice to share, and a reply with a source and timestamp.](docs/readme-flow.svg)
 
-A voice-first companion for checking everyday memories, following familiar routines, and asking someone you trust. The Android app keeps your everyday records on the phone. The Round 2 browser demo takes a lunch question from missing information to a reply with a source and timestamp.
+A voice-first companion for everyday memories and routines. When Life Anchor has no lunch record, it says so and asks if you want to share the question. A saved reply shows who recorded it and when.
 
-[**Download Android v1.1.0**](https://github.com/SammyRyuga/LifeAnchor/releases/download/v1.1.0/LifeAnchor-1.1.0.apk) · [Product website](https://life-anchor.onrender.com/) · [Run locally](#run-locally)
+[**Download Android 1.1.0**](https://github.com/SammyRyuga/LifeAnchor/releases/download/v1.1.0/LifeAnchor-1.1.0.apk) · [Run the browser demo](#run-locally) · [Product website](https://life-anchor.onrender.com/)
 
 ## Run locally
 
-With Docker running, run this command from the directory containing `docker-compose.yml`.
+Start Docker, then run this from the Life Anchor checkout.
 
 ```sh
 docker compose up
 ```
 
-Open [the local product page](http://localhost:3000) or go straight to [the Ask view](http://localhost:3000/demo) in Chrome.
+Open the [Ask view](http://localhost:3000/demo) in Chrome. The [local product page](http://localhost:3000) also links to both demo views.
 
 The first run builds the containers and downloads a public English speech model. You can use the page and type questions while the model loads. **Ask aloud** enables when voice is ready. Local voice runs without an `.env` file, credentials, or cloud speech services.
 
@@ -23,12 +23,19 @@ The first run builds the containers and downloads a public English speech model.
 
 ## Try the lunch flow
 
-1. Open **Open reply view** from the Ask screen. Keep both tabs open.
-2. Choose **Ask aloud**, say “Did I have lunch today?”, and choose **Finish speaking**. Allow microphone access if prompted. Life Anchor explains when no lunch record exists.
-3. Choose **No, thanks** to keep the question private. To share, ask again and choose **Share question**.
-4. In the reply view, the trusted person enters their name and an elapsed lunch time they can confirm. **I can’t confirm** saves an attributed reply without asserting that lunch happened.
-5. Ask the same question again. Life Anchor reads the reply and shows who saved it and when, in IST.
-6. Reload both tabs. The reply and timestamp remain available. **Listen again** plays the saved answer.
+1. In the Ask tab, choose **Open reply view** to open the second tab.
+2. Choose **Ask aloud**, say “Did I have lunch today?”, and choose **Finish speaking**. Allow microphone access if prompted.
+3. When Life Anchor says it has no lunch record, choose **Share question** to send it to the reply view. Choose **No, thanks** to keep it private.
+4. In the reply tab, enter a name and a lunch time that has already passed, then choose **Save reply**. Use **I can’t confirm** if you’re unsure.
+5. Ask “Did I have lunch today?” again. Life Anchor reads the reply aloud and shows who saved it and when, in IST. Reload either tab to check that the reply persists.
+
+<p>
+  <a href="docs/screenshots/browser-share.png"><img src="docs/screenshots/browser-share.png" width="210" alt="Ask view showing no lunch record, with Share question and No, thanks buttons"></a>
+  <a href="docs/screenshots/browser-reply.png"><img src="docs/screenshots/browser-reply.png" width="210" alt="Reply view showing the shared lunch question and a form for the responder’s name and lunch time"></a>
+  <a href="docs/screenshots/browser-answer.png"><img src="docs/screenshots/browser-answer.png" width="210" alt="Saved lunch answer showing the time, who reported it, when it was recorded, and Listen again"></a>
+</p>
+
+*The local browser demo at 390 px, captured during the Compose walkthrough with prerecorded test audio.*
 
 **Cancel recording** or Escape discards the current clip. If microphone access is denied or local voice is unavailable, type into the question field. “Did I eat lunch today?”, “Have I already had my lunch today?”, and “What time was lunch?” use the same lookup. Questions with an extra time, date, or place qualifier receive guidance on what Life Anchor can answer.
 
@@ -39,6 +46,14 @@ Microphone audio goes to local containers for conversion and transcription. The 
 ## Android
 
 The Kotlin app runs on Android 8 and later and starts with empty records. It includes voice questions, saved memories, a daily timeline, routines, and a passcode-protected **Family space** on the phone.
+
+<p>
+  <a href="site/release-type-question.webp"><img src="site/release-type-question.webp" width="210" alt="Type your question panel with Ask and Cancel buttons"></a>
+  <a href="site/release-family-role.webp"><img src="site/release-family-role.webp" width="210" alt="Family role picker explaining Family starter and Trusted person"></a>
+  <a href="site/release-invitation.webp"><img src="site/release-invitation.webp" width="210" alt="Scanned invitation prompt asking the recipient to sign in and review before joining"></a>
+</p>
+
+*Android 1.1.0 screens for typing a question, choosing a family role, and reviewing a scanned invitation.*
 
 - **Use it on one phone.** The final welcome screen’s **Sign up** button creates a local profile. You can ask questions, record memories, and follow routines with that profile.
 - **Share across phones.** **Connected sharing** uses confirmed accounts provisioned by the project administrator. In **Profile → Connected sharing**, the family starter sends an invitation. The trusted person scans the QR or enters the code, signs in, and selects **Join family**. Each invitation works once and expires after 24 hours.
