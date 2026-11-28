@@ -143,6 +143,19 @@ fun MainActivity.renderAbout() {
             heading("Support everyday independence")
             copy("Life Anchor helps you check everyday details, follow familiar routines, and ask someone you trust when you need help.")
         }
+        card(Palette.lavender) {
+            heading("What’s new")
+            eyebrow("Version ${BuildConfig.VERSION_NAME}")
+            gap(8)
+            eyebrow("Clearer family setup")
+            copy("Choose your path at sign-in and see your assigned family role in Profile and Connected sharing.")
+            gap(8)
+            eyebrow("QR invitation review")
+            copy("Line up the QR code in the rounded scanner frame. After signing in, check who invited you before joining.")
+            gap(8)
+            eyebrow("A simpler way to type")
+            copy("Type instead opens a question panel with the keyboard ready.")
+        }
         card(Palette.blue) {
             heading("Answers you can trace")
             copy("See what was saved, who answered, and when. If there’s no record, Life Anchor says so.")
@@ -151,7 +164,5 @@ fun MainActivity.renderAbout() {
             heading("You choose what to share")
             copy("Your speech is processed on this phone. A lunch question is shared only when you choose to send it.")
         }
-        gap(12)
-        status("Version ${BuildConfig.VERSION_NAME}")
     }
 }

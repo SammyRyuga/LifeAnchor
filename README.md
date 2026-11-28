@@ -4,7 +4,7 @@
 
 A voice-first companion for checking everyday memories, following familiar routines, and asking someone you trust. The Android app keeps your everyday records on the phone. The Round 2 browser demo takes a lunch question from missing information to a reply with a source and timestamp.
 
-[**Download Android v1.0.0**](https://github.com/SammyRyuga/LifeAnchor/releases/download/v1.0.0/LifeAnchor-1.0.0.apk) · [Product website](https://life-anchor.onrender.com/) · [Run locally](#run-locally)
+[**Download Android v1.1.0**](https://github.com/SammyRyuga/LifeAnchor/releases/download/v1.1.0/LifeAnchor-1.1.0.apk) · [Product website](https://life-anchor.onrender.com/) · [Run locally](#run-locally)
 
 ## Run locally
 
@@ -42,11 +42,11 @@ The Kotlin app runs on Android 8 and later and starts with empty records. It inc
 
 - **Use it on one phone.** The final welcome screen’s **Sign up** button creates a local profile. You can ask questions, record memories, and follow routines with that profile.
 - **Share across phones.** **Connected sharing** uses confirmed accounts provisioned by the project administrator. In **Profile → Connected sharing**, the family starter sends an invitation. The trusted person scans the QR or enters the code, signs in, and selects **Join family**. Each invitation works once and expires after 24 hours.
-- **In current source builds.** Open **Choose a family role** during sign-in for help with starting or joining a family. Review who sent an invitation before accepting it. The assigned role appears in **Profile** and **Connected sharing**.
+- **New in 1.1.0.** Open **Choose a family role** during sign-in for help with starting or joining a family. Review who sent an invitation before accepting it. The assigned role appears in **Profile** and **Connected sharing**. See **What’s new** in **About Life Anchor**.
 
 The connected service carries the lunch questions you choose to share and their replies. Routine, memory, and activity records stay on the phone.
 
-[Android build and installation](docs/android.md) · [Connected account setup](docs/backend.md) · [Release notes](https://github.com/SammyRyuga/LifeAnchor/releases/tag/v1.0.0)
+[Android build and installation](docs/android.md) · [Connected account setup](docs/backend.md) · [Release notes](https://github.com/SammyRyuga/LifeAnchor/releases/tag/v1.1.0)
 
 ## Repeat the clean-start browser test
 
