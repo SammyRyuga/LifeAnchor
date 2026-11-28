@@ -4,7 +4,7 @@
 
 A voice-first companion for everyday memories and routines. When Life Anchor has no lunch record, it says so and asks if you want to share the question. A saved reply shows who recorded it and when.
 
-[**Download Android 1.2.0**](https://github.com/SammyRyuga/LifeAnchor/releases/download/v1.2.0/LifeAnchor-1.2.0.apk) · [Run the browser demo](#run-locally) · [Product website](https://life-anchor.onrender.com/) · [Changelog](CHANGELOG.md)
+[**Download Android 1.2.5**](https://github.com/SammyRyuga/LifeAnchor/releases/download/v1.2.5/LifeAnchor-1.2.5.apk) · [Run the browser demo](#run-locally) · [Product website](https://life-anchor.onrender.com/) · [Changelog](CHANGELOG.md)
 
 ## Run locally
 
@@ -55,13 +55,13 @@ The Kotlin app runs on Android 8 and later and starts with empty records. It inc
 
 *Screens from the Android listening flow, notification settings, and routine reminders.*
 
-- **Use it on one phone.** Choose **Create a profile on this phone** on the first welcome screen. You can ask questions, record memories, and follow routines with that profile.
-- **Share across phones.** Choose **Profile → Log in to a connected account** to use a confirmed account provisioned by the project administrator. In **Family sharing**, the family starter sends an invitation. The trusted person scans the QR or enters the code, logs in, and selects **Join family**. Each invitation works once and expires after 24 hours.
-- **New in 1.2.0.** **Ask aloud** has a listening panel, live meter, and a review step for unclear speech. **Remember** searches saved memories. Enable family alerts or routine reminders in **Profile → Settings → Notifications**. Android can delay background delivery.
+- **Get started.** Finish the welcome walkthrough, then choose **Sign up** or **Log in**. Your account opens access to memories, daily activities, and routines on that phone.
+- **Use your voice.** Ask **“What’s on today?”** for a short update from your saved records. In **Guide**, say “repeat”, “next”, “pause”, or “resume”. The app offers to retry or type if your question is missed.
+- **Share across phones.** In **Profile → Family sharing**, start a family and send an invitation. The trusted person scans the QR or enters the code, checks the inviter’s portrait and name, and chooses **Join family**. Each invitation works once and expires after 24 hours.
 
-The connected service carries the lunch questions you choose to share and their replies. Routine, memory, and activity records stay on the phone.
+The connected service carries the everyday questions you choose to share and their replies. Routine, memory, and activity records stay on the phone.
 
-[Android build and installation](docs/android.md) · [Connected account setup](docs/backend.md) · [Release notes](https://github.com/SammyRyuga/LifeAnchor/releases/tag/v1.2.0)
+[Android build and installation](docs/android.md) · [Connected account setup](docs/backend.md) · [Release notes](https://github.com/SammyRyuga/LifeAnchor/releases/tag/v1.2.5)
 
 ## Repeat the clean-start browser test
 

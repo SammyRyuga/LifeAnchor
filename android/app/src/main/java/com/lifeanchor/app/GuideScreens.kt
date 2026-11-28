@@ -51,7 +51,7 @@ fun MainActivity.renderGuideList() {
     }
 }
 
-fun MainActivity.renderGuideDetail(id: String?) {
+fun MainActivity.renderGuideDetail(id: String?, speakStep: Boolean = false) {
     val routine = store.routines().firstOrNull { it.id == id }
     if (routine == null || routine.steps.isEmpty()) {
         content.heading("Routine unavailable")
@@ -61,6 +61,11 @@ fun MainActivity.renderGuideDetail(id: String?) {
     }
     val progress = store.progress(routine.id)
     val total = routine.steps.size
+    fun move(command: GuideCommand, readNext: Boolean) {
+        val next = command.updatedProgress(progress, total) ?: return
+        store.saveProgress(next)
+        navigate(Screen.GUIDE_DETAIL, routine.id, speakGuideStep = readNext)
+    }
     content.eyebrow("Guide")
     content.heading(routine.name)
     content.card {
@@ -71,16 +76,22 @@ fun MainActivity.renderGuideDetail(id: String?) {
                 copy("You’ve gone through all $total steps.")
                 action("Back to routines", Tone.PRIMARY) { navigate(Screen.GUIDE_LIST) }
                 action("Start over", Tone.TEXT) { confirmGuideRestart(routine) }
+                if (speakStep) {
+                    val announcement = status()
+                    announcement.post { if (announcement.isAttachedToWindow) speak("You reached the end.", announcement, Language.ENGLISH) }
+                }
             }
             progress.paused -> {
                 eyebrow("Step ${progress.index + 1} of $total")
                 heading("Your routine is paused")
                 copy("Start from this step whenever you’re ready.")
-                action("Resume routine", Tone.PRIMARY) {
-                    store.saveProgress(progress.copy(paused = false))
-                    navigate(Screen.GUIDE_DETAIL, routine.id)
-                }
+                action("Resume routine", Tone.PRIMARY) { move(GuideCommand.RESUME, false) }
+                routineVoiceControls(this, paused = true) { move(it, store.autoSpeak) }
                 action("Start over", Tone.TEXT) { confirmGuideRestart(routine) }
+                if (speakStep) {
+                    val announcement = status()
+                    announcement.post { if (announcement.isAttachedToWindow) speak("Your routine is paused.", announcement, Language.ENGLISH) }
+                }
             }
             else -> {
                 val step = routine.steps[progress.index]
@@ -89,23 +100,81 @@ fun MainActivity.renderGuideDetail(id: String?) {
                 val audio = store.audio(step.audio)
                 if (audio != null) copy("Recording from ${routine.author}")
                 val announcement = status()
-                action("Repeat step") {
+                fun readStep() {
+                    voice.cancelPendingPermission()
+                    voice.cancelListening()
                     if (audio == null) speak(step.words, announcement, stepLanguage(step.words))
                     else voice.play(audio) { announcement.text = it }
                 }
+                action("Repeat step", onClick = ::readStep)
                 action(if (progress.index + 1 == total) "Finish routine" else "Next step", Tone.PRIMARY) {
-                    store.saveProgress(progress.copy(index = progress.index + 1))
-                    navigate(Screen.GUIDE_DETAIL, routine.id)
+                    move(GuideCommand.NEXT, false)
                 }
-                action("Pause routine", Tone.TEXT) {
-                    store.saveProgress(progress.copy(paused = true))
-                    navigate(Screen.GUIDE_DETAIL, routine.id)
+                action("Pause routine", Tone.TEXT) { move(GuideCommand.PAUSE, false) }
+                routineVoiceControls(this, paused = false) {
+                    if (it == GuideCommand.REPEAT) readStep() else move(it, store.autoSpeak)
                 }
+                if (speakStep) announcement.post { if (announcement.isAttachedToWindow) readStep() }
             }
         }
     }
     content.copy(routine.savedBy())
     routineReminder(routine)
+}
+
+private fun MainActivity.routineVoiceControls(
+    card: LinearLayout,
+    paused: Boolean,
+    onCommand: (GuideCommand) -> Unit,
+) {
+    val hindi = (store.speechMode.fixedLanguage ?: store.language) == Language.HINDI
+    val hint = if (hindi) {
+        if (paused) "“जारी रखें” बोलें।" else "“दोहराएँ”, “अगला कदम” या “रुकें” बोलें।"
+    } else {
+        if (paused) "Say “resume”." else "Say “repeat”, “next”, or “pause”."
+    }
+    val allowed = if (paused) setOf(GuideCommand.RESUME) else setOf(GuideCommand.REPEAT, GuideCommand.NEXT, GuideCommand.PAUSE)
+    val prompt = "Say a command"
+    val meter = MicLevelMeter(this).apply { visibility = View.GONE }
+    lateinit var mic: Button
+    lateinit var feedback: TextView
+    mic = card.action(prompt, Tone.MIC) {
+        if (voice.listening) {
+            voice.cancelListening()
+            feedback.text = "Listening cancelled."
+            return@action
+        }
+        voice.listen(
+            store.language, store.speechMode,
+            status = { message -> if (card.isAttachedToWindow && !voice.listening) feedback.text = message },
+            onLevel = meter::showLevel,
+            onPhase = { phase ->
+                if (card.isAttachedToWindow) {
+                    mic.text = if (phase == null) prompt else "Cancel listening"
+                    meter.visibility = if (phase == VoiceInputPhase.LISTENING) View.VISIBLE else View.GONE
+                    feedback.text = when (phase) {
+                        null -> ""
+                        VoiceInputPhase.PREPARING -> "Getting ready…"
+                        VoiceInputPhase.LISTENING -> "Listening… $hint"
+                        VoiceInputPhase.PROCESSING -> "Checking your words…"
+                    }
+                }
+            },
+            onUncertain = { _, _ ->
+                if (card.isAttachedToWindow) feedback.text = "I wasn’t sure what you said. $hint You can also use the buttons."
+            },
+            commandMode = true,
+        ) { heard, _ ->
+            if (card.isAttachedToWindow) {
+                val command = guideCommand(heard)
+                if (command != null && command in allowed) onCommand(command)
+                else feedback.text = hint
+            }
+        }
+    }
+    card.copy(hint)
+    card.addView(meter, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(32)))
+    feedback = card.status()
 }
 
 private fun MainActivity.routineReminder(routine: Routine) {

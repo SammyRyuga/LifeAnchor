@@ -10,6 +10,7 @@ import org.json.JSONObject
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URI
+import java.net.URLEncoder
 import java.security.KeyStore
 import java.time.Instant
 import java.time.LocalDate
@@ -25,11 +26,13 @@ import javax.crypto.spec.GCMParameterSpec
 const val LUNCH_KEY = "meal:LUNCH"
 
 enum class CloudRole(val title: String, val description: String) {
-    ASHA("Family starter", "You can share lunch questions and invite one trusted person."),
-    PRIYA("Trusted person", "You can see and reply to the lunch questions shared with you."),
+    ASHA("Family starter", "Find saved memories, check your day, and follow routines. Invite one person you trust to help."),
+    PRIYA("Trusted person", "Reply when someone you support asks for help through Family sharing."),
 }
 
 class CloudProblem(message: String) : Exception(message)
+
+internal data class InvitationPreview(val name: String, val avatar: ProfileAvatar? = null, val expiresAt: Long? = null)
 
 private class CloudHttpError(val status: Int, val code: String) : IOException()
 
@@ -40,6 +43,7 @@ class CloudLunch private constructor(private val context: Context) {
     @Volatile private var session: LunchSession? = restore()
     val role: CloudRole? get() = session?.role
     val displayName: String? get() = session?.displayName
+    internal val profileAvatar: ProfileAvatar get() = session?.auth?.avatar ?: ProfileAvatar.SUNRISE
     val signedIn: Boolean get() = session != null
     val reconnectRequired: Boolean get() = session == null && prefs.getBoolean("connected", false)
     internal val alertScope: String?
@@ -49,15 +53,48 @@ class CloudLunch private constructor(private val context: Context) {
             "${current.endpoint}/$household/${role.name}"
         }
 
-    fun signIn(project: String, publishableKey: String, email: String, password: String) {
+    private fun accountEndpoint(project: String, publishableKey: String): String {
         val endpoint = validateProject(project)
         if (!Regex("^sb_publishable_[A-Za-z0-9_-]+$").matches(publishableKey)) {
             throw CloudProblem("Enter the Supabase publishable key.")
         }
+        return endpoint
+    }
+
+    fun signUp(project: String, publishableKey: String, email: String, password: String) {
+        val endpoint = accountEndpoint(project, publishableKey)
+        if (email.isBlank() || password.length < 8) throw CloudProblem("Enter an email and a password of at least eight characters.")
+        val settings = JSONObject(request(endpoint, publishableKey, null, "/auth/v1/settings"))
+        if (!settings.optBoolean("mailer_autoconfirm") || settings.optBoolean("disable_signup")) {
+            throw CloudProblem("Account sign-up is unavailable right now. You can still log in with an existing account.")
+        }
+        val response = try {
+            JSONObject(request(endpoint, publishableKey, null, "/auth/v1/signup", "POST",
+                JSONObject().put("email", email).put("password", password)))
+        } catch (error: CloudHttpError) {
+            when (error.code) {
+                "email_exists", "user_already_exists" -> throw CloudProblem("Couldn’t create this account. Log in if you’ve already registered.")
+                "email_address_invalid", "validation_failed" -> throw CloudProblem("Check your email and password and try again.")
+                "weak_password" -> throw CloudProblem("Choose a stronger password.")
+                "over_request_rate_limit" -> throw CloudProblem("Wait a little before trying again.")
+                "signup_disabled", "email_provider_disabled", "email_address_not_authorized", "unexpected_failure" ->
+                    throw CloudProblem("Account sign-up is unavailable right now. You can still log in with an existing account.")
+                else -> throw error
+            }
+        }
+        if (response.optString("access_token").isBlank()) {
+            throw CloudProblem("We couldn’t open your session. Try logging in with your email and password.")
+        }
+        save(loadMembership(LunchSession(endpoint, publishableKey, null, null, null, readAuth(response))))
+    }
+
+    fun signIn(project: String, publishableKey: String, email: String, password: String) {
+        val endpoint = accountEndpoint(project, publishableKey)
         if (email.isBlank() || password.isBlank()) throw CloudProblem("Enter your account email and password.")
         val auth = try {
             token(endpoint, publishableKey, "password", JSONObject().put("email", email).put("password", password))
         } catch (error: CloudHttpError) {
+            if (error.code == "email_not_confirmed") throw CloudProblem("Confirm your email, then try logging in again.")
             if (error.status in setOf(400, 401, 403)) throw CloudProblem("Sign-in failed. Check the project and account details.")
             throw error
         }
@@ -108,13 +145,29 @@ class CloudLunch private constructor(private val context: Context) {
         }
     }
 
-    fun invitationSender(invite: String): String = withSession { current ->
+    internal fun setProfileAvatar(avatar: ProfileAvatar) = withSession { current ->
+        request(current, "/auth/v1/user", "PUT",
+            JSONObject().put("data", JSONObject().put("lifeanchor_avatar", avatar.key)))
+        save(current.copy(auth = current.auth.copy(avatar = avatar)))
+    }
+
+    internal fun invitationPreview(invite: String): InvitationPreview = withSession { current ->
         val code = FamilyInvitation.parseCode(invite)
             ?: throw CloudProblem("Enter the invitation code you received.")
+        val body = JSONObject().put("invite_code", code)
         try {
-            val result = request(current, "/rest/v1/rpc/lifeanchor_preview_invitation", "POST",
-                JSONObject().put("invite_code", code))
-            JSONArray("[$result]").getString(0)
+            try {
+                val details = JSONObject(request(current, "/rest/v1/rpc/lifeanchor_invitation_details", "POST", body))
+                InvitationPreview(
+                    details.getString("display_name"),
+                    ProfileAvatar.fromKey(details.optString("avatar")),
+                    details.optLong("expires_at").takeIf { it > 0 },
+                )
+            } catch (error: CloudHttpError) {
+                if (error.code !in setOf("PGRST202", "42883")) throw error
+                val result = request(current, "/rest/v1/rpc/lifeanchor_preview_invitation", "POST", body)
+                InvitationPreview(JSONArray("[$result]").getString(0))
+            }
         } catch (error: CloudHttpError) {
             when (error.code) {
                 "22023" -> throw CloudProblem("This invitation is invalid or has expired. Ask for a new one.")
@@ -133,30 +186,52 @@ class CloudLunch private constructor(private val context: Context) {
         }
     }
 
-    fun questions(day: LocalDate? = null): List<Question> = withSession { current ->
+    fun questions(day: LocalDate? = null, key: String? = null): List<Question> = withSession { current ->
         val household = current.household ?: throw CloudProblem("Connect a household first.")
         val dayFilter = if (day == null) "" else "&household_day=eq.$day"
-        val path = "/rest/v1/lifeanchor_lunch_questions?household_id=eq.$household" +
-            "$dayFilter&select=id,household_day,language,asked_at,lifeanchor_lunch_replies(outcome,lunch_time,source_name,reported_at)" +
-            "&order=household_day.desc&limit=100"
-        val rows = JSONArray(request(current, path))
-        List(rows.length()) { readQuestion(rows.getJSONObject(it)) }
+        val scope = "household_id=eq.$household$dayFilter"
+        val order = "&order=asked_at.desc&limit=100"
+        val lunch = if (key == null || key == LUNCH_KEY) {
+            val rows = JSONArray(request(current, "/rest/v1/lifeanchor_lunch_questions?$scope" +
+                "&select=id,household_day,language,asked_at,lifeanchor_lunch_replies(outcome,lunch_time,source_name,reported_at)$order"))
+            List(rows.length()) { readLunchQuestion(rows.getJSONObject(it)) }
+        } else emptyList()
+        if (key == LUNCH_KEY) return@withSession lunch
+
+        val keyFilter = key?.let { "&question_key=eq.${URLEncoder.encode(it, "UTF-8").replace("+", "%20")}" }.orEmpty()
+        val shared = try {
+            val rows = JSONArray(request(current, "/rest/v1/lifeanchor_shared_questions?$scope$keyFilter" +
+                "&select=id,question_key,question_text,household_day,asked_at,lifeanchor_shared_replies(answer_text,source_name,reported_at)$order"))
+            List(rows.length()) { readSharedQuestion(rows.getJSONObject(it)) }
+        } catch (error: CloudHttpError) {
+            if (error.code !in setOf("PGRST205", "42P01")) throw error
+            emptyList()
+        }
+        (lunch + shared).sortedByDescending { it.askedAt }.take(100)
     }
 
-    fun share(day: LocalDate, language: Language): Question? {
+    fun share(key: String, text: String, day: LocalDate, language: Language): Question? {
         if (role != CloudRole.ASHA) throw CloudProblem("Use the account that asks questions to share this.")
         return try {
             withSession { current ->
-                request(current, "/rest/v1/lifeanchor_lunch_questions", "POST", JSONObject()
+                val body = JSONObject()
                     .put("household_id", current.household)
                     .put("household_day", day.toString())
-                    .put("language", if (language == Language.HINDI) "hi" else "en")
-                    .put("sharing_confirmed", true))
+                    .put("sharing_confirmed", true)
+                if (key == LUNCH_KEY) {
+                    body.put("language", if (language == Language.HINDI) "hi" else "en")
+                    request(current, "/rest/v1/lifeanchor_lunch_questions", "POST", body)
+                } else {
+                    body.put("question_key", key).put("question_text", text)
+                    request(current, "/rest/v1/lifeanchor_shared_questions", "POST", body)
+                }
             }
             null
         } catch (error: CloudHttpError) {
             if (error.code == "23505") {
-                questions(day).firstOrNull() ?: throw error
+                questions(day, key).firstOrNull() ?: throw error
+            } else if (error.code in setOf("PGRST205", "42P01")) {
+                throw CloudProblem("Sharing this kind of question isn’t available on this server yet.")
             } else if (error.status == 403) {
                 throw CloudProblem("Couldn’t share this question. Ask again to check today’s date and your connection.")
             } else {
@@ -165,25 +240,30 @@ class CloudLunch private constructor(private val context: Context) {
         }
     }
 
-    fun reply(question: Question, time: LocalTime?) {
+    fun reply(question: Question, time: LocalTime?, message: String?) {
         if (role != CloudRole.PRIYA) throw CloudProblem("Use the trusted person’s account to reply.")
         try {
             withSession { current ->
-                request(current, "/rest/v1/lifeanchor_lunch_replies", "POST", JSONObject()
-                    .put("question_id", question.id)
-                    .put("outcome", if (time == null) "unconfirmed" else "confirmed")
-                    .put("lunch_time", time?.format(minuteFormat) ?: JSONObject.NULL))
+                val body = JSONObject().put("question_id", question.id)
+                if (question.key == LUNCH_KEY) {
+                    body.put("outcome", if (time == null) "unconfirmed" else "confirmed")
+                        .put("lunch_time", time?.format(minuteFormat) ?: JSONObject.NULL)
+                    request(current, "/rest/v1/lifeanchor_lunch_replies", "POST", body)
+                } else {
+                    body.put("answer_text", message ?: JSONObject.NULL)
+                    request(current, "/rest/v1/lifeanchor_shared_replies", "POST", body)
+                }
             }
         } catch (error: CloudHttpError) {
             when {
                 error.code == "23505" -> throw CloudProblem("A reply is already saved. Go back and refresh the inbox.")
-                error.status == 403 -> throw CloudProblem("This reply couldn’t be saved. Check that the lunch time has passed and the request is still available.")
+                error.status == 403 -> throw CloudProblem("This reply couldn’t be saved. Check that the request is still available.")
                 else -> throw error
             }
         }
     }
 
-    private fun readQuestion(row: JSONObject): Question {
+    private fun readLunchQuestion(row: JSONObject): Question {
         val reply = row.optJSONObject("lifeanchor_lunch_replies")
         return Question(
             id = row.getString("id"),
@@ -197,6 +277,21 @@ class CloudLunch private constructor(private val context: Context) {
                 LocalTime.parse(it.getString("lunch_time")).format(minuteFormat)
             },
             unconfirmed = reply?.getString("outcome") == "unconfirmed",
+        )
+    }
+
+    private fun readSharedQuestion(row: JSONObject): Question {
+        val reply = row.optJSONObject("lifeanchor_shared_replies")
+        return Question(
+            id = row.getString("id"),
+            key = row.getString("question_key"),
+            text = row.getString("question_text"),
+            day = row.getString("household_day"),
+            askedAt = Instant.parse(row.getString("asked_at")).toEpochMilli(),
+            reply = reply?.takeUnless { it.isNull("answer_text") }?.getString("answer_text"),
+            replyAt = reply?.let { Instant.parse(it.getString("reported_at")).toEpochMilli() },
+            author = reply?.getString("source_name").orEmpty(),
+            unconfirmed = reply?.isNull("answer_text") == true,
         )
     }
 
@@ -221,12 +316,19 @@ class CloudLunch private constructor(private val context: Context) {
             }
             throw error
         }
-        return previous.copy(auth = auth).also(::save)
+        return previous.copy(auth = auth.copy(avatar = auth.avatar ?: previous.auth.avatar)).also(::save)
     }
 
     private fun token(endpoint: String, key: String, grant: String, body: JSONObject): LunchAuth {
         val response = JSONObject(request(endpoint, key, null, "/auth/v1/token?grant_type=$grant", "POST", body))
-        return LunchAuth(response.getString("access_token"), response.getString("refresh_token"), response.getLong("expires_at"))
+        return readAuth(response)
+    }
+
+    private fun readAuth(response: JSONObject): LunchAuth {
+        val avatar = response.optJSONObject("user")?.let { user ->
+            ProfileAvatar.fromKey(user.optJSONObject("user_metadata")?.optString("lifeanchor_avatar"))
+        }
+        return LunchAuth(response.getString("access_token"), response.getString("refresh_token"), response.getLong("expires_at"), avatar)
     }
 
     private fun request(session: LunchSession, path: String, method: String = "GET", body: JSONObject? = null): String =
@@ -247,13 +349,18 @@ class CloudLunch private constructor(private val context: Context) {
             if (body != null) {
                 connection.doOutput = true
                 connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
-                if (path.startsWith("/rest/v1/lifeanchor_lunch_")) connection.setRequestProperty("Prefer", "return=minimal")
+                if (path.startsWith("/rest/v1/lifeanchor_lunch_") || path.startsWith("/rest/v1/lifeanchor_shared_")) {
+                    connection.setRequestProperty("Prefer", "return=minimal")
+                }
                 connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
             }
             val status = connection.responseCode
             if (status !in 200..299) {
                 val message = connection.errorStream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
-                val code = runCatching { JSONObject(message).optString("code") }.getOrDefault("")
+                val code = runCatching {
+                    val details = JSONObject(message)
+                    details.optString("error_code").ifBlank { details.optString("code") }
+                }.getOrDefault("")
                 throw CloudHttpError(status, code)
             }
             return connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
@@ -290,6 +397,7 @@ class CloudLunch private constructor(private val context: Context) {
         val payload = JSONObject().put("endpoint", value.endpoint).put("key", value.key)
             .put("household", value.household).put("role", value.role?.name)
             .put("displayName", value.displayName)
+            .put("avatar", value.auth.avatar?.key)
             .put("access", value.auth.access).put("refresh", value.auth.refresh).put("expires", value.auth.expiresAt)
         val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key(true)) }
         val saved = cipher.iv + cipher.doFinal(payload.toString().toByteArray(Charsets.UTF_8))
@@ -309,7 +417,8 @@ class CloudLunch private constructor(private val context: Context) {
                 json.optString("household").takeIf(String::isNotBlank),
                 json.optString("role").takeIf(String::isNotBlank)?.let(CloudRole::valueOf),
                 json.optString("displayName").takeIf(String::isNotBlank),
-                LunchAuth(json.getString("access"), json.getString("refresh"), json.getLong("expires")))
+                LunchAuth(json.getString("access"), json.getString("refresh"), json.getLong("expires"),
+                    ProfileAvatar.fromKey(json.optString("avatar"))))
         }.getOrNull()
     }
 
@@ -319,7 +428,7 @@ class CloudLunch private constructor(private val context: Context) {
         if (!keepConnected) LifeNotifications(context).disableFamilyAlerts()
     }
 
-    private data class LunchAuth(val access: String, val refresh: String, val expiresAt: Long)
+    private data class LunchAuth(val access: String, val refresh: String, val expiresAt: Long, val avatar: ProfileAvatar?)
     private data class LunchSession(
         val endpoint: String, val key: String, val household: String?, val role: CloudRole?, val displayName: String?,
         val auth: LunchAuth,

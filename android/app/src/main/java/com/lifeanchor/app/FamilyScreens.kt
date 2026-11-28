@@ -428,11 +428,12 @@ fun MainActivity.renderFamilyReply(request: Question, connected: Boolean = false
                 return
             }
             if (connected) {
-                val time = if (unconfirmed) null else checkNotNull(timeOrNull(input))
+                val time = if (lunch && !unconfirmed) checkNotNull(timeOrNull(input)) else null
+                val message = input.takeUnless { unconfirmed || lunch }
                 saveButton.isEnabled = false
                 unsureButton.isEnabled = false
                 feedback.text = "Saving your reply…"
-                cloudWork(feedback, { cloud.reply(current, time) }) { result ->
+                cloudWork(feedback, { cloud.reply(current, time, message) }) { result ->
                     saveButton.isEnabled = true
                     unsureButton.isEnabled = true
                     result.onSuccess { navigate(inbox) }.onFailure { feedback.text = cloudFeedback(it) }

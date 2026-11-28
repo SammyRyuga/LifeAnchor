@@ -115,19 +115,25 @@ class VoiceController(private val activity: MainActivity) {
         preferred: Language, mode: SpeechMode, status: (String) -> Unit,
         onLevel: ((Float?) -> Unit)? = null, onPhase: ((VoiceInputPhase?) -> Unit)? = null,
         onUncertain: ((String, Language) -> Unit)? = null,
+        onNoSpeech: (() -> Unit)? = null,
+        commandMode: Boolean = false,
         result: (String, Language) -> Unit,
     ) {
+        val fallback = if (commandMode) "You can use the routine buttons." else "You can type instead."
+        val notHeard = if (commandMode) "I didn’t hear a command. Try again." else "I didn’t hear a question. Please try again."
+        val reportNoSpeech = onNoSpeech ?: { status(notHeard) }
         if (Build.VERSION.SDK_INT < 31 || !canRecognize) {
-            status("On-device speech isn’t available on this phone. You can type instead.")
+            status("On-device speech isn’t available on this phone. $fallback")
             return
         }
         val language = mode.fixedLanguage ?: preferred
         var automatic = false
         var responseLanguage = language
         val explanation = if (language == Language.HINDI) {
-            "Android माइक्रोफ़ोन की अनुमति माँगेगा। आपकी आवाज़ इसी फ़ोन पर समझी जाएगी। आप सवाल लिख भी सकते हैं।"
+            val alternative = if (commandMode) "आप दिनचर्या के बटन भी इस्तेमाल कर सकते हैं।" else "आप सवाल लिख भी सकते हैं।"
+            "Android माइक्रोफ़ोन की अनुमति माँगेगा। आपकी आवाज़ इसी फ़ोन पर समझी जाएगी। $alternative"
         } else {
-            "Android will ask for microphone access. Life Anchor understands your words on this phone. You can also type."
+            "Android will ask for microphone access. Life Anchor understands your words on this phone. $fallback"
         }
         microphone(language, explanation, {
             stopPlayback()
@@ -174,14 +180,17 @@ class VoiceController(private val activity: MainActivity) {
                     override fun onError(error: Int) {
                         if (recognizer !== engine) return
                         cancelListening()
+                        if (error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) {
+                            reportNoSpeech()
+                            return
+                        }
                         status(when (error) {
-                            SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Microphone access was denied. You can type instead."
+                            SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Microphone access was denied. $fallback"
                             SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED, SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE ->
                                 if (automatic) {
-                                    "Automatic listening needs English and Hindi offline speech models. Pick one language in Settings or type instead."
-                                } else "This language needs an offline speech model on your phone. You can type instead."
-                            SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "I didn’t hear a question. Please try again."
-                            else -> "On-device speech couldn’t finish. Try again or type instead."
+                                    "Automatic listening needs English and Hindi offline speech models. Pick one language in Settings. $fallback"
+                                } else "This language needs an offline speech model on your phone. $fallback"
+                            else -> "On-device speech couldn’t finish. Try again. $fallback"
                         })
                     }
                     override fun onResults(results: Bundle?) {
@@ -190,7 +199,7 @@ class VoiceController(private val activity: MainActivity) {
                         val confidence = results?.getFloatArray(SpeechRecognizer.CONFIDENCE_SCORES)?.firstOrNull()
                         cancelListening()
                         if (words.isBlank()) {
-                            status("I didn’t hear a question. Please try again.")
+                            reportNoSpeech()
                         } else {
                             val detected = if (automatic) speechLanguage(detectedTag, words, responseLanguage) else responseLanguage
                             if (onUncertain != null && needsTranscriptReview(confidence)) onUncertain(words, detected)
@@ -222,7 +231,7 @@ class VoiceController(private val activity: MainActivity) {
                         engine.startListening(intent)
                     } catch (_: RuntimeException) {
                         cancelListening()
-                        status("On-device speech couldn’t open. You can type instead.")
+                        status("On-device speech couldn’t open. $fallback")
                     }
                 }
                 if (Build.VERSION.SDK_INT >= 33) {
@@ -237,9 +246,9 @@ class VoiceController(private val activity: MainActivity) {
                 }
             } catch (_: RuntimeException) {
                 cancelListening()
-                status("On-device speech couldn’t open. You can type instead.")
+                status("On-device speech couldn’t open. $fallback")
             }
-        }, { status("Microphone access was denied. You can type instead.") })
+        }, { status("Microphone access was denied. $fallback") })
     }
 
     fun cancelListening() {

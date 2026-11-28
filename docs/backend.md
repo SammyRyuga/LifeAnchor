@@ -1,28 +1,32 @@
 # Supabase backend development
 
-The connected Android flow shares lunch questions and replies between two accounts in a household. The [lunch schema](../supabase/lunch-sharing.sql), [display names](../supabase/household-names.sql), [household pairing](../supabase/household-pairing.sql), and [invitation preview](../supabase/invitation-preview.sql) are applied in that order in the Life Anchor Supabase project in Mumbai. The Docker browser version uses its local store and needs no configured credentials.
+The connected Android flow shares everyday questions and replies between two accounts in a household. The [original check-in schema](../supabase/lunch-sharing.sql), [display names](../supabase/household-names.sql), [household pairing](../supabase/household-pairing.sql), [invitation preview](../supabase/invitation-preview.sql), [invitation details](../supabase/invitation-details.sql), and [shared questions](../supabase/shared-questions.sql) are applied in that order in the Life Anchor Supabase project in Mumbai. The Docker browser version uses its local store and needs no configured credentials.
 
 ## Connect Android
 
-**Create a profile on this phone** sets up local records. For sharing between phones, the project administrator provisions two confirmed accounts. Choose **Log in** on the first welcome screen or **Log in to a connected account** in Profile. The person asking questions starts a family and opens **Invite someone you trust** to show an invitation. The trusted person uses **Scan a family invitation** or enters the code manually, logs in, and confirms with **Join family**. Each invitation works once, expires after 24 hours, and replaces the previous invitation. Email-based account registration is deferred.
+In the Android source, new users reach **Sign up** or **Log in** on the last welcome screen. **Sign up** stores the account in Supabase Auth and opens a session with the email and password entered. After an upgrade, people who previously used a phone-only profile also need to create an account or log in. Their existing records stay on the phone.
 
-The updated Android review screen shows **Invited by** after checking the invitation for a signed-in, confirmed recipient. The preview returns the sender’s display name. The invitation is consumed when the recipient chooses **Join family**.
+The app requests sign-up only when the project allows email registration and immediate log-in. In Authentication settings, this corresponds to email sign-up enabled and **Confirm email** off. This mode does not verify that the person owns the email address. [Supabase password auth](https://supabase.com/docs/guides/auth/passwords)
 
-Sign-in guides an unpaired account toward starting a family or using an invitation. An account that already belongs to a family keeps its assigned role. **Profile** and **Family sharing** show **Family starter** or **Trusted person** once setup is complete.
+The Android review screen shows **Invited by** after checking the invitation for the signed-in recipient. The preview returns the sender’s display name, selected profile portrait, and expiry. Profile portraits are built into the app. The account stores a preset identifier for display, and role checks use household membership. The invitation is consumed when the recipient chooses **Join family**.
+
+An unpaired account chooses **Family starter** to start a family or **Trusted person** to use an invitation. The starter opens **Invite someone you trust** to show a QR code. The trusted person scans it or enters the code, reviews the invitation, and confirms with **Join family**. Each invitation works once, expires after 24 hours, and replaces the previous invitation. **Profile** and **Family sharing** show the assigned role.
 
 The preview installed on the Samsung has the project URL and publishable key configured. Other Android builds can enter those values in the app or set `LIFEANCHOR_SUPABASE_URL` and `LIFEANCHOR_SUPABASE_PUBLISHABLE_KEY` when building. Those two values identify the project and are suitable for the app. The app stores its signed-in session encrypted with Android Keystore and never stores the account password. [Supabase API keys](https://supabase.com/docs/guides/api/api-keys)
 
 ## Data flow
 
-1. Pair two confirmed accounts through **Family sharing**. Each account chooses the name to show on its records. A signed-in account can read its own membership.
-2. The person asking chooses **Share question**. The request records the household, the date in IST, and the language. PostgreSQL supplies the user and timestamp and rejects a request if the date has already rolled over. One request is allowed per household and day.
-3. The trusted person can read the household request and insert one row in `lifeanchor_lunch_replies` using its question ID. Send `confirmed` with a lunch time in IST, or `unconfirmed` with a null time. The database rejects future lunch times and records the trusted person’s display name and the reply timestamp.
-4. Asking the same question again reads the saved reply. The receipt shows its source and timestamp. An unconfirmed reply provides no lunch time.
+1. Pair two signed-in accounts through **Family sharing**. Each account chooses the name to show on its records. A signed-in account can read its own membership.
+2. The person asking checks the text and chooses **Share question**. For everyday questions, the request stores that text and a matching key for the item, activity, or appointment. PostgreSQL adds the sender and timestamp and rejects a request if the IST date has rolled over. A household can share multiple distinct questions per day.
+3. The trusted person can save one confirmed answer or choose **I can’t confirm**. PostgreSQL records the trusted person’s display name and the reply timestamp. The original check-ins retain their structured time and validation, and appear in the same inbox.
+4. Asking the same question again reads its saved reply, with the source and timestamp shown in the app.
 
-Household members can read the household’s requests and replies. Their roles control who can ask and who can reply. Android uses the signed-in account’s session. PostgreSQL stores the lunch request and reply data without transcripts or audio. [Supabase row-level security](https://supabase.com/docs/guides/database/postgres/row-level-security)
+Household members can read the household’s requests and replies. Their roles control who can ask and who can reply. Android uses the signed-in account’s session. PostgreSQL stores the confirmed question text and reply. Saved memories, activity logs, routines, and microphone audio stay on the phone. [Supabase row-level security](https://supabase.com/docs/guides/database/postgres/row-level-security)
 
 ## Verification
 
 Run `psql -X -v ON_ERROR_STOP=1 -f test/lunch-sharing.sql` in a fresh disposable PostgreSQL database as its administrator. This test builds a stub for Auth user identity, applies the schema, and issues real SQL under the `authenticated` and `anon` database roles. Keep it separate from any existing Supabase database.
 
 The hosted API passed checks with isolated QA accounts for sign-in, consent, named replies, duplicate rejection, and access from another household. Local PostgreSQL checks also passed household creation, one-use invitations, and role enforcement.
+
+The signed Samsung test build showed sign-up and login only on the final welcome screen. A new hosted account reached the family role chooser, and Supabase recorded no confirmation email. On the phone, password fields were masked, password login reached the role chooser after sign-out, and reopening the app restored the signed-in session.

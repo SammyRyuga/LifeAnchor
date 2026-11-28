@@ -24,7 +24,7 @@ fun MainActivity.renderProfile() {
                 orientation = if (compact) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
             }
-            identity.illustration(R.drawable.ic_profile, if (compact) 52 else 62)
+            identity.illustration(cloud.profileAvatar.artwork, if (compact) 52 else 62)
             val name = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
                 tag = "card"
@@ -46,6 +46,7 @@ fun MainActivity.renderProfile() {
                 marginStart = context.dp(12)
             })
             addView(identity)
+            action("Choose profile picture", Tone.TEXT) { chooseProfilePicture() }
             action("Family sharing") { navigate(Screen.CONNECTED) }
             if (!cloud.signedIn) {
                 action(if (cloud.reconnectRequired) "Log in again" else "Log in to a connected account", Tone.TEXT) {
@@ -202,23 +203,26 @@ fun MainActivity.renderAbout() {
             gap(8)
             eyebrow("Our mission")
             heading("Support everyday independence")
-            copy("Life Anchor helps you check everyday details, follow familiar routines, and ask someone you trust when you need help.")
+            copy("Life Anchor helps people with early-stage dementia or other memory difficulties check everyday details and follow familiar routines with support from someone they trust.")
         }
         card(Palette.lavender) {
             heading("What’s new")
             eyebrow("Version ${BuildConfig.VERSION_NAME}")
             gap(8)
-            eyebrow("A clearer listening screen")
-            copy("Ask aloud shows when to speak. You can review unclear words and download supported offline languages in Settings.")
+            eyebrow("Hear what’s on today")
+            copy("Ask “What’s on today?” for a short overview of your saved appointments and activities.")
             gap(8)
-            eyebrow("Family alerts")
-            copy("Turn on alerts for new questions and replies in Settings. Life Anchor checks for family activity in the background.")
+            eyebrow("Guide by voice")
+            copy("Say “repeat”, “next”, “pause”, or “resume” while following a routine.")
             gap(8)
-            eyebrow("Daily routine reminders")
-            copy("Choose a time in any saved routine. A reminder opens that routine directly.")
+            eyebrow("Try again or type")
+            copy("If Life Anchor misses your question, choose Try again or Type instead from the prompt.")
             gap(8)
-            eyebrow("Find a saved memory")
-            copy("Search by name in Remember. To connect with family, choose Log in from Profile.")
+            eyebrow("Everyday Family sharing")
+            copy("Share questions about saved items or appointments with someone you trust. Their reply shows who answered and when.")
+            gap(8)
+            eyebrow("Profile portraits and invitations")
+            copy("Choose a portrait in Profile. Your invitation shows your name and portrait, the role for the person joining, and when the invitation expires.")
         }
         card(Palette.blue) {
             heading("Answers you can trace")
@@ -226,7 +230,7 @@ fun MainActivity.renderAbout() {
         }
         card {
             heading("You choose what to share")
-            copy("Your speech is processed on this phone. A lunch question is shared only when you choose to send it.")
+            copy("Your speech is processed on this phone. A question is shared only when you choose to send it.")
         }
     }
 }

@@ -1,5 +1,13 @@
 # Life Anchor changelog
 
+## 1.2.5
+
+- Sign up with an email and password after the welcome walkthrough, or log in with an existing account. Family setup explains the **I use Life Anchor** and **I’m helping someone** roles.
+- Ask **“What’s on today?”** to hear saved appointments and completed activities. If the app misses a question, the recovery prompt offers **Try again**, **Type instead**, and **Not now**.
+- In **Guide**, use **Say a command** to repeat a step, move forward, pause, or resume.
+- **Family sharing** supports everyday questions and named, dated replies. Existing check-ins appear in the same inbox.
+- Choose a profile portrait. The QR invitation preview shows who invited you, their portrait, the role you will join as, and the expiry.
+
 ## 1.2.0
 
 - **Ask aloud** shows when the microphone is getting ready, listening, and checking your words. A live meter shows input while listening.

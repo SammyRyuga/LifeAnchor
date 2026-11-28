@@ -35,7 +35,8 @@ enum class Screen {
     WELCOME, SIGN_IN, SIGN_UP, PROFILE, SETTINGS, ABOUT, HOUSEHOLD, TUTORIAL;
 
     val isFamily: Boolean get() = name.startsWith("FAMILY")
-    val isEntry: Boolean get() = this == WELCOME || this == SIGN_IN || this == SIGN_UP || this == TUTORIAL
+    val isAccountEntry: Boolean get() = this == WELCOME || this == SIGN_IN || this == SIGN_UP
+    val isEntry: Boolean get() = isAccountEntry || this == TUTORIAL
 }
 
 class MainActivity : Activity() {
@@ -48,6 +49,7 @@ class MainActivity : Activity() {
     lateinit var cloud: CloudLunch
         private set
     val displayName: String get() = cloud.displayName ?: store.profileName
+    private val requiresAccount: Boolean get() = !cloud.signedIn
     private var visible = false
 
     var familyUnlocked = false
@@ -71,7 +73,9 @@ class MainActivity : Activity() {
             window.setDecorFitsSystemWindows(false)
         }
         val restored = savedInstanceState?.getString("screen")?.let { runCatching { Screen.valueOf(it) }.getOrNull() }
+            ?.takeIf { !requiresAccount || it.isAccountEntry }
         val tutorialDestination = savedInstanceState?.getString("tutorial-destination")
+            ?.takeIf { !requiresAccount }
             ?.let { runCatching { Screen.valueOf(it) }.getOrNull() }
         if (tutorialDestination != null) {
             tutorial = TutorialSession(tutorialDestination, cloud.role, savedInstanceState.getInt("tutorial-step", -1))
@@ -80,8 +84,8 @@ class MainActivity : Activity() {
             cloud.role == CloudRole.PRIYA -> Screen.SHARED_LUNCH
             cloud.role == CloudRole.ASHA -> Screen.HOME
             cloud.signedIn -> Screen.HOUSEHOLD
-            !store.finishedOnboarding -> Screen.WELCOME
-            else -> Screen.HOME
+            store.finishedOnboarding -> Screen.SIGN_IN
+            else -> Screen.WELCOME
         }
         if (restored != null || !openNotification(intent)) {
             if (restored == Screen.TUTORIAL && tutorial == null) {
@@ -89,7 +93,10 @@ class MainActivity : Activity() {
             } else if (restored == null && store.finishedOnboarding && start in setOf(Screen.HOME, Screen.SHARED_LUNCH)) {
                 openAfterSetup(start)
             } else {
-                navigate(restored ?: start, savedInstanceState?.getString("screenId"))
+                val destination = restored ?: start
+                val id = if (restored == null && destination == Screen.SIGN_IN) "welcome"
+                    else savedInstanceState?.getString("screenId")
+                navigate(destination, id)
             }
         }
         if (Build.VERSION.SDK_INT >= 30) {
@@ -105,6 +112,7 @@ class MainActivity : Activity() {
     }
 
     private fun openNotification(intent: Intent?): Boolean {
+        if (requiresAccount) return false
         val destination = when (intent?.action) {
             OPEN_FAMILY_ALERT -> if (cloud.role != null) Screen.SHARED_LUNCH else Screen.CONNECTED
             OPEN_ROUTINE_REMINDER -> if (intent.data?.lastPathSegment?.let { id ->
@@ -183,8 +191,12 @@ class MainActivity : Activity() {
         }
     }
 
-    fun navigate(screen: Screen, id: String? = null) {
-        if (screen != Screen.SIGN_IN || id != FAMILY_INVITE_SIGN_IN) pendingFamilyInvitation = null
+    fun navigate(screen: Screen, id: String? = null, speakGuideStep: Boolean = false) {
+        if (requiresAccount && !screen.isAccountEntry) {
+            if (store.finishedOnboarding) navigate(Screen.SIGN_IN, "welcome") else navigate(Screen.WELCOME)
+            return
+        }
+        if (screen !in setOf(Screen.SIGN_IN, Screen.SIGN_UP) || id != FAMILY_INVITE_SIGN_IN) pendingFamilyInvitation = null
         activePanel?.dismiss()
         voice.cancelPendingPermission()
         voice.cancelListening()
@@ -210,7 +222,7 @@ class MainActivity : Activity() {
             Screen.REMEMBER -> renderRemember()
             Screen.DAY -> renderDay(id)
             Screen.GUIDE_LIST -> renderGuideList()
-            Screen.GUIDE_DETAIL -> renderGuideDetail(id)
+            Screen.GUIDE_DETAIL -> renderGuideDetail(id, speakGuideStep)
             Screen.QUESTIONS -> renderQuestions()
             Screen.FAMILY -> renderFamily()
             Screen.FAMILY_LOCK -> renderFamilyLock()
@@ -219,10 +231,10 @@ class MainActivity : Activity() {
             Screen.FAMILY_GUIDES -> renderFamilyGuides()
             Screen.FAMILY_INBOX -> renderFamilyInbox()
             Screen.CONNECTED -> renderConnectedSharing()
-            Screen.SHARED_LUNCH -> renderSharedLunch()
+            Screen.SHARED_LUNCH -> renderSharedQuestions()
             Screen.WELCOME -> renderWelcome(id?.toIntOrNull() ?: 0)
             Screen.SIGN_IN -> renderSignIn(fromWelcome = id == "welcome", fromInvitation = id == FAMILY_INVITE_SIGN_IN)
-            Screen.SIGN_UP -> renderSignUp()
+            Screen.SIGN_UP -> renderSignUp(fromWelcome = id == "welcome", fromInvitation = id == FAMILY_INVITE_SIGN_IN)
             Screen.PROFILE -> renderProfile()
             Screen.SETTINGS -> renderSettings()
             Screen.ABOUT -> renderAbout()
@@ -353,15 +365,16 @@ class MainActivity : Activity() {
                 val page = currentId?.toIntOrNull() ?: 0
                 if (page > 0) navigate(Screen.WELCOME, (page - 1).toString()) else super.onBackPressed()
             }
-            Screen.SIGN_IN -> if (currentId == "welcome") navigate(Screen.WELCOME) else navigate(Screen.CONNECTED)
-            Screen.SIGN_UP -> navigate(Screen.WELCOME)
+            Screen.SIGN_IN -> if (currentId == "welcome") openWelcomeSetup() else navigate(Screen.CONNECTED)
+            Screen.SIGN_UP -> if (currentId == "welcome") openWelcomeSetup()
+                else navigate(Screen.SIGN_IN, currentId)
             Screen.TUTORIAL -> finishTutorial()
             Screen.SETTINGS, Screen.ABOUT, Screen.CONNECTED -> navigate(Screen.PROFILE)
             Screen.GUIDE_DETAIL -> navigate(Screen.GUIDE_LIST)
             Screen.FAMILY, Screen.FAMILY_LOCK -> navigate(Screen.HOME)
             Screen.FAMILY_MEMORY, Screen.FAMILY_EVENTS, Screen.FAMILY_GUIDES, Screen.FAMILY_INBOX -> navigate(Screen.FAMILY)
             Screen.SHARED_LUNCH -> navigate(Screen.CONNECTED)
-            Screen.HOUSEHOLD -> navigate(Screen.CONNECTED)
+            Screen.HOUSEHOLD -> if (currentId == CloudRole.PRIYA.name) navigate(Screen.HOUSEHOLD) else navigate(Screen.CONNECTED)
             else -> navigate(Screen.HOME)
         }
     }
@@ -427,7 +440,7 @@ class MainActivity : Activity() {
 }
 
 fun cloudFeedback(error: Throwable): String =
-    if (error is CloudProblem) error.message.orEmpty() else "Couldn’t reach shared lunch records. Check your connection and try again."
+    if (error is CloudProblem) error.message.orEmpty() else "Couldn’t reach Life Anchor online. Check your connection and try again."
 
 fun timestamp(milliseconds: Long): String = java.time.Instant.ofEpochMilli(milliseconds)
     .atZone(MainActivity.HOUSEHOLD_ZONE)

@@ -58,14 +58,14 @@ private fun LinearLayout.recordNote(label: String, detail: String) {
     })
 }
 
-private fun LinearLayout.exampleQuestionActions(lunch: String, glasses: String, ask: (String) -> Unit) {
+private fun LinearLayout.exampleQuestionActions(day: String, glasses: String, ask: (String) -> Unit) {
     val configuration = resources.configuration
     val sideBySide = configuration.screenWidthDp >= 360 && configuration.fontScale <= 1.25f
     val group = LinearLayout(context).apply {
         orientation = if (sideBySide) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
     }
     addView(group, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-    listOf(lunch to Tone.LAVENDER, glasses to Tone.BLUE).forEachIndexed { index, (question, tone) ->
+    listOf(day to Tone.LAVENDER, glasses to Tone.BLUE).forEachIndexed { index, (question, tone) ->
         val tile = group.action(question, tone) { ask(question) }
         tile.gravity = Gravity.CENTER_VERTICAL or Gravity.START
         tile.minimumHeight = context.dp(72)
@@ -115,28 +115,47 @@ private fun MainActivity.homeQuestionControls(
         phaseLabel.text = title
     }
 
-    mic = host.action(askLabel, Tone.MIC) {
-        if (voice.listening) {
-            voice.cancelListening()
-        } else {
-            voice.listen(
-                store.language, store.speechMode,
-                status = { message ->
-                    if (!host.isAttachedToWindow) voice.cancelListening()
-                    else if (!voice.listening) feedback.text = message
-                },
-                onLevel = meter::showLevel,
-                onPhase = { phase -> if (host.isAttachedToWindow) showPhase(phase) },
-                onUncertain = { spoken, language ->
-                    if (host.isAttachedToWindow) {
-                        openTypedQuestion(spoken) { submit(it, speechLanguage(null, it, language)) }
+    fun startListening() {
+        voice.listen(
+            store.language, store.speechMode,
+            status = { message ->
+                if (!host.isAttachedToWindow) voice.cancelListening()
+                else if (!voice.listening) feedback.text = message
+            },
+            onLevel = meter::showLevel,
+            onPhase = { phase -> if (host.isAttachedToWindow) showPhase(phase) },
+            onUncertain = { spoken, language ->
+                if (host.isAttachedToWindow) {
+                    openTypedQuestion(spoken) { submit(it, speechLanguage(null, it, language)) }
+                }
+            },
+            onNoSpeech = {
+                if (host.isAttachedToWindow) {
+                    feedback.text = ""
+                    openPanel(
+                        words("I didn’t catch your question.", "मुझे आपका सवाल सुनाई नहीं दिया।"),
+                        onCancel = { mic.requestFocus() },
+                    ) { dialog ->
+                        copy(words("Wait for “Listening”, then speak and pause.", "“सुन रहा है” का इंतज़ार करें, फिर बोलकर रुक जाएँ।"))
+                        action(words("Try again", "फिर से कोशिश करें"), Tone.PRIMARY) {
+                            dialog.dismiss()
+                            mic.requestFocus()
+                            startListening()
+                        }
+                        action(words("Type instead", "लिखकर पूछें"), Tone.KEYBOARD) {
+                            dialog.dismiss()
+                            openTypedQuestion { submit(it, store.language) }
+                        }
+                        action(words("Not now", "अभी नहीं"), Tone.TEXT) { dialog.cancel() }
                     }
-                },
-            ) { spoken, language ->
-                if (!host.isAttachedToWindow) return@listen
-                submit(spoken, language)
-            }
+                }
+            },
+        ) { spoken, language ->
+            if (host.isAttachedToWindow) submit(spoken, language)
         }
+    }
+    mic = host.action(askLabel, Tone.MIC) {
+        if (voice.listening) voice.cancelListening() else startListening()
     }
     host.action(words("Type instead", "लिखकर पूछें"), Tone.KEYBOARD) {
         voice.cancelListening()
@@ -167,13 +186,14 @@ fun MainActivity.renderHome() {
     var requestedAtDay = today()
     var askSequence = 0
     var sharedPending = false
+    var connectedKey: String? = null
 
     fun present(response: Answer, language: Language) {
         lastAnswer = response
         lastAnswerLanguage = language
         micStatus.text = ""
         if (response.routineId != null) {
-            navigate(Screen.GUIDE_DETAIL, response.routineId)
+            navigate(Screen.GUIDE_DETAIL, response.routineId, speakGuideStep = store.autoSpeak)
             return
         }
         refreshReceipt()
@@ -199,33 +219,31 @@ fun MainActivity.renderHome() {
         val day = today()
         requestedAtDay = day
         sharedPending = false
+        connectedKey = null
         val role = cloud.role
-        if (!isLunchQuestion(question) || (role == null && !cloud.reconnectRequired)) {
-            present(resolveQuestion(question, language = language), language)
+        val local = resolveQuestion(question, language = language)
+        val key = if (isLunchQuestion(question)) LUNCH_KEY else local.shareKey
+        val canCheckCloud = role == CloudRole.ASHA || cloud.reconnectRequired || (key == LUNCH_KEY && role != null)
+        if (key == null || !canCheckCloud) {
+            present(local, language)
         } else if (role != CloudRole.ASHA) {
             present(Answer(words("Open Family sharing and log in to the account that asks questions.",
                 "कनेक्टेड शेयरिंग में सवाल पूछने वाले खाते से साइन इन करें।")), store.language)
         } else {
+            connectedKey = key
             lastAnswer = null
             refreshReceipt()
             voice.stopPlayback()
             micStatus.text = words("Checking shared replies…", "साझा जवाब देख रहे हैं…")
-            cloudWork(micStatus, { cloud.questions(day) }) { result ->
+            cloudWork(micStatus, { cloud.questions(day, key) }) { result ->
                 if (sequence != askSequence) return@cloudWork
                 result.onSuccess { shared ->
                     if (day != today()) {
-                        micStatus.text = words("A new day started. Ask about lunch again.", "नया दिन शुरू हुआ है। दोपहर के खाने के बारे में फिर पूछें।")
+                        micStatus.text = words("A new day started. Ask your question again.", "नया दिन शुरू हुआ है। अपना सवाल फिर पूछें।")
                     } else {
                         sharedPending = shared.any { it.replyAt == null }
                         val answer = resolveQuestion(question, shared, language)
-                        val connectedAnswer = when {
-                            sharedPending -> connectedPending(language)
-                            answer.shareKey != LUNCH_KEY -> answer
-                            else -> answer.copy(message = if (language == Language.HINDI) {
-                                "आज के दोपहर के खाने का रिकॉर्ड नहीं है। क्या यह सवाल साझा करें?"
-                            } else "I don’t have a lunch record for today. Would you like to share the question?")
-                        }
-                        present(connectedAnswer, language)
+                        present(if (sharedPending) connectedPending(language) else answer, language)
                     }
                 }.onFailure { micStatus.text = cloudFeedback(it) }
             }
@@ -244,7 +262,7 @@ fun MainActivity.renderHome() {
                 it.day == today().toString() && it.replyAt == null && normalized(it.text) == normalized(lastQuestion)
             })
             resultArea.card {
-                val connected = answer.shareKey == LUNCH_KEY && cloud.role == CloudRole.ASHA
+                val connected = answer.shareKey != null && answer.shareKey == connectedKey && cloud.role == CloudRole.ASHA
                 eyebrow(when {
                     answer.source != null -> words("From your records", "आपके रिकॉर्ड से")
                     connected -> words("Share this question", "यह सवाल साझा करें")
@@ -261,9 +279,10 @@ fun MainActivity.renderHome() {
                 answer.shareKey?.let { key ->
                     gap(6)
                     copy(if (connected) words(
-                        "Your trusted person will receive today’s lunch question.",
-                        "आज का दोपहर के खाने का सवाल आपके भरोसे के व्यक्ति को भेजा जाएगा।",
+                        "Your trusted person will receive this question.",
+                        "यह सवाल आपके भरोसे के व्यक्ति को भेजा जाएगा।",
                     ) else words("Shares this question in the family space on this phone.", "यह सवाल इसी फ़ोन के परिवार अनुभाग में साझा होगा।"))
+                    if (connected && key != LUNCH_KEY) copy(lastQuestion)
                     lateinit var share: android.widget.Button
                     lateinit var decline: android.widget.Button
                     val shareLabel = words("Share question", "सवाल साझा करें")
@@ -271,10 +290,11 @@ fun MainActivity.renderHome() {
                         if (connected) {
                             val sequence = askSequence
                             val day = requestedAtDay
+                            val question = lastQuestion
                             share.isEnabled = false
                             decline.isEnabled = false
                             micStatus.text = words("Sharing your question…", "सवाल साझा कर रहे हैं…")
-                            cloudWork(micStatus, { cloud.share(day, language) }) { result ->
+                            cloudWork(micStatus, { cloud.share(key, question, day, language) }) { result ->
                                 if (sequence != askSequence) return@cloudWork
                                 share.isEnabled = true
                                 decline.isEnabled = true
@@ -307,21 +327,23 @@ fun MainActivity.renderHome() {
     if (lastQuestion.isNotBlank() && lastAnswer != null) {
         val privateResponse = lastAnswer?.message in setOf("Your question wasn’t shared.", "आपका सवाल साझा नहीं किया गया।")
         if (!privateResponse) {
-            lastAnswer = if (isLunchQuestion(lastQuestion) && (cloud.role != null || cloud.reconnectRequired)) null
-                else resolveQuestion(lastQuestion, language = lastAnswerLanguage ?: store.language)
+            val local = resolveQuestion(lastQuestion, language = lastAnswerLanguage ?: store.language)
+            val online = isLunchQuestion(lastQuestion) && cloud.role != null ||
+                local.shareKey != null && cloud.role == CloudRole.ASHA || cloud.reconnectRequired
+            lastAnswer = if (online) null else local
         }
         refreshReceipt()
     }
 
     host.gap(16)
     host.eyebrow(words("Try a question", "एक सवाल आज़माएँ"))
-    val lunch = words("Did I have lunch today?", "क्या मैंने आज दोपहर का खाना खाया?")
+    val day = words("What’s on today?", "आज क्या है?")
     val glasses = words("Where are my glasses?", "मेरा चश्मा कहाँ है?")
-    host.exampleQuestionActions(lunch, glasses) { submitQuestion(it) }
+    host.exampleQuestionActions(day, glasses) { submitQuestion(it) }
 
     host.gap(14)
     if (cloud.role != null) {
-        host.action(words("Shared lunch requests", "साझा सवाल")) { navigate(Screen.SHARED_LUNCH) }
+        host.action(words("Shared questions", "साझा सवाल")) { navigate(Screen.SHARED_LUNCH) }
     } else {
         host.action(words("Questions on this phone", "इस फ़ोन पर सवाल")) { navigate(Screen.QUESTIONS) }
     }
@@ -336,7 +358,7 @@ private fun MainActivity.openTypedQuestion(transcript: String = "", onAsk: (Stri
         if (reviewing) copy(words("Edit the words if needed, then tap Ask.", "ज़रूरत हो तो शब्द ठीक करें, फिर पूछें दबाएँ।"))
         val input = field(
             words("Your question", "आपका सवाल"),
-            words("Did I have lunch today?", "क्या मैंने आज दोपहर का खाना खाया?"),
+            words("What’s on today?", "आज क्या है?"),
             initial = transcript.take(300),
             lines = 2,
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES,

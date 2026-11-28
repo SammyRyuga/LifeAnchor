@@ -1,6 +1,6 @@
 # Life Anchor for Android
 
-The Kotlin app keeps local memories, routines, and activities in SQLite. New installations start without records. **Family sharing** uses Supabase for lunch questions and replies between two accounts.
+The Kotlin app keeps local memories, routines, and activities in SQLite. New installations start without records. **Family sharing** uses Supabase for questions and replies between two accounts.
 
 ## Build
 
@@ -20,21 +20,21 @@ adb shell am start -n com.lifeanchor.app/.MainActivity
 
 ## Try the app
 
-- The first welcome screen offers **Create a profile on this phone**, **Log in**, and **See how it works**. The family starter lands on Home, and their trusted person lands in the shared lunch inbox.
+- The welcome walkthrough introduces memories, daily activities, and routines. **Sign up** and **Log in** appear on its last screen. A signed-in account can start a family for itself or join to support someone else.
 - **Start tutorial** opens a guided walkthrough of the actual screens for asking or replying. The tips sit above the normal controls, and **Next step** opens the next screen. Open **How to use Life Anchor** from **Profile** to revisit it.
-- **Home** asks about everyday records. Try “Where are my glasses?”, “Did I have lunch today?”, or “Help me get ready.” Use the microphone or type.
+- **Home** asks about everyday records. Try “Where are my glasses?”, “What’s on today?”, or “Help me get ready.” The day overview separates appointments from completed activities and reads a short preview from this phone’s records.
 - **Ask aloud** shows when to wait, speak, or pause. The meter follows the live input and uses a static indicator when Android animations are disabled. **Cancel listening** closes the panel.
-- **Remember** searches saved people, places, and objects by name or alternate name. Results include their source. **My day** shows completed events and upcoming appointments. **Guide** shows one step at a time and remembers where you paused.
+- **Remember** searches saved people, places, and objects by name or alternate name. Results include their source. **My day** shows completed events and upcoming appointments. **Guide** shows one step at a time and remembers where you paused. Use **Say a command** to repeat, advance, pause, or resume. The same actions are available as buttons.
 - **Share question** creates a request with your consent. In **Family space**, your trusted person sets their name and a local passcode, reviews the question, and saves a reply. Ask again to see the name and timestamp.
 - **Family space** can also save memories, activities, and routines. Review drafts before saving. Optional routine recordings stay in the app’s private files.
 - For sharing between phones, choose **Profile → Family sharing**. The person asking questions can choose **Invite someone you trust** to show a QR code. The other person chooses **Scan a family invitation** in Life Anchor, signs in if needed, and chooses **Join family** after reviewing the prompt. They can also enter the text code. Each invitation works once, expires after 24 hours, and replaces the previous invitation.
-- **Profile** is where you manage connected sharing, open the local family space, change **Settings**, and read **About Life Anchor**.
+- **Profile** is where you choose a portrait, manage Family sharing, open the local family space, or change **Settings**. The invitation preview shows who invited you, their portrait, and when the invitation expires.
 - **Profile → Settings → Notifications** has separate switches for family alerts and routine reminders. Family alerts require a connected account and are checked periodically. In **Guide**, open a saved routine and choose **Set reminder time** for a daily reminder. Android can delay delivery.
 - **Settings → Voice input → Offline speech models** requests English or Hindi from Android on supported phones. If Android reports low confidence for a Home question, review the transcript before tapping **Ask**.
 
 The app runs on Android 8 and later. Voice input uses Android’s on-device speech service on Android 12 or later and checks installed speech models on Android 13 or later. On Android 14 or later, **Automatic** requests English and Hindi detection and switching when the service supports both languages. It uses the model the phone reports as available when only one is installed. Settings also offers manual English and Hindi. Spoken feedback uses an installed offline voice. [Android language switching](https://developer.android.com/reference/android/speech/RecognizerIntent#EXTRA_ENABLE_LANGUAGE_SWITCH)
 
-See [connected sharing setup](backend.md) to pair accounts. Local records and Family space remain available when signed out.
+See [connected sharing setup](backend.md) to pair accounts. Memories, activities, and routines stay on the phone after sign-out and are available again after login.
 
 ## Verified locally
 

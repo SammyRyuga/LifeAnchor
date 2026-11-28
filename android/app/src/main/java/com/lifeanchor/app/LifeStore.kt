@@ -197,10 +197,6 @@ class LifeStore(private val context: Context) : SQLiteOpenHelper(context, "life-
 
     val profileName: String get() = prefs.getString("profile-name", null) ?: "My space"
 
-    fun createLocalProfile(name: String) {
-        prefs.edit().putString("profile-name", name).putBoolean("finished-onboarding", true).apply()
-    }
-
     fun sawTutorial(role: CloudRole?): Boolean =
         prefs.getBoolean(if (role == CloudRole.PRIYA) "reply-tutorial" else "ask-tutorial", false)
 

@@ -3,7 +3,9 @@
 create role anon;
 create role authenticated;
 create schema auth;
-create table auth.users (id uuid primary key, email_confirmed_at timestamptz default now());
+create table auth.users (
+    id uuid primary key, email_confirmed_at timestamptz default now(), raw_user_meta_data jsonb
+);
 create function auth.uid() returns uuid language sql stable
     as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
 grant usage on schema auth to anon, authenticated;
@@ -31,6 +33,8 @@ update public.lifeanchor_members set display_name = 'Nila'
 
 \ir ../supabase/household-pairing.sql
 \ir ../supabase/invitation-preview.sql
+\ir ../supabase/invitation-details.sql
+\ir ../supabase/shared-questions.sql
 
 set role authenticated;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
@@ -172,8 +176,73 @@ reset role;
 
 \echo PASS consent, roles, household isolation, IST day, elapsed time, attribution, uncertainty and duplicate replies
 
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
+do $$
+declare day date := (statement_timestamp() at time zone 'Asia/Kolkata')::date;
+begin
+    begin
+        insert into public.lifeanchor_shared_questions (household_id, household_day, question_key, question_text, sharing_confirmed)
+            values ('10000000-0000-0000-0000-000000000001', day, 'memory:keys', 'Where are my keys?', false);
+        raise exception 'An everyday question was shared without confirmation';
+    exception when insufficient_privilege then null; end;
+    if exists (select from public.lifeanchor_shared_questions) then
+        raise exception 'Declining left a shared question';
+    end if;
+    insert into public.lifeanchor_shared_questions (household_id, household_day, question_key, question_text, sharing_confirmed)
+    values
+        ('10000000-0000-0000-0000-000000000001', day, 'memory:keys', 'Where are my keys?', true),
+        ('10000000-0000-0000-0000-000000000001', day, 'appointments', 'Do I have an appointment today?', true);
+    perform set_config('lifeanchor.test_shared', (select id::text from public.lifeanchor_shared_questions where question_key='memory:keys'), false);
+    begin
+        insert into public.lifeanchor_shared_replies (question_id, answer_text)
+            values (current_setting('lifeanchor.test_shared')::uuid, 'A reply by the sender');
+        raise exception 'The sender could reply on behalf of the trusted person';
+    exception when insufficient_privilege then null; end;
+end $$;
+
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000003';
+do $$
+begin
+    if exists (select from public.lifeanchor_shared_questions) then
+        raise exception 'Another household can read everyday questions';
+    end if;
+    begin
+        insert into public.lifeanchor_shared_replies (question_id, answer_text)
+            values (current_setting('lifeanchor.test_shared')::uuid, 'A reply from another family');
+        raise exception 'Another household could reply to an everyday question by id';
+    exception when insufficient_privilege then null; end;
+end $$;
+
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000002';
+insert into public.lifeanchor_shared_replies (question_id, answer_text)
+    select id, case question_key when 'memory:keys' then 'In the blue bowl.' else null end
+    from public.lifeanchor_shared_questions;
+do $$
+begin
+    begin
+        insert into public.lifeanchor_shared_replies (question_id, answer_text)
+            values (current_setting('lifeanchor.test_shared')::uuid, 'A duplicate reply');
+        raise exception 'A second reply replaced the first';
+    exception when unique_violation then null; end;
+end $$;
+
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
+do $$
+begin
+    if (select count(*) from public.lifeanchor_shared_replies where source_name='Nila') <> 2
+        or not exists (select from public.lifeanchor_shared_replies where answer_text='In the blue bowl.')
+        or not exists (select from public.lifeanchor_shared_replies where answer_text is null) then
+        raise exception 'The sender cannot read both correctly attributed outcomes';
+    end if;
+end $$;
+reset role;
+\echo PASS everyday-question consent, isolation, separate questions, attributed replies and duplicate rejection
+
 insert into auth.users (id, email_confirmed_at)
 values ('00000000-0000-0000-0000-000000000007', null);
+update auth.users set raw_user_meta_data = '{"lifeanchor_avatar":"meadow","unrelated":"private"}'
+where id = '00000000-0000-0000-0000-000000000004';
 
 set role authenticated;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000004';
@@ -194,6 +263,10 @@ begin
         perform public.lifeanchor_preview_invitation(current_setting('lifeanchor.test_invitation'));
         raise exception 'An unconfirmed account could read the inviter';
     exception when insufficient_privilege then null; end;
+    begin
+        perform public.lifeanchor_invitation_details(current_setting('lifeanchor.test_invitation'));
+        raise exception 'An unconfirmed account could read the family preview';
+    exception when insufficient_privilege then null; end;
 end
 $$;
 
@@ -204,6 +277,10 @@ begin
     begin
         perform public.lifeanchor_preview_invitation(current_setting('lifeanchor.test_invitation'));
         raise exception 'A signed-out user could read the inviter';
+    exception when insufficient_privilege then null; end;
+    begin
+        perform public.lifeanchor_invitation_details(current_setting('lifeanchor.test_invitation'));
+        raise exception 'A signed-out user could read the family preview';
     exception when insufficient_privilege then null; end;
 end
 $$;
@@ -220,6 +297,10 @@ begin
         perform public.lifeanchor_preview_invitation(current_setting('lifeanchor.test_invitation'));
         raise exception 'An expired invitation exposed the inviter';
     exception when invalid_parameter_value then null; end;
+    begin
+        perform public.lifeanchor_invitation_details(current_setting('lifeanchor.test_invitation'));
+        raise exception 'An expired invitation exposed the family preview';
+    exception when invalid_parameter_value then null; end;
 end
 $$;
 reset role;
@@ -229,10 +310,19 @@ where token_hash = sha256(convert_to(current_setting('lifeanchor.test_invitation
 
 set role authenticated;
 do $$
+declare
+    preview jsonb := public.lifeanchor_invitation_details(current_setting('lifeanchor.test_invitation'));
 begin
     if public.lifeanchor_preview_invitation(current_setting('lifeanchor.test_invitation')) is distinct from 'Mira'
         or exists (select from public.lifeanchor_members) then
         raise exception 'Preview returned the wrong inviter or created a membership';
+    end if;
+    if preview->>'display_name' is distinct from 'Mira'
+        or preview->>'avatar' is distinct from 'meadow'
+        or (preview->>'expires_at')::bigint is null
+        or (preview->>'expires_at')::bigint <= extract(epoch from statement_timestamp()) * 1000
+        or (select count(*) from jsonb_object_keys(preview)) <> 3 then
+        raise exception 'Family preview returned extra data or the wrong identity or expiration';
     end if;
     perform public.lifeanchor_connect_household('Anil', current_setting('lifeanchor.test_invitation'));
     if (select role from public.lifeanchor_members) is distinct from 'priya' then
@@ -251,6 +341,10 @@ begin
     begin
         perform public.lifeanchor_preview_invitation(current_setting('lifeanchor.test_invitation'));
         raise exception 'A redeemed invitation still exposed the inviter';
+    exception when invalid_parameter_value then null; end;
+    begin
+        perform public.lifeanchor_invitation_details(current_setting('lifeanchor.test_invitation'));
+        raise exception 'A redeemed invitation still exposed the family preview';
     exception when invalid_parameter_value then null; end;
     begin
         perform public.lifeanchor_connect_household('Other', current_setting('lifeanchor.test_invitation'));

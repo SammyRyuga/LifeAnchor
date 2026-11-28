@@ -295,13 +295,13 @@ fun LinearLayout.field(
         setHintTextColor(Palette.quiet)
         textSize = 17f
         val flags = if (lines > 1) InputType.TYPE_TEXT_FLAG_MULTI_LINE else 0
-        this.inputType = inputType or flags
         if (lines > 1) {
             minLines = lines
             gravity = Gravity.TOP or Gravity.START
         } else {
             setSingleLine(true)
         }
+        this.inputType = inputType or flags
         minHeight = context.dp(48)
         background = context.surface(Palette.surface)
         setPadding(context.dp(11), context.dp(8), context.dp(11), context.dp(8))

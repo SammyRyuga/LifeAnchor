@@ -84,4 +84,72 @@ class DomainTest {
         assertEquals(listOf("", "17:00"), drafts.map { it.time })
         assertTrue(activityDrafts("Mom did not have breakfast at eight am.").isEmpty())
     }
+
+    @Test fun spokenDayOverviewUsesOnlyTodayAndSeparatesScheduledFromRecorded() {
+        val events = listOf(
+            DayEvent("1", EventType.ACTIVITY, "Walk", day.toString(), "08:00", 1L),
+            DayEvent("2", EventType.APPOINTMENT, "Library visit", day.toString(), "14:00", 2L),
+            DayEvent("3", EventType.APPOINTMENT, "Haircut", day.plusDays(1).toString(), "10:00", 3L),
+        )
+        val answer = query("What’s on today?", events = events)
+        assertEquals("Saved appointments today. Library visit at ${timeLabel("14:00")}.\n\nActivities recorded today. Walk at ${timeLabel("08:00")}.",
+            answer.message)
+        assertEquals(answer, query("Whats on today", events = events))
+        assertNull(answer.shareKey)
+        assertEquals(Source("Trusted person", 1L), query("आज क्या है?", Language.HINDI, events = events.take(1)).source)
+        assertEquals("I don’t have any appointments or activities saved for today.", query("What is on today?").message)
+    }
+
+    @Test fun dayOverviewKeepsConflictingMealsUncertainAndStaysShort() {
+        val events = listOf(
+            DayEvent("1", EventType.LUNCH, "Lunch", day.toString(), "13:00", 1L),
+            DayEvent("2", EventType.LUNCH, "Lunch", day.toString(), "14:00", 2L),
+            DayEvent("3", EventType.ACTIVITY, "Walk", day.toString(), "08:00", 3L),
+            DayEvent("4", EventType.ACTIVITY, "Reading", day.toString(), "09:00", 4L),
+            DayEvent("5", EventType.ACTIVITY, "Gardening", day.toString(), "10:00", 5L),
+        )
+        val answer = query("Tell me about my day", events = events)
+        assertTrue(answer.message.contains("Some meal times differ in your records."))
+        assertTrue(answer.message.contains("Open My day for the full list."))
+        assertFalse(answer.message.contains("Lunch at"))
+        assertFalse(answer.message.contains("Gardening"))
+        assertNull(answer.shareKey)
+    }
+
+    @Test fun aSharedEverydayReplyNamesItsSourceAndDoesNotAnswerAnotherQuestion() {
+        val text = "Where are my keys?"
+        val key = query(text).shareKey!!
+        val request = Question("keys", key, text, day.toString(), 2L, author = "Nila")
+        assertTrue(query(text, questions = listOf(request)).message.contains("waiting"))
+        val receipt = query(text, questions = listOf(request.copy(reply = "In the blue bowl.", replyAt = 4L)))
+        assertEquals("Nila replied: In the blue bowl.", receipt.message)
+        assertEquals(Source("Nila", 4L), receipt.source)
+        assertNull(query("Where are my glasses?", questions = listOf(request)).source)
+        assertNotEquals(query("What is my next appointment").shareKey, query("Do I have an appointment today?").shareKey)
+    }
+
+    @Test fun guideOnlyRecognizesExplicitCommands() {
+        assertEquals(GuideCommand.REPEAT, guideCommand("Repeat this step."))
+        assertEquals(GuideCommand.NEXT, guideCommand("अगला कदम।"))
+        assertEquals(GuideCommand.PAUSE, guideCommand("Pause the routine"))
+        assertEquals(GuideCommand.RESUME, guideCommand("जारी रखें।"))
+        assertNull(guideCommand("Don’t go to the next step"))
+        assertNull(guideCommand("What’s next after this?"))
+        assertNull(guideCommand("Next or pause"))
+    }
+
+    @Test fun routineCommandsDoNotSkipPausedOrFinishedSteps() {
+        val first = Progress("ready", 0, false)
+        val paused = Progress("ready", 0, true)
+        val second = Progress("ready", 1, false)
+        val done = Progress("ready", 2, false)
+        assertEquals(paused, GuideCommand.PAUSE.updatedProgress(first, 2))
+        assertNull(GuideCommand.NEXT.updatedProgress(paused, 2))
+        assertEquals(first, GuideCommand.RESUME.updatedProgress(paused, 2))
+        assertEquals(second, GuideCommand.NEXT.updatedProgress(first, 2))
+        assertEquals(done, GuideCommand.NEXT.updatedProgress(second, 2))
+        assertNull(GuideCommand.NEXT.updatedProgress(done, 2))
+        assertNull(GuideCommand.RESUME.updatedProgress(first, 2))
+        assertNull(GuideCommand.REPEAT.updatedProgress(first, 2))
+    }
 }

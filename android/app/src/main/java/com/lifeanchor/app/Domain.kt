@@ -49,6 +49,29 @@ data class Routine(
     val recordedAt: Long, val author: String = "Trusted person",
 )
 data class Progress(val routineId: String, val index: Int, val paused: Boolean)
+
+enum class GuideCommand {
+    REPEAT, NEXT, PAUSE, RESUME;
+
+    fun updatedProgress(progress: Progress, total: Int): Progress? {
+        if (progress.index !in 0 until total) return null
+        return when (this) {
+            REPEAT -> null
+            NEXT -> if (progress.paused) null else progress.copy(index = progress.index + 1)
+            PAUSE -> if (progress.paused) null else progress.copy(paused = true)
+            RESUME -> if (progress.paused) progress.copy(paused = false) else null
+        }
+    }
+}
+
+fun guideCommand(text: String): GuideCommand? = when (normalized(text)) {
+    "repeat", "repeat step", "repeat the step", "repeat this step", "say that again", "दोहराओ", "दोहराएँ" -> GuideCommand.REPEAT
+    "next", "next step", "go to the next step", "अगला", "अगला कदम" -> GuideCommand.NEXT
+    "pause", "pause routine", "pause the routine", "रुको", "रुकें" -> GuideCommand.PAUSE
+    "resume", "resume routine", "resume the routine", "continue", "जारी रखो", "जारी रखें" -> GuideCommand.RESUME
+    else -> null
+}
+
 data class Question(
     val id: String, val key: String, val text: String, val day: String, val askedAt: Long,
     val reply: String? = null, val replyAt: Long? = null, val author: String = "Trusted person",
@@ -143,6 +166,48 @@ fun activityDrafts(text: String): List<ActivityDraft> {
     }
 }
 
+private val dayQuestions = setOf(
+    "what s on today", "whats on today", "what is on today", "what do i have today", "what s on my day",
+    "whats on my day", "tell me about my day", "summarize my day",
+    "आज क्या है", "आज क्या है बताओ", "मुझे आज के बारे में बताओ",
+)
+
+private fun dayOverview(today: LocalDate, events: List<DayEvent>, language: Language): Answer {
+    fun words(en: String, hi: String) = if (language == Language.HINDI) hi else en
+    val savedToday = events.filter {
+        it.day == today.toString() && timeOrNull(it.time) != null && !isMedication(it.title)
+    }.sortedBy { it.time }.distinctBy { Triple(it.type, normalized(it.title), it.time) }
+    if (savedToday.isEmpty()) {
+        return Answer(words("I don’t have any appointments or activities saved for today.", "आज की कोई मुलाकात या गतिविधि सहेजी नहीं गई है।"))
+    }
+
+    val (appointments, activities) = savedToday.partition { it.type == EventType.APPOINTMENT }
+    val conflictingMeals = activities.groupBy { it.type }.filter { (type, entries) ->
+        type != EventType.ACTIVITY && entries.map { it.time }.distinct().size > 1
+    }.keys
+    val recorded = activities.filterNot { it.type in conflictingMeals }
+    val preview = buildList {
+        fun entries(header: String, items: List<DayEvent>) {
+            if (items.isEmpty()) return
+            val phrases = items.take(2).map { event ->
+                words("${event.title} at ${timeLabel(event.time, language)}.",
+                    "${event.title}, ${timeLabel(event.time, language)} बजे।")
+            }
+            add("$header ${phrases.joinToString(" ")}")
+        }
+        entries(words("Saved appointments today.", "आज की सहेजी गई मुलाकातें।"), appointments)
+        entries(words("Activities recorded today.", "आज दर्ज की गई गतिविधियाँ।"), recorded)
+        if (conflictingMeals.isNotEmpty()) {
+            add(words("Some meal times differ in your records.", "कुछ खानों के दर्ज समय अलग हैं।"))
+        }
+        if (appointments.size > 2 || recorded.size > 2 || conflictingMeals.isNotEmpty()) {
+            add(words("Open My day for the full list.", "पूरी सूची के लिए मेरा दिन खोलें।"))
+        }
+    }
+    val source = savedToday.singleOrNull()?.let { Source(it.author, it.recordedAt) }
+    return Answer(preview.joinToString("\n\n"), source)
+}
+
 fun answerQuestion(
     text: String, language: Language, today: LocalDate, memories: List<Memory>,
     events: List<DayEvent>, routines: List<Routine>, questions: List<Question>,
@@ -154,6 +219,7 @@ fun answerQuestion(
         "Life Anchor handles everyday memories, activities, and routines.",
         "लाइफ एंकर रोज़मर्रा की यादों, गतिविधियों और दिनचर्या के लिए है।",
     ))
+    if (q in dayQuestions) return dayOverview(today, events, language)
     val date = today.toString()
     fun existingReply(key: String): Answer? {
         val saved = questions.lastOrNull { it.day == date && it.key == key } ?: return null
@@ -168,7 +234,8 @@ fun answerQuestion(
             "${saved.author} recorded that you had lunch at ${timeLabel(saved.lunchTime)}.",
             "${saved.author} ने दर्ज किया कि आपने ${timeLabel(saved.lunchTime, language)} बजे दोपहर का खाना खाया।",
         ), source)
-        return Answer(saved.reply.orEmpty(), source)
+        val reply = saved.reply.orEmpty()
+        return Answer(choose("${saved.author} replied: $reply", "${saved.author} ने जवाब दिया: $reply"), source)
     }
     fun unknown(key: String, en: String, hi: String) = existingReply(key) ?: Answer(choose(en, hi), shareKey = key)
 
@@ -210,8 +277,11 @@ fun answerQuestion(
         val nextOnly = q.contains("next")
         val candidates = events.filter { it.type == EventType.APPOINTMENT && if (nextOnly) it.day >= date else it.day == date }
             .sortedWith(compareBy({ it.day }, { it.time }))
-        if (candidates.isEmpty()) return unknown("appointments", "I don’t have an appointment saved. Would you like to share the question?",
-            "कोई मुलाकात दर्ज नहीं है। क्या यह सवाल साझा करें?")
+        if (candidates.isEmpty()) return unknown(
+            if (nextOnly) "appointment:next" else "appointments",
+            "I don’t have an appointment saved. Would you like to share the question?",
+            "कोई मुलाकात दर्ज नहीं है। क्या यह सवाल साझा करें?",
+        )
         return Answer(candidates.take(if (nextOnly) 1 else 3).joinToString(" ") {
             choose("${it.title} at ${timeLabel(it.time)}, ${it.day}.", "${it.title} ${it.day} को ${timeLabel(it.time, language)} बजे।")
         }, candidates.singleOrNull()?.let { Source(it.author, it.recordedAt) })
@@ -234,7 +304,7 @@ fun answerQuestion(
     }
 
     return Answer(choose(
-        "Try asking about something saved, today’s lunch, an appointment, or a familiar routine.",
-        "किसी सहेजी हुई जानकारी, आज के खाने, मुलाकात या दिनचर्या के बारे में पूछें।",
+        "Try asking what’s on today, where something is, or for help with a routine.",
+        "पूछें कि आज क्या है, कोई चीज़ कहाँ है, या दिनचर्या में मदद माँगें।",
     ))
 }
