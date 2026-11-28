@@ -2,7 +2,8 @@
   "name": "lifeanchor-local-test",
   "private": true,
   "scripts": {
-    "test": "node clean-start.mjs"
+    "test": "node clean-start.mjs",
+    "test:unconfirmed": "node unconfirmed.mjs"
   },
   "devDependencies": {
     "playwright-core": "1.65.1"

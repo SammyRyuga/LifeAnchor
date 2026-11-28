@@ -9,6 +9,7 @@ import { chromium } from 'playwright-core';
 const project = process.env.LIFEANCHOR_TEST_PROJECT || 'lifeanchor-check';
 const projectDirectory = join(import.meta.dirname, '..');
 const origin = process.env.LIFEANCHOR_TEST_ORIGIN || 'http://localhost:3000';
+assert.match(origin, /^http:\/\/(?:localhost|127\.0\.0\.1):\d+$/, 'Use an isolated local Compose origin.');
 const demo = origin + '/demo';
 const composeFiles = process.env.LIFEANCHOR_TEST_OVERRIDE
   ? ['-f', 'docker-compose.yml', '-f', process.env.LIFEANCHOR_TEST_OVERRIDE] : [];
@@ -99,13 +100,17 @@ async function checkNativeZoom() {
     await settings.goto('chrome://settings/appearance');
     const asha = await profile.newPage();
     const priya = await profile.newPage();
+    const site = await profile.newPage();
+    const plans = await profile.newPage();
     await asha.goto(demo);
     await priya.goto(origin + '/priya');
+    await site.goto(origin);
+    await plans.goto(origin + '/plans.html');
     await text(asha, '#source-name', /^Reported by Priya$/);
     await text(priya, '#saved-reply', /Reply saved/);
     const scale = await asha.evaluate(() => devicePixelRatio);
     await settings.locator('select#zoomLevel').selectOption({ label: '200%' });
-    for (const page of [asha, priya]) {
+    for (const page of [asha, priya, site, plans]) {
       await page.waitForFunction((initial) => devicePixelRatio === initial * 2, scale);
       assert.ok(await fits(page), 'Page should reflow at Chrome’s native 200% zoom.');
     }
@@ -114,13 +119,50 @@ async function checkNativeZoom() {
   }
 }
 
-function audioFixture(filename, words) {
-  const spoken = join(scratch, filename + '.aiff');
-  execFileSync('say', ['-v', 'Samantha', '-r', '155', '-o', spoken, words]);
+async function checkProductSite(browser) {
+  const page = await browser.newPage({ reducedMotion: 'reduce' });
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  try {
+    for (const width of [320, 360, 390, 768, 1024, 1280, 1440, 1920]) {
+      await page.setViewportSize({ width, height: 820 });
+      await page.goto(origin);
+      assert.ok(await fits(page), `Product site should fit ${width} CSS pixels.`);
+      await page.keyboard.press('Tab');
+      await expectFocus(page, '.skip-link:focus-visible');
+      await page.keyboard.press('Enter');
+      await expectFocus(page, 'main');
+    }
+    assert.equal(await page.locator('a[href="/plans.html"]').count(), 0);
+    const gallery = page.locator('.release-picture img');
+    assert.equal(await gallery.count(), 3);
+    for (const screenshot of await gallery.all()) {
+      await screenshot.scrollIntoViewIfNeeded();
+      assert.ok(await screenshot.evaluate(async (img) => {
+        await img.decode();
+        return img.naturalWidth > 0 && img.alt.length > 0;
+      }));
+    }
+    await page.setViewportSize({ width: 320, height: 820 });
+    await page.goto(origin + '/plans.html');
+    assert.ok(await fits(page));
+    await text(page, '#free-title', 'Life Anchor Free');
+    await text(page, '#family-plus-title', 'Life Anchor Family Plus');
+    assert.match(await page.locator('main').innerText(), /Proposed price ₹149\/month/);
+    assert.equal(await page.getByRole('button', { name: /buy|subscribe/i }).count(), 0);
+    assert.deepEqual(errors, []);
+    console.log('PASS  Product site reflows, skip link moves focus, gallery loads, and plans are unlinked.');
+  } finally {
+    await page.close();
+  }
+}
+
+function audioFixture(filename, words, voice = 'en-us+f3', rate = '135') {
+  const spoken = compose('exec', '-T', 'web', 'espeak-ng', '-v', voice, '-s', rate, '--stdout', words);
   const audio = execFileSync('docker', [
     'compose', ...composeFiles, '-p', project, 'exec', '-T', 'web', 'ffmpeg', '-hide_banner', '-loglevel', 'error',
     '-i', 'pipe:0', '-af', 'adelay=400,apad', '-t', '8', '-ar', '48000', '-ac', '1', '-f', 'wav', 'pipe:1',
-  ], { input: readFileSync(spoken), cwd: projectDirectory, maxBuffer: 2_000_000 });
+  ], { input: spoken, cwd: projectDirectory, maxBuffer: 2_000_000, timeout: 30_000 });
   audio.writeUInt32LE(audio.length - 8, 4);
   // ffmpeg includes a metadata chunk before data.
   const dataOffset = audio.indexOf('data', 36);
@@ -133,7 +175,9 @@ function audioFixture(filename, words) {
 
 async function ask(page, expectedMessage) {
   await until(() => page.getByRole('button', { name: 'Ask aloud' }).isEnabled(), 'voice readiness');
-  const playback = page.waitForResponse((response) => response.url() === origin + '/api/playback').catch(() => null);
+  const playback = page.waitForResponse((response) =>
+    response.url() === origin + '/api/playback' &&
+    response.request().postDataJSON().message === expectedMessage).catch(() => null);
   const transcribed = page.waitForResponse((response) => response.url() === origin + '/api/voice').catch(() => null);
   await activate(page, '#mic');
   await page.getByRole('button', { name: 'Finish speaking' }).waitFor();
@@ -180,6 +224,7 @@ try {
     channel: 'chrome',
     args: ['--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${fixture}`],
   });
+  await checkProductSite(browser);
   const context = await browser.newContext({ locale: 'en-US' });
   await context.grantPermissions(['microphone'], { origin });
   const asha = await context.newPage();
@@ -192,7 +237,13 @@ try {
   await expectFocus(asha, '.skip-link');
   await asha.keyboard.press('Enter');
   await expectFocus(asha, '#main');
-  console.log('PASS  Asha’s screen loads while speech is unavailable.');
+  await activate(asha, '#type-toggle');
+  await asha.getByRole('textbox', { name: 'Your question' }).fill(question);
+  await activate(asha, '#type-submit');
+  await text(asha, '#answer', /I don’t have a lunch record/);
+  await activate(asha, '#decline');
+  assert.equal((await get('/api/request')).request, null);
+  console.log('PASS  Asha can type and decline sharing while speech is unavailable.');
 
   const [priya] = await Promise.all([
     context.waitForEvent('page'),
@@ -236,8 +287,14 @@ try {
   await text(asha, '#mic-status', /^Recording canceled/);
   await expectFocus(asha, '#mic');
   assert.equal(cancelledUpload, false);
+  await activate(asha, '#mic');
+  await asha.getByRole('button', { name: 'Cancel recording' }).waitFor();
+  await activate(asha, '#type-toggle');
+  await expectFocus(asha, '#question');
+  await text(asha, '#mic-status', /^Recording canceled/);
+  assert.equal(cancelledUpload, false);
   asha.off('request', watchUpload);
-  console.log('PASS  Keyboard cancellation discards microphone input and returns focus.');
+  console.log('PASS  Escape and switching to typing discard microphone input and move focus to the right control.');
 
   const unknownMessage = 'I don’t have a lunch record for today. Would you like to share the question?';
   await ask(asha, unknownMessage);
@@ -274,19 +331,21 @@ try {
     assert.equal(await priya.locator('#lunch-time').getAttribute('aria-invalid'), 'true');
     console.log('PASS  Future lunch time shows an inline error, returns focus, and leaves the request pending.');
   }
-  const lunchTime = now >= '13:00' ? '13:00' : '00:00';
-  const [hour, minute] = lunchTime.split(':');
-  const typedHour = String(Number(hour) % 12 || 12).padStart(2, '0');
-  await priya.getByLabel('What time was lunch?').fill('');
+  const lunchTime = now >= '13:00' ? '13:00' : (now >= '01:00' ? '01:00' : '00:00');
+  const lunchTimeInput = priya.getByLabel('What time was lunch?');
+  await lunchTimeInput.fill(lunchTime);
   await tabTo(priya, '#lunch-time');
-  for (const key of [...typedHour, ...minute, hour === '13' ? 'P' : 'A']) await priya.keyboard.press(key);
-  assert.equal(await priya.getByLabel('What time was lunch?').inputValue(), lunchTime);
+  await priya.keyboard.press('ArrowUp');
+  assert.notEqual(await lunchTimeInput.inputValue(), lunchTime, 'The native time field should respond to the keyboard.');
+  await priya.keyboard.press('ArrowDown');
+  assert.equal(await lunchTimeInput.inputValue(), lunchTime);
   await activate(priya, '#save-reply');
   await text(priya, '#saved-reply', /Reply saved/);
   await expectFocus(priya, '#saved-reply');
   await capture(priya, 'priya-saved');
 
-  const recordedMessage = `Priya recorded that you had lunch at ${hour === '13' ? '1 pm' : '12 am'}.`;
+  const lunchLabel = { '13:00': '1 pm', '01:00': '1 am', '00:00': '12 am' }[lunchTime];
+  const recordedMessage = `Priya recorded that you had lunch at ${lunchLabel}.`;
   const { source } = await ask(asha, recordedMessage);
   await text(asha, '#source-name', /^Reported by Priya$/);
   await text(asha, '#source-time', /IST$/);
@@ -354,13 +413,14 @@ try {
   const silent = readFileSync(fixture);
   silent.fill(0, silent.indexOf('data', 36) + 8);
   assert.equal((await sendFixture(silent)).kind, 'unheard');
-  for (const [file, phrasing] of [
-    ['eat.wav', 'Did I eat lunch today?'],
-    ['had.wav', 'Have I had lunch today?'],
-    ['already.wav', 'Have I already had my lunch today?'],
-    ['time.wav', 'What time was lunch?'],
+  for (const [file, phrasing, voice, rate] of [
+    ['eat.wav', 'Did I eat lunch today?', 'en-us+f3', '135'],
+    ['had.wav', 'Have I had lunch today?', 'en-us+f2', '140'],
+    ['already.wav', 'Have I already had my lunch today?', 'en-us+f2', '140'],
+    ['time.wav', 'What time was lunch?', 'en-us+f2', '140'],
   ]) {
-    const alternate = await sendFixture(readFileSync(audioFixture(file, phrasing)));
+    const alternate = await sendFixture(readFileSync(audioFixture(file, phrasing, voice, rate)));
+    assert.equal(alternate.transcript.toLowerCase().replace(/[^a-z ]/g, ''), phrasing.toLowerCase().replace(/[^a-z ]/g, ''));
     assert.equal(alternate.message, recordedMessage, alternate.transcript);
     console.log(`VOICE  Alternate fixture transcribed · ${alternate.transcript}`);
   }

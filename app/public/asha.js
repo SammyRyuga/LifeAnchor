@@ -26,6 +26,7 @@ let speechState = 'loading';
 let mode = 'idle';
 let recorder;
 let recordingTimer;
+let recordingAttempt = 0;
 let discarded = false;
 let audioContext;
 let stopMeter = () => {};
@@ -228,6 +229,13 @@ function finishRecording() {
 }
 
 function cancelRecording() {
+  if (mode === 'requesting') {
+    recordingAttempt++;
+    setMode('idle');
+    micStatus.textContent = 'Recording canceled.';
+    mic.focus();
+    return;
+  }
   if (mode !== 'recording' || recorder?.state !== 'recording') return;
   discarded = true;
   setMode('processing');
@@ -235,6 +243,7 @@ function cancelRecording() {
 }
 
 async function startRecording() {
+  const attempt = ++recordingAttempt;
   unlockAudio();
   stopPlayback();
   setMode('requesting');
@@ -242,6 +251,10 @@ async function startRecording() {
   let stream;
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    if (attempt !== recordingAttempt) {
+      stream.getTracks().forEach((track) => track.stop());
+      return;
+    }
     const capture = new MediaRecorder(stream);
     recorder = capture;
     discarded = false;
@@ -258,7 +271,7 @@ async function startRecording() {
       if (discarded) {
         setMode('idle');
         micStatus.textContent = 'Recording canceled.';
-        mic.focus();
+        (typeForm.hidden ? mic : questionInput).focus();
         return;
       }
       try {
@@ -282,6 +295,7 @@ async function startRecording() {
     micStatus.textContent = 'Listening… tap Finish speaking when you’re done.';
   } catch (error) {
     stream?.getTracks().forEach((track) => track.stop());
+    if (attempt !== recordingAttempt) return;
     recorder = undefined;
     setMode('idle');
     micStatus.textContent = error.name === 'NotAllowedError' || error.name === 'SecurityError'
@@ -304,7 +318,10 @@ function focusQuestionControl() {
   (ready ? mic : typeToggle).focus();
 }
 
-typeToggle.addEventListener('click', () => showTypeForm(typeForm.hidden));
+typeToggle.addEventListener('click', () => {
+  if (typeForm.hidden) cancelRecording();
+  showTypeForm(typeForm.hidden);
+});
 typeForm.addEventListener('submit', async (event) => {
   event.preventDefault();
   if (mode !== 'idle') return;
