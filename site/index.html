@@ -21,6 +21,7 @@
       Life Anchor
     </a>
     <nav aria-label="Main navigation">
+      <a href="#whats-new">What’s new</a>
       <a href="#features">Features</a>
       <a href="#connected-sharing">Family</a>
       <a class="nav-cta" href="#get-started">Get Android</a>
@@ -34,8 +35,8 @@
         <h1 id="hero-title">Ask about the little things.</h1>
         <p class="hero-description">Find a saved memory, follow a familiar routine, or ask family when there’s no answer on record.</p>
         <div class="hero-actions">
-          <a class="button" href="#try" data-demo-primary>Set up the browser version</a>
-          <a class="text-link" href="#story">See how sharing works</a>
+          <a class="button" href="https://github.com/SammyRyuga/LifeAnchor/releases/download/v1.1.0/LifeAnchor-1.1.0.apk">Download Android 1.1.0</a>
+          <a class="text-link" href="#try" data-demo-primary>Set up the browser version</a>
         </div>
       </div>
 
@@ -77,6 +78,47 @@
         </div>
         <figcaption>What you see when there’s no lunch record.</figcaption>
       </figure>
+    </section>
+
+    <section id="whats-new" class="section-block release-section" aria-labelledby="release-title">
+      <div class="wrap">
+        <div class="section-heading">
+          <h2 id="release-title">What’s new in 1.1.0</h2>
+          <p>See how the Android app guides you through choosing a family role, reviewing an invitation, and typing a question.</p>
+        </div>
+        <div class="release-gallery">
+          <article class="release-card">
+            <figure class="release-picture release-picture-mint">
+              <img src="/release-family-role.webp" width="480" height="810" loading="lazy" decoding="async"
+                   alt="The family role picker offers Family starter and Trusted person.">
+            </figure>
+            <div class="release-copy">
+              <h3>Choose your family role</h3>
+              <p>Choose how you’ll help during sign-in. Once connected, your assigned role appears in Profile and Connected sharing.</p>
+            </div>
+          </article>
+          <article class="release-card">
+            <figure class="release-picture release-picture-blue">
+              <img src="/release-invitation.webp" width="480" height="550" loading="lazy" decoding="async"
+                   alt="An invitation review screen asks the recipient to sign in or cancel.">
+            </figure>
+            <div class="release-copy">
+              <h3>See who invited you</h3>
+              <p>Line up the QR code in the scanner, then sign in to check who invited you before deciding whether to join.</p>
+            </div>
+          </article>
+          <article class="release-card">
+            <figure class="release-picture release-picture-lavender">
+              <img src="/release-type-question.webp" width="480" height="444" loading="lazy" decoding="async"
+                   alt="The typed question panel has a question field and separate Ask and Cancel buttons.">
+            </figure>
+            <div class="release-copy">
+              <h3>Type a question on Home</h3>
+              <p>Choose <strong>Type instead</strong> to open the keyboard and a dedicated question field. The answer appears on Home.</p>
+            </div>
+          </article>
+        </div>
+      </div>
     </section>
 
     <section id="features" class="section-block section-features" aria-labelledby="features-title">
@@ -144,7 +186,17 @@
       <div class="wrap sharing-layout">
         <div class="section-heading sharing-heading">
           <h2 id="sharing-title">Invite a trusted person.</h2>
-          <p>Connect with one person on Android. They can see and reply to the lunch questions you choose to share. Your saved memories and routines stay on your phone.</p>
+          <p>Connect with one person on Android. Your saved memories and routines stay on your phone.</p>
+          <dl class="sharing-roles">
+            <div>
+              <dt>Family starter</dt>
+              <dd>Invites one trusted person and chooses which lunch questions to share.</dd>
+            </div>
+            <div>
+              <dt>Trusted person</dt>
+              <dd>Reads shared lunch questions and replies with a time or <strong>I can’t confirm</strong>.</dd>
+            </div>
+          </dl>
           <p class="sharing-accounts"><strong>Both people need confirmed accounts.</strong> <strong>Sign up</strong> creates a profile on one phone. The Life Anchor project administrator currently provides accounts for sharing across phones.</p>
         </div>
 
@@ -160,7 +212,7 @@
             </li>
             <li>
               <h3>Review and join</h3>
-              <p>Sign in if prompted, review what’s shared, and tap <strong>Join family</strong>. The recipient can then open <strong>Shared lunch requests</strong>.</p>
+              <p>Sign in if prompted. Check who invited you and what’s shared, then tap <strong>Join family</strong>. The recipient can open <strong>Shared lunch requests</strong>.</p>
             </li>
           </ol>
           <p class="sharing-expiry">Each invitation works once and expires after 24 hours.</p>
@@ -203,17 +255,25 @@
         <div class="start-download">
           <h3>Install on Android</h3>
           <p class="start-version">Version 1.1.0 · Android 8 and later</p>
-          <p>Set up a local profile, then open the in-app tutorial to try your first question.</p>
           <div class="start-download-actions">
             <a class="button" href="https://github.com/SammyRyuga/LifeAnchor/releases/download/v1.1.0/LifeAnchor-1.1.0.apk">Download the Android APK</a>
             <a class="text-link" href="https://github.com/SammyRyuga/LifeAnchor/releases/tag/v1.1.0">Release notes</a>
           </div>
+          <ol class="start-checklist">
+            <li>On your Android phone, open the downloaded APK to install it.</li>
+            <li>Choose <strong>Sign up</strong> on the welcome screen to create a local profile.</li>
+            <li>Go to <strong>Profile → How to use Life Anchor</strong> to try your first question.</li>
+          </ol>
         </div>
         <div class="start-faq">
           <h3>Common questions</h3>
           <details open>
             <summary>Which account do I need?<span class="start-toggle" aria-hidden="true"></span></summary>
             <p>On the last welcome screen, <strong>Sign up</strong> creates a profile on your phone. For Connected sharing, each person signs in with an existing confirmed account set up by the project administrator.</p>
+          </details>
+          <details>
+            <summary>How do I update from 1.0.0?<span class="start-toggle" aria-hidden="true"></span></summary>
+            <p>If you installed the earlier GitHub APK, open the 1.1.0 APK and choose <strong>Update</strong> in Android’s installer. An in-place update keeps your existing app data.</p>
           </details>
           <details>
             <summary>Will voice work on my phone?<span class="start-toggle" aria-hidden="true"></span></summary>
