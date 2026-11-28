@@ -293,14 +293,29 @@
 
     <section id="try" class="wrap try-section" aria-labelledby="try-title">
       <div class="try-card">
-        <div>
-          <h2 id="try-title">Run Life Anchor locally.</h2>
-          <p>Start the browser version with Docker Compose to try the two-view lunch flow with your own voice and a trusted person’s reply.</p>
+        <div class="try-intro">
+          <h2 id="try-title">Try the browser demo</h2>
+          <p>Ask a lunch question aloud in one tab, then save a reply in the other.</p>
+          <a class="text-link" href="https://github.com/SammyRyuga/LifeAnchor#run-locally">Read the setup guide on GitHub</a>
         </div>
-        <div class="try-actions">
-          <a class="button" href="https://github.com/SammyRyuga/LifeAnchor#run-locally">Local setup instructions</a>
-          <a class="text-link" href="/demo" data-local-demo hidden>Open Ask view</a>
-          <a class="text-link" href="/reply" target="_blank" rel="noopener" data-local-demo hidden>Open reply view (new tab)</a>
+        <div class="try-setup">
+          <ol class="try-steps">
+            <li>
+              <p>With Docker running, start the demo from the Life Anchor folder.</p>
+              <div class="try-command">
+                <code id="try-command">docker compose up</code>
+                <button type="button" data-copy-command aria-label="Copy Docker command" hidden>Copy</button>
+              </div>
+              <p class="try-copy-status" role="status"></p>
+            </li>
+            <li>
+              <p>Open <code>http://localhost:3000</code> in Chrome.</p>
+            </li>
+          </ol>
+          <div class="try-actions" data-local-demo hidden>
+            <a class="text-link" href="/demo">Open Ask view</a>
+            <a class="text-link" href="/reply" target="_blank" rel="noopener">Open reply view (new tab)</a>
+          </div>
         </div>
       </div>
     </section>
