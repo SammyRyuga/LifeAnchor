@@ -6,11 +6,14 @@ import org.junit.Test
 
 class VoiceReviewTest {
     @Test
-    fun requestsReviewOnlyForExplicitLowConfidence() {
+    fun requestsReviewForLowOrMissingConfidence() {
         assertTrue(needsTranscriptReview(.2f))
         assertFalse(needsTranscriptReview(.7f))
-        assertFalse(needsTranscriptReview(-1f))
-        assertFalse(needsTranscriptReview(null))
+        assertFalse(needsTranscriptReview(1f))
+        assertTrue(needsTranscriptReview(-1f))
+        assertTrue(needsTranscriptReview(null))
+        assertTrue(needsTranscriptReview(Float.NaN))
+        assertTrue(needsTranscriptReview(1.1f))
     }
 
     @Test

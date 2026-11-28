@@ -17,6 +17,7 @@ import android.widget.TextView
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -38,8 +39,9 @@ private fun MainActivity.answerSection() = LinearLayout(this).apply {
 
 private fun MainActivity.resolveQuestion(
     text: String, questions: List<Question> = store.questions(), language: Language = store.language,
+    at: ZonedDateTime = ZonedDateTime.now(recordZone),
 ): Answer = answerQuestion(
-    text, language, today(), store.memories(), store.events(), store.routines(), questions,
+    text, language, at.toLocalDate(), at.toLocalTime(), store.memories(), store.events(), store.routines(), questions,
 )
 
 private fun connectedPending(language: Language): Answer =
@@ -154,10 +156,13 @@ private fun MainActivity.homeQuestionControls(
             if (host.isAttachedToWindow) submit(spoken, language)
         }
     }
+    val speechAvailable = voice.canRecognize
     mic = host.action(askLabel, Tone.MIC) {
         if (voice.listening) voice.cancelListening() else startListening()
-    }
-    host.action(words("Type instead", "लिखकर पूछें"), Tone.KEYBOARD) {
+    }.apply { visibility = if (speechAvailable) View.VISIBLE else View.GONE }
+    if (!speechAvailable) host.copy(words("You can type a question. Listening is unavailable on this phone.",
+        "आप सवाल लिख सकते हैं। इस फ़ोन पर सुनने की सुविधा उपलब्ध नहीं है।"))
+    host.action(words("Type instead", "लिखकर पूछें"), if (speechAvailable) Tone.KEYBOARD else Tone.PRIMARY) {
         voice.cancelListening()
         feedback.text = ""
         openTypedQuestion { submit(it, store.language) }
@@ -178,8 +183,10 @@ fun MainActivity.renderHome() {
     host.copy(words("Ask about a memory, a daily activity, or a routine.", "किसी याद, आज की गतिविधि या दिनचर्या के बारे में पूछें।"))
     host.gap()
 
+    val touchExploration = getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true
+    val speakAutomatically = store.autoSpeak && !touchExploration
     val resultArea = answerSection().apply {
-        accessibilityLiveRegion = if (store.autoSpeak) View.ACCESSIBILITY_LIVE_REGION_NONE else View.ACCESSIBILITY_LIVE_REGION_POLITE
+        accessibilityLiveRegion = if (speakAutomatically) View.ACCESSIBILITY_LIVE_REGION_NONE else View.ACCESSIBILITY_LIVE_REGION_POLITE
     }
     lateinit var micStatus: TextView
     lateinit var refreshReceipt: () -> Unit
@@ -193,14 +200,14 @@ fun MainActivity.renderHome() {
         lastAnswerLanguage = language
         micStatus.text = ""
         if (response.routineId != null) {
-            navigate(Screen.GUIDE_DETAIL, response.routineId, speakGuideStep = store.autoSpeak)
+            navigate(Screen.GUIDE_DETAIL, response.routineId, speakGuideStep = speakAutomatically)
             return
         }
         refreshReceipt()
         resultArea.post {
             resultArea.requestRectangleOnScreen(Rect(0, 0, resultArea.width, minOf(resultArea.height, dp(140))))
         }
-        if (store.autoSpeak) speak(response.message, micStatus, language)
+        if (speakAutomatically) speak(response.message, micStatus, language)
     }
 
     fun submitQuestion(voiceOrText: String, language: Language = store.language) {
@@ -216,36 +223,47 @@ fun MainActivity.renderHome() {
         voice.cancelListening()
         lastQuestion = question
         val sequence = ++askSequence
-        val day = today()
+        val submittedAt = ZonedDateTime.now(recordZone)
+        val day = submittedAt.toLocalDate()
         requestedAtDay = day
         sharedPending = false
         connectedKey = null
         val role = cloud.role
-        val local = resolveQuestion(question, language = language)
-        val key = if (isLunchQuestion(question)) LUNCH_KEY else local.shareKey
-        val canCheckCloud = role == CloudRole.ASHA || cloud.reconnectRequired || (key == LUNCH_KEY && role != null)
-        if (key == null || !canCheckCloud) {
+        val local = resolveQuestion(question, language = language, at = submittedAt)
+        val key = local.shareKey
+        if (key == null) {
             present(local, language)
+        } else if (cloud.reconnectRequired) {
+            present(local.copy(shareKey = null), language)
+            micStatus.text = words("Log in from Family sharing to check online replies.", "ऑनलाइन जवाब देखने के लिए परिवार साझा करने में लॉग इन करें।")
         } else if (role != CloudRole.ASHA) {
-            present(Answer(words("Open Family sharing and log in to the account that asks questions.",
-                "कनेक्टेड शेयरिंग में सवाल पूछने वाले खाते से साइन इन करें।")), store.language)
+            present(local, language)
         } else {
             connectedKey = key
-            lastAnswer = null
+            lastAnswer = local.copy(shareKey = null)
+            lastAnswerLanguage = language
             refreshReceipt()
             voice.stopPlayback()
             micStatus.text = words("Checking shared replies…", "साझा जवाब देख रहे हैं…")
             cloudWork(micStatus, { cloud.questions(day, key) }) { result ->
                 if (sequence != askSequence) return@cloudWork
                 result.onSuccess { shared ->
-                    if (day != today()) {
+                    val receivedAt = ZonedDateTime.now(recordZone)
+                    if (day != receivedAt.toLocalDate()) {
+                        connectedKey = null
+                        lastAnswer = null
+                        refreshReceipt()
                         micStatus.text = words("A new day started. Ask your question again.", "नया दिन शुरू हुआ है। अपना सवाल फिर पूछें।")
                     } else {
                         sharedPending = shared.any { it.replyAt == null }
-                        val answer = resolveQuestion(question, shared, language)
+                        val answer = resolveQuestion(question, shared, language, at = receivedAt)
                         present(if (sharedPending) connectedPending(language) else answer, language)
                     }
-                }.onFailure { micStatus.text = cloudFeedback(it) }
+                }.onFailure {
+                    connectedKey = null
+                    present(local.copy(shareKey = null), language)
+                    micStatus.text = cloudFeedback(it)
+                }
             }
         }
     }
@@ -265,8 +283,7 @@ fun MainActivity.renderHome() {
                 val connected = answer.shareKey != null && answer.shareKey == connectedKey && cloud.role == CloudRole.ASHA
                 eyebrow(when {
                     answer.source != null -> words("From your records", "आपके रिकॉर्ड से")
-                    connected -> words("Share this question", "यह सवाल साझा करें")
-                    answer.shareKey != null -> words("Share this question", "यह सवाल साझा करें")
+                    answer.shareKey != null -> words("No clear record", "कोई स्पष्ट रिकॉर्ड नहीं")
                     sharedPending -> words("Question shared", "सवाल साझा किया")
                     awaiting -> words("Question shared", "सवाल साझा किया")
                     else -> words("Life Anchor’s answer", "लाइफ एंकर का जवाब")
@@ -274,7 +291,9 @@ fun MainActivity.renderHome() {
                 heading(answer.message)
                 val source = answer.source
                 if (source != null) {
-                    recordNote(words("Reported by ${source.name}", "${source.name} ने दर्ज किया"), recordedTime(source.at))
+                    val attribution = if (source.recordedByYou) words("Recorded by you", "आपने दर्ज किया")
+                        else words("Reported by ${source.name}", "${source.name} ने दर्ज किया")
+                    recordNote(attribution, recordedTime(source.at))
                 }
                 answer.shareKey?.let { key ->
                     gap(6)
@@ -282,11 +301,17 @@ fun MainActivity.renderHome() {
                         "Your trusted person will receive this question.",
                         "यह सवाल आपके भरोसे के व्यक्ति को भेजा जाएगा।",
                     ) else words("Shares this question in the family space on this phone.", "यह सवाल इसी फ़ोन के परिवार अनुभाग में साझा होगा।"))
-                    if (connected && key != LUNCH_KEY) copy(lastQuestion)
+                    copy(if (connected && key == LUNCH_KEY) {
+                        words("Did I have lunch today?", "क्या मैंने आज दोपहर का खाना खाया?")
+                    } else lastQuestion)
                     lateinit var share: android.widget.Button
                     lateinit var decline: android.widget.Button
                     val shareLabel = words("Share question", "सवाल साझा करें")
                     share = action(shareLabel, Tone.PRIMARY) {
+                        if (requestedAtDay != today()) {
+                            micStatus.text = words("A new day started. Ask your question again.", "नया दिन शुरू हुआ है। अपना सवाल फिर पूछें।")
+                            return@action
+                        }
                         if (connected) {
                             val sequence = askSequence
                             val day = requestedAtDay
@@ -328,9 +353,8 @@ fun MainActivity.renderHome() {
         val privateResponse = lastAnswer?.message in setOf("Your question wasn’t shared.", "आपका सवाल साझा नहीं किया गया।")
         if (!privateResponse) {
             val local = resolveQuestion(lastQuestion, language = lastAnswerLanguage ?: store.language)
-            val online = isLunchQuestion(lastQuestion) && cloud.role != null ||
-                local.shareKey != null && cloud.role == CloudRole.ASHA || cloud.reconnectRequired
-            lastAnswer = if (online) null else local
+            val online = local.shareKey != null && (cloud.role == CloudRole.ASHA || cloud.reconnectRequired)
+            lastAnswer = if (online) local.copy(shareKey = null) else local
         }
         refreshReceipt()
     }
@@ -346,6 +370,13 @@ fun MainActivity.renderHome() {
         host.action(words("Shared questions", "साझा सवाल")) { navigate(Screen.SHARED_LUNCH) }
     } else {
         host.action(words("Questions on this phone", "इस फ़ोन पर सवाल")) { navigate(Screen.QUESTIONS) }
+        if (store.profileRole == ProfileRole.HELPER) {
+            host.action("Add records on this phone") { navigate(Screen.FAMILY) }
+            host.action("Set up Family sharing", Tone.TEXT) { navigate(Screen.CONNECTED) }
+        }
+    }
+    host.action(words("How to use Life Anchor", "लाइफ एंकर कैसे इस्तेमाल करें"), Tone.TEXT) {
+        startTutorial(Screen.HOME)
     }
 }
 
@@ -398,13 +429,19 @@ fun MainActivity.renderRemember() {
     host.eyebrow(displayName)
     host.heading(words("Remember", "यादें"))
     host.copy(words("Find saved details about people, places, and things.", "लोगों, जगहों और चीज़ों की सहेजी गई जानकारी देखें।"))
+    val canAddPersonalMemory = store.profileRole == ProfileRole.PERSONAL && cloud.role != CloudRole.PRIYA
+    if (canAddPersonalMemory) {
+        host.action(words("Add a memory", "याद जोड़ें")) { navigate(Screen.LOCAL_MEMORY) }
+    }
     val memories = store.memories()
     if (memories.isEmpty()) {
         host.gap()
         host.card {
             illustration(R.drawable.illustration_notes, 66)
             copy(words("No memories have been saved yet.", "अभी कोई याद सहेजी नहीं गई है।"))
-            copy(words("Add a memory in Family space.", "परिवार अनुभाग में कोई याद जोड़ें।"))
+            if (!canAddPersonalMemory) action(words("Open Family space", "परिवार अनुभाग खोलें"), Tone.TEXT) {
+                navigate(Screen.FAMILY)
+            }
         }
         return
     }
@@ -446,7 +483,8 @@ fun MainActivity.renderRemember() {
                         conflicting -> copy(words("There are conflicting records. You can ask for clarification.", "इस बारे में अलग-अलग जानकारी दर्ज है। पुष्टि के लिए पूछें।"))
                         else -> {
                             copy(latest.detail)
-                            eyebrow(words("Reported by ${latest.author}", "${latest.author} ने दर्ज किया"))
+                            eyebrow(if (latest.recordedByYou) words("Recorded by you", "आपने दर्ज किया")
+                                else words("Reported by ${latest.author}", "${latest.author} ने दर्ज किया"))
                             copy(recordedTime(latest.recordedAt))
                             action(words("Listen", "सुनें"), Tone.TEXT) { speak(latest.detail, playbackStatus) }
                         }
@@ -465,7 +503,8 @@ fun MainActivity.renderRemember() {
 
 fun MainActivity.renderDay(selection: String? = null) {
     val host = content
-    val current = today()
+    val openedAt = ZonedDateTime.now(recordZone)
+    val current = openedAt.toLocalDate()
     val date = selection?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: current
     val isToday = date == current
     val dayKey = date.toString()
@@ -479,7 +518,8 @@ fun MainActivity.renderDay(selection: String? = null) {
         }
         if (!isToday) action(words("Back to today", "आज पर लौटें"), Tone.TEXT) { navigate(Screen.DAY) }
     }
-    val all = store.events().sortedWith(compareBy({ it.day }, { it.time }))
+    val time = openedAt.toLocalTime()
+    val all = store.events().filter { eventError(it, current, time) == null }.sortedWith(compareBy({ it.day }, { it.time }))
     val events = all.filter { it.day == dayKey }
     val futureAppointments = all.filter { it.type == EventType.APPOINTMENT && it.day > dayKey }.take(10)
     host.gap()

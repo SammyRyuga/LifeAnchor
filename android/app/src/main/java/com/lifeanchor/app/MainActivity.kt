@@ -1,6 +1,7 @@
 package com.lifeanchor.app
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.Dialog
 import android.content.Intent
@@ -20,6 +21,8 @@ import android.widget.ScrollView
 import android.widget.FrameLayout
 import android.widget.TextView
 import android.widget.Button
+import android.window.OnBackInvokedCallback
+import android.window.OnBackInvokedDispatcher
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
@@ -30,13 +33,15 @@ internal const val FAMILY_INVITE_SIGN_IN = "family-invite"
 private const val NOTIFICATION_PERMISSION = 719
 
 enum class Screen {
-    HOME, REMEMBER, DAY, GUIDE_LIST, GUIDE_DETAIL, QUESTIONS,
+    HOME, REMEMBER, LOCAL_MEMORY, DAY, GUIDE_LIST, GUIDE_DETAIL, QUESTIONS,
     FAMILY, FAMILY_LOCK, FAMILY_MEMORY, FAMILY_EVENTS, FAMILY_GUIDES, FAMILY_INBOX, CONNECTED, SHARED_LUNCH,
-    WELCOME, SIGN_IN, SIGN_UP, PROFILE, SETTINGS, ABOUT, HOUSEHOLD, TUTORIAL;
+    WELCOME, LANGUAGE, LOCAL_ROLE, LOCAL_PROFILE, SIGN_IN, SIGN_UP,
+    PROFILE, SETTINGS, ABOUT, HOUSEHOLD, TUTORIAL, PLANS_PREVIEW;
 
     val isFamily: Boolean get() = name.startsWith("FAMILY")
-    val isAccountEntry: Boolean get() = this == WELCOME || this == SIGN_IN || this == SIGN_UP
-    val isEntry: Boolean get() = isAccountEntry || this == TUTORIAL
+    val isAccountEntry: Boolean get() = this == SIGN_IN || this == SIGN_UP
+    val isSetup: Boolean get() = this in setOf(WELCOME, LANGUAGE, LOCAL_ROLE, LOCAL_PROFILE)
+    val isEntry: Boolean get() = isSetup || isAccountEntry || this == TUTORIAL
 }
 
 class MainActivity : Activity() {
@@ -49,7 +54,6 @@ class MainActivity : Activity() {
     lateinit var cloud: CloudLunch
         private set
     val displayName: String get() = cloud.displayName ?: store.profileName
-    private val requiresAccount: Boolean get() = !cloud.signedIn
     private var visible = false
 
     var familyUnlocked = false
@@ -63,42 +67,28 @@ class MainActivity : Activity() {
     internal var activePanel: Dialog? = null
     internal var pendingFamilyInvitation: String? = null
     private var notificationPermissionResult: ((Boolean) -> Unit)? = null
+    private var removeBackCallback: (() -> Unit)? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        cloud = CloudLunch.get(this)
         store = LifeStore(this)
         voice = VoiceController(this)
-        cloud = CloudLunch.get(this)
         if (Build.VERSION.SDK_INT >= 30) {
             window.setDecorFitsSystemWindows(false)
         }
-        val restored = savedInstanceState?.getString("screen")?.let { runCatching { Screen.valueOf(it) }.getOrNull() }
-            ?.takeIf { !requiresAccount || it.isAccountEntry }
-        val tutorialDestination = savedInstanceState?.getString("tutorial-destination")
-            ?.takeIf { !requiresAccount }
-            ?.let { runCatching { Screen.valueOf(it) }.getOrNull() }
-        if (tutorialDestination != null) {
-            tutorial = TutorialSession(tutorialDestination, cloud.role, savedInstanceState.getInt("tutorial-step", -1))
+        val state = savedInstanceState?.takeIf { it.getString("local-space") == store.space.id }
+        val restored = state?.getString("screen")?.let { Screen.valueOf(it) }
+        pendingFamilyInvitation = state?.getString("pending-family-invitation")
+        state?.getString("tutorial-destination")?.let {
+            tutorial = TutorialSession(Screen.valueOf(it), state.getInt("tutorial-step", -1))
         }
-        val start = when {
-            cloud.role == CloudRole.PRIYA -> Screen.SHARED_LUNCH
-            cloud.role == CloudRole.ASHA -> Screen.HOME
-            cloud.signedIn -> Screen.HOUSEHOLD
-            store.finishedOnboarding -> Screen.SIGN_IN
-            else -> Screen.WELCOME
+        if (restored != null && (restored != Screen.TUTORIAL || tutorial != null)) {
+            navigate(restored, state.getString("screenId"))
+        } else if (!openNotification(intent)) {
+            resumeLocalSpace()
         }
-        if (restored != null || !openNotification(intent)) {
-            if (restored == Screen.TUTORIAL && tutorial == null) {
-                startTutorial(start)
-            } else if (restored == null && store.finishedOnboarding && start in setOf(Screen.HOME, Screen.SHARED_LUNCH)) {
-                openAfterSetup(start)
-            } else {
-                val destination = restored ?: start
-                val id = if (restored == null && destination == Screen.SIGN_IN) "welcome"
-                    else savedInstanceState?.getString("screenId")
-                navigate(destination, id)
-            }
-        }
+        LifeNotifications(this, store.space).rescheduleReminders()
         if (Build.VERSION.SDK_INT >= 30) {
             val lightBars = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
                 android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
@@ -108,14 +98,19 @@ class MainActivity : Activity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        if (openCurrentStore()) resumeLocalSpace()
         if (openNotification(intent)) setIntent(intent)
     }
 
     private fun openNotification(intent: Intent?): Boolean {
-        if (requiresAccount) return false
+        if (store.setupStage != SetupStage.COMPLETE && cloud.localAccountSpace == null) return false
         val destination = when (intent?.action) {
-            OPEN_FAMILY_ALERT -> if (cloud.role != null) Screen.SHARED_LUNCH else Screen.CONNECTED
-            OPEN_ROUTINE_REMINDER -> if (intent.data?.lastPathSegment?.let { id ->
+            OPEN_FAMILY_ALERT -> if (cloud.role != null && intent.getStringExtra("space") == store.space.id) {
+                Screen.SHARED_LUNCH
+            } else return false
+            OPEN_ROUTINE_REMINDER -> if (intent.getStringExtra("space") != store.space.id) {
+                return false
+            } else if (intent.data?.lastPathSegment?.let { id ->
                 store.routines().any { it.id == id && it.steps.isNotEmpty() }
             } == true) Screen.GUIDE_DETAIL else Screen.GUIDE_LIST
             else -> return false
@@ -128,8 +123,10 @@ class MainActivity : Activity() {
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
+        outState.putString("local-space", store.space.id)
         outState.putString("screen", current.name)
         outState.putString("screenId", currentId)
+        outState.putString("pending-family-invitation", pendingFamilyInvitation)
         tutorial?.let {
             outState.putString("tutorial-destination", it.destination.name)
             outState.putInt("tutorial-step", it.step)
@@ -140,34 +137,52 @@ class MainActivity : Activity() {
     fun today(): LocalDate = LocalDate.now(HOUSEHOLD_ZONE)
     fun now(): LocalTime = LocalTime.now(HOUSEHOLD_ZONE)
 
-    fun openAfterSetup(destination: Screen) {
-        if (store.sawTutorial(cloud.role)) navigate(destination)
-        else startTutorial(destination)
-    }
-
-    fun startTutorial(destination: Screen) {
-        tutorial = TutorialSession(destination, cloud.role, -1)
-        navigate(Screen.TUTORIAL)
-    }
-
-    private fun moveTutorial(session: TutorialSession, step: Int) {
-        val steps = tutorialSteps(session.role)
-        if (step >= steps.size) {
-            finishTutorial()
-        } else {
-            tutorial = session.copy(step = step)
-            navigate(steps.getOrNull(step)?.screen ?: Screen.TUTORIAL)
+    internal fun resumeLocalSpace() {
+        when {
+            cloud.role == CloudRole.PRIYA -> navigate(Screen.SHARED_LUNCH)
+            cloud.localAccountSpace != null -> navigate(Screen.HOME)
+            else -> when (store.setupStage) {
+                SetupStage.WELCOME -> navigate(Screen.WELCOME)
+                SetupStage.LANGUAGE -> navigate(Screen.LANGUAGE)
+                SetupStage.TUTORIAL -> {
+                    tutorial = TutorialSession(Screen.LOCAL_ROLE, store.setupPractice)
+                    navigate(Screen.TUTORIAL)
+                }
+                SetupStage.ROLE -> navigate(Screen.LOCAL_ROLE)
+                SetupStage.PROFILE -> navigate(Screen.LOCAL_PROFILE)
+                SetupStage.COMPLETE -> navigate(Screen.HOME)
+            }
         }
     }
 
-    fun advanceTutorial() {
-        tutorial?.let { moveTutorial(it, it.step + 1) }
+    fun startTutorial(destination: Screen) {
+        tutorial = TutorialSession(destination, -1)
+        if (destination == Screen.LOCAL_ROLE) {
+            store.setupPractice = -1
+            store.setupStage = SetupStage.TUTORIAL
+        }
+        navigate(Screen.TUTORIAL)
     }
 
-    fun finishTutorial() {
+    internal fun moveTutorial(step: Int) {
+        val session = tutorial ?: return
+        if (step < -1) {
+            tutorial = null
+            if (session.destination == Screen.LOCAL_ROLE) {
+                store.setupStage = SetupStage.LANGUAGE
+                navigate(Screen.LANGUAGE)
+            } else navigate(session.destination)
+            return
+        }
+        tutorial = session.copy(step = step)
+        if (session.destination == Screen.LOCAL_ROLE) store.setupPractice = step
+        navigate(Screen.TUTORIAL)
+    }
+
+    internal fun finishTutorial() {
         val completed = tutorial ?: return
         tutorial = null
-        store.finishTutorial(completed.role)
+        if (completed.destination == Screen.LOCAL_ROLE) store.setupStage = SetupStage.ROLE
         navigate(completed.destination)
     }
 
@@ -183,17 +198,49 @@ class MainActivity : Activity() {
     }
 
     fun <T> cloudWork(status: TextView, work: () -> T, complete: (Result<T>) -> Unit) {
+        if (openCurrentStore()) {
+            resumeLocalSpace()
+            return
+        }
+        val account = cloud.localAccountSpace
         cloud.worker.execute {
-            val result = runCatching(work)
+            val result = runCatching {
+                if (account != cloud.localAccountSpace) throw CloudProblem("Your profile changed. Please try again.")
+                work()
+            }
             runOnUiThread {
-                if (!isDestroyed && status.isAttachedToWindow) complete(result)
+                if (!isDestroyed) {
+                    val wasAttached = status.isAttachedToWindow
+                    val switched = openCurrentStore()
+                    if (wasAttached) complete(result)
+                    else if (switched) resumeLocalSpace()
+                }
             }
         }
     }
 
+    private fun openCurrentStore(): Boolean {
+        val active = LocalSpace.current(this)
+        if (active == store.space) return false
+        voice.cancelPendingPermission()
+        voice.cancelListening()
+        voice.cancelRecording()
+        voice.stopPlayback()
+        LifeNotifications(this, store.space).suspendRoutineReminders()
+        store.close()
+        store = LifeStore(this, active)
+        LifeNotifications(this, active).rescheduleReminders()
+        familyUnlocked = false
+        lastQuestion = ""
+        lastAnswer = null
+        lastAnswerLanguage = null
+        tutorial = null
+        return true
+    }
+
     fun navigate(screen: Screen, id: String? = null, speakGuideStep: Boolean = false) {
-        if (requiresAccount && !screen.isAccountEntry) {
-            if (store.finishedOnboarding) navigate(Screen.SIGN_IN, "welcome") else navigate(Screen.WELCOME)
+        if (openCurrentStore()) {
+            resumeLocalSpace()
             return
         }
         if (screen !in setOf(Screen.SIGN_IN, Screen.SIGN_UP) || id != FAMILY_INVITE_SIGN_IN) pendingFamilyInvitation = null
@@ -205,21 +252,12 @@ class MainActivity : Activity() {
         if (!screen.isFamily) familyUnlocked = false
         current = if (screen.isFamily && !familyUnlocked && screen != Screen.FAMILY_LOCK) Screen.FAMILY_LOCK else screen
         currentId = id
+        updateSystemBack()
         renderShell()
-        tutorial?.let { session ->
-            val steps = tutorialSteps(session.role)
-            val step = steps.getOrNull(session.step)
-            if (step != null && !current.isEntry) {
-                if (current == step.screen) {
-                    content.tutorialTip(step, session.step + 1, steps.size, ::advanceTutorial)
-                } else {
-                    content.action("Resume tutorial", Tone.TEXT) { navigate(step.screen) }
-                }
-            }
-        }
         when (current) {
             Screen.HOME -> renderHome()
             Screen.REMEMBER -> renderRemember()
+            Screen.LOCAL_MEMORY -> renderMemoryEditor(null, Screen.REMEMBER)
             Screen.DAY -> renderDay(id)
             Screen.GUIDE_LIST -> renderGuideList()
             Screen.GUIDE_DETAIL -> renderGuideDetail(id, speakGuideStep)
@@ -232,19 +270,24 @@ class MainActivity : Activity() {
             Screen.FAMILY_INBOX -> renderFamilyInbox()
             Screen.CONNECTED -> renderConnectedSharing()
             Screen.SHARED_LUNCH -> renderSharedQuestions()
-            Screen.WELCOME -> renderWelcome(id?.toIntOrNull() ?: 0)
+            Screen.WELCOME -> renderWelcome()
+            Screen.LANGUAGE -> renderSetupLanguage()
+            Screen.LOCAL_ROLE -> renderLocalRole()
+            Screen.LOCAL_PROFILE -> renderLocalProfile()
             Screen.SIGN_IN -> renderSignIn(fromWelcome = id == "welcome", fromInvitation = id == FAMILY_INVITE_SIGN_IN)
             Screen.SIGN_UP -> renderSignUp(fromWelcome = id == "welcome", fromInvitation = id == FAMILY_INVITE_SIGN_IN)
             Screen.PROFILE -> renderProfile()
             Screen.SETTINGS -> renderSettings()
             Screen.ABOUT -> renderAbout()
             Screen.HOUSEHOLD -> renderHouseholdSetup(CloudRole.entries.firstOrNull { it.name == id })
-            Screen.TUTORIAL -> renderTutorial(tutorial?.role)
+            Screen.TUTORIAL -> renderTutorial(tutorial?.step ?: -1)
+            Screen.PLANS_PREVIEW -> renderPlansPreview()
         }
         content.gap(12)
     }
 
     private fun renderShell() {
+        var navigation: View? = null
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = PaperTexture(this@MainActivity)
@@ -252,6 +295,7 @@ class MainActivity : Activity() {
                 setOnApplyWindowInsetsListener { view, insets ->
                     val padding = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.ime())
                     view.setPadding(padding.left, padding.top, padding.right, padding.bottom)
+                    navigation?.visibility = if (insets.isVisible(WindowInsets.Type.ime())) View.GONE else View.VISIBLE
                     insets
                 }
             }
@@ -274,15 +318,18 @@ class MainActivity : Activity() {
             background = surface(Palette.mint)
             setPadding(dp(12), dp(6), dp(12), dp(6))
         }
-        header.addView(brand, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
-        val spacer = View(this)
-        header.addView(spacer, LinearLayout.LayoutParams(0, 1, 1f))
-        if (!current.isEntry && current != Screen.PROFILE) {
+        val config = resources.configuration
+        val compact = config.screenWidthDp < 350 || config.fontScale > 1.35f
+        val showHome = current.isFamily || (current.isAccountEntry && currentId != "welcome" &&
+            (store.setupStage == SetupStage.COMPLETE || cloud.localAccountSpace != null))
+        val hasHeaderAction = showHome || (!current.isEntry && current != Screen.PROFILE)
+        header.addView(brand, LinearLayout.LayoutParams(if (compact && hasHeaderAction) 0 else WRAP_CONTENT, WRAP_CONTENT,
+            if (compact && hasHeaderAction) 1f else 0f))
+        header.addView(View(this), LinearLayout.LayoutParams(if (compact && hasHeaderAction) dp(8) else 0, 1,
+            if (compact && hasHeaderAction) 0f else 1f))
+        if (hasHeaderAction) {
             val switch = Button(this).apply {
-                val label = if (current.isFamily) "My space" else "Profile"
-                val compact = resources.configuration.screenWidthDp < 350 || resources.configuration.fontScale > 1.35f
-                text = if (compact) "" else label
-                if (compact) contentDescription = label
+                text = if (showHome) "Home" else "Profile"
                 textSize = 17f
                 includeFontPadding = false
                 isAllCaps = false
@@ -291,14 +338,16 @@ class MainActivity : Activity() {
                 minHeight = dp(48)
                 minWidth = dp(48)
                 gravity = Gravity.CENTER
-                val icon = if (current.isFamily) NavigationIcon(Screen.HOME) else getDrawable(R.drawable.ic_profile)
-                setCompoundDrawablesRelative(icon?.apply { setBounds(0, 0, dp(21), dp(21)) }, null, null, null)
-                compoundDrawablePadding = if (compact) 0 else dp(7)
-                val horizontalPadding = dp(if (compact) 13 else 12)
+                if (!compact) {
+                    val icon = if (showHome) NavigationIcon(Screen.HOME) else getDrawable(R.drawable.ic_profile)
+                    setCompoundDrawablesRelative(icon?.apply { setBounds(0, 0, dp(21), dp(21)) }, null, null, null)
+                    compoundDrawablePadding = dp(7)
+                }
+                val horizontalPadding = dp(12)
                 setPadding(horizontalPadding, dp(6), horizontalPadding, dp(6))
                 background = RippleDrawable(ColorStateList.valueOf(0x261859A5), surface(Palette.surface), null)
                 stateListAnimator = null
-                setOnClickListener { navigate(if (current.isFamily) Screen.HOME else Screen.PROFILE) }
+                setOnClickListener { navigate(if (showHome) Screen.HOME else Screen.PROFILE) }
             }
             header.addView(switch, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
         }
@@ -312,64 +361,103 @@ class MainActivity : Activity() {
         }
         scroll.addView(content, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         root.addView(scroll, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
-        if (!current.isFamily && !current.isEntry) addNavigation(root)
+        if (!current.isFamily && !current.isEntry) navigation = addNavigation(root)
         setContentView(root)
         root.requestApplyInsets()
     }
 
-    private fun addNavigation(root: LinearLayout) {
-        root.addView(View(this).apply { setBackgroundColor(Palette.ink) }, LinearLayout.LayoutParams(MATCH_PARENT, dp(2)))
+    private fun addNavigation(root: LinearLayout): View {
         val nav = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
+            orientation = LinearLayout.VERTICAL
             setBackgroundColor(Palette.paper)
-            setPadding(dp(8), dp(5), dp(8), dp(6))
         }
-        val active = if (current == Screen.GUIDE_DETAIL) Screen.GUIDE_LIST else current
-        for ((target, label) in listOf(Screen.HOME to "Home", Screen.REMEMBER to "Remember", Screen.DAY to "My day", Screen.GUIDE_LIST to "Guide")) {
-            val button = android.widget.Button(this).apply {
-                text = label
-                textSize = 13f
-                isAllCaps = false
-                isSelected = target == active
-                setTextColor(Palette.ink)
-                setTypeface(Typeface.DEFAULT, if (isSelected) Typeface.BOLD else Typeface.NORMAL)
-                minWidth = 0
-                minimumWidth = 0
-                minHeight = dp(62)
-                setSingleLine(false)
-                maxLines = 2
-                setPadding(dp(2), dp(5), dp(2), dp(5))
-                stateListAnimator = null
-                background = RippleDrawable(ColorStateList.valueOf(0x261859A5),
-                    surface(if (isSelected) Palette.mint else Palette.paper, thickness = if (isSelected) 2 else 0), null)
-                val icon = NavigationIcon(target).apply { setBounds(0, 0, dp(24), dp(24)) }
-                setCompoundDrawables(null, icon, null, null)
-                compoundDrawablePadding = dp(4)
-                setOnClickListener { navigate(target) }
+        nav.addView(View(this).apply { setBackgroundColor(Palette.ink) }, LinearLayout.LayoutParams(MATCH_PARENT, dp(2)))
+        val config = resources.configuration
+        val largeLabels = config.fontScale > 1.3f
+        val columns = if (largeLabels && config.screenWidthDp < 430) 2 else 4
+        val active = when (current) {
+            Screen.GUIDE_DETAIL -> Screen.GUIDE_LIST
+            Screen.LOCAL_MEMORY -> Screen.REMEMBER
+            else -> current
+        }
+        val destinations = listOf(Screen.HOME to "Home", Screen.REMEMBER to "Remember", Screen.DAY to "My day", Screen.GUIDE_LIST to "Guide")
+        for (targets in destinations.chunked(columns)) {
+            val row = LinearLayout(this).apply {
+                isBaselineAligned = false
+                setPadding(dp(8), dp(2), dp(8), dp(2))
             }
-            nav.addView(button, LinearLayout.LayoutParams(0, MATCH_PARENT, 1f))
+            for ((target, label) in targets) {
+                val button = Button(this).apply {
+                    text = label
+                    textSize = 13f
+                    isAllCaps = false
+                    isSelected = target == active
+                    setTextColor(Palette.ink)
+                    setTypeface(Typeface.DEFAULT, if (isSelected) Typeface.BOLD else Typeface.NORMAL)
+                    minWidth = 0
+                    minimumWidth = 0
+                    minHeight = dp(if (largeLabels) 48 else 62)
+                    setSingleLine(false)
+                    maxLines = 2
+                    setPadding(dp(2), dp(5), dp(2), dp(5))
+                    stateListAnimator = null
+                    background = RippleDrawable(ColorStateList.valueOf(0x261859A5),
+                        surface(if (isSelected) Palette.mint else Palette.paper, thickness = if (isSelected) 2 else 0), null)
+                    if (!largeLabels) {
+                        val icon = NavigationIcon(target).apply { setBounds(0, 0, dp(24), dp(24)) }
+                        setCompoundDrawables(null, icon, null, null)
+                        compoundDrawablePadding = dp(4)
+                    }
+                    setOnClickListener { navigate(target) }
+                }
+                row.addView(button, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+            }
+            nav.addView(row)
         }
         root.addView(nav)
+        return nav
     }
 
-    @Deprecated("Handles the Android back button for this single-activity workspace.")
-    override fun onBackPressed() {
-        val session = tutorial
-        if (session != null && tutorialSteps(session.role).getOrNull(session.step)?.screen == current) {
-            moveTutorial(session, session.step - 1)
-            return
+    private fun updateSystemBack() {
+        if (Build.VERSION.SDK_INT < 33) return
+        if (current == Screen.HOME || current == Screen.WELCOME) {
+            removeBackCallback?.invoke()
+            removeBackCallback = null
+        } else if (removeBackCallback == null) {
+            val callback = OnBackInvokedCallback(::navigateBack)
+            onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, callback)
+            removeBackCallback = { onBackInvokedDispatcher.unregisterOnBackInvokedCallback(callback) }
         }
+    }
+
+    // Android 13+ uses the platform dispatcher. Older versions still dispatch to Activity.
+    @SuppressLint("GestureBackNavigation")
+    @Deprecated("Legacy Android system back callback.")
+    override fun onBackPressed() {
+        if (current == Screen.HOME || current == Screen.WELCOME) super.onBackPressed() else navigateBack()
+    }
+
+    internal fun navigateBack() {
         when (current) {
-            Screen.HOME -> super.onBackPressed()
-            Screen.WELCOME -> {
-                val page = currentId?.toIntOrNull() ?: 0
-                if (page > 0) navigate(Screen.WELCOME, (page - 1).toString()) else super.onBackPressed()
+            Screen.HOME, Screen.WELCOME -> Unit
+            Screen.LANGUAGE -> {
+                store.setupStage = SetupStage.WELCOME
+                resumeLocalSpace()
+            }
+            Screen.LOCAL_ROLE -> {
+                store.setupStage = SetupStage.TUTORIAL
+                resumeLocalSpace()
+            }
+            Screen.LOCAL_PROFILE -> {
+                store.setupStage = SetupStage.ROLE
+                resumeLocalSpace()
             }
             Screen.SIGN_IN -> if (currentId == "welcome") openWelcomeSetup() else navigate(Screen.CONNECTED)
             Screen.SIGN_UP -> if (currentId == "welcome") openWelcomeSetup()
                 else navigate(Screen.SIGN_IN, currentId)
-            Screen.TUTORIAL -> finishTutorial()
-            Screen.SETTINGS, Screen.ABOUT, Screen.CONNECTED -> navigate(Screen.PROFILE)
+            Screen.TUTORIAL -> moveTutorial((tutorial?.step ?: -1) - 1)
+            Screen.LOCAL_MEMORY -> navigate(Screen.REMEMBER)
+            Screen.SETTINGS, Screen.ABOUT, Screen.CONNECTED, Screen.PLANS_PREVIEW -> navigate(Screen.PROFILE)
             Screen.GUIDE_DETAIL -> navigate(Screen.GUIDE_LIST)
             Screen.FAMILY, Screen.FAMILY_LOCK -> navigate(Screen.HOME)
             Screen.FAMILY_MEMORY, Screen.FAMILY_EVENTS, Screen.FAMILY_GUIDES, Screen.FAMILY_INBOX -> navigate(Screen.FAMILY)
@@ -416,6 +504,8 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        removeBackCallback?.invoke()
+        removeBackCallback = null
         activePanel?.dismiss()
         voice.close()
         store.close()
@@ -425,6 +515,7 @@ class MainActivity : Activity() {
     override fun onStart() {
         super.onStart()
         visible = true
+        if (openCurrentStore()) resumeLocalSpace()
     }
 
     override fun onStop() {

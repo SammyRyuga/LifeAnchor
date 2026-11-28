@@ -31,7 +31,8 @@ class DomainTest {
         events: List<DayEvent> = emptyList(),
         routines: List<Routine> = emptyList(),
         questions: List<Question> = emptyList(),
-    ) = answerQuestion(text, language, day, memories, events, routines, questions)
+        now: LocalTime = LocalTime.of(16, 0),
+    ) = answerQuestion(text, language, day, now, memories, events, routines, questions)
 
     @Test fun englishAndHindiMemoryQuestionsReturnTheSavedSource() {
         for ((text, language) in listOf("Where are my glasses?" to Language.ENGLISH, "मेरा चश्मा कहाँ है?" to Language.HINDI)) {
@@ -41,6 +42,13 @@ class DomainTest {
         }
     }
 
+    @Test fun unicodeAliasesWorkAndPersonalRecordsStayAttributedToTheUser() {
+        val memory = glasses.copy(name = "Café", aliases = emptyList(), author = "You", recordedByYou = true)
+        val answer = query("Where is Cafe\u0301?", memories = listOf(memory))
+        assertEquals(memory.detail, answer.message)
+        assertEquals(Source("You", 1L, recordedByYou = true), answer.source)
+    }
+
     @Test fun expiredAndContradictoryMemoriesNeedConfirmation() {
         val expired = query("Where are my glasses?", memories = listOf(glasses.copy(expires = "2026-11-27")))
         assertNull(expired.source)
@@ -48,6 +56,14 @@ class DomainTest {
         val conflict = query("Where are my glasses?", memories = listOf(glasses, glasses.copy(id = "2", detail = "On the desk.")))
         assertNull(conflict.source)
         assertTrue(conflict.message.contains("conflicting"))
+    }
+
+    @Test fun duplicatedAliasesRemainAmbiguousEvenIfTheDetailsMatch() {
+        val first = glasses.copy(name = "Reading glasses", aliases = listOf("glasses"))
+        val other = first.copy(id = "2", name = "Distance glasses")
+        val answer = query("Where are my glasses?", memories = listOf(first, other))
+        assertNull(answer.source)
+        assertTrue(answer.message.contains("More than one saved record"))
     }
 
     @Test fun lunchRequiresExplicitReplyAndShowsItsSource() {
@@ -77,12 +93,52 @@ class DomainTest {
         assertNull(eventError(lunch.copy(type = EventType.APPOINTMENT), day, LocalTime.of(12, 0)))
     }
 
+    @Test fun storedFutureTimeDoesNotAssertThatLunchOrAnActivityHappened() {
+        val now = LocalTime.NOON
+        val lunchText = "Did I have lunch today?"
+        val lunch = DayEvent("1", EventType.LUNCH, "Lunch", day.toString(), "13:00", 1L)
+        val walk = lunch.copy(id = "2", type = EventType.ACTIVITY, title = "Walk")
+        assertNull(query(lunchText, events = listOf(lunch), now = now).source)
+        val overview = query("What’s on today?", events = listOf(lunch, walk), now = now)
+        assertNull(overview.source)
+        assertFalse(overview.message.contains("Walk"))
+        val reply = Question("q1", "meal:LUNCH", lunchText, day.toString(), 1L, replyAt = 2L, lunchTime = "13:00")
+        assertTrue(query(lunchText, questions = listOf(reply), now = now).message.contains("can’t confirm"))
+        assertTrue(query(lunchText, questions = listOf(reply), now = LocalTime.of(13, 0)).message.contains("had lunch"))
+        assertNull(query(lunchText, questions = listOf(reply.copy(day = day.minusDays(1).toString()))).source)
+    }
+
+    @Test fun nextAppointmentUsesTheCurrentMinuteAndReportsTies() {
+        val appointment = DayEvent("1", EventType.APPOINTMENT, "Library", day.toString(), "13:00", 1L)
+        val events = listOf(
+            appointment,
+            appointment.copy(id = "2", title = "Eye exam"),
+            appointment.copy(id = "3", title = "Haircut", day = day.plusDays(1).toString()),
+        )
+        val tied = query("Next appointment", events = events, now = LocalTime.of(13, 0))
+        assertTrue(tied.message.contains("Library"))
+        assertTrue(tied.message.contains("Eye exam"))
+        assertNull(tied.source)
+        val tomorrow = query("Next appointment", events = events, now = LocalTime.of(13, 1))
+        assertTrue(tomorrow.message.contains("Haircut"))
+        assertEquals(Source(appointment.author, appointment.recordedAt), tomorrow.source)
+    }
+
+    @Test fun duplicateRoutineAliasesRequireAnExplicitChoice() {
+        val first = Routine("1", "Morning", listOf("get ready"), emptyList(), 1L)
+        val answer = query("Help me get ready", routines = listOf(first, first.copy(id = "2", name = "Evening")))
+        assertNull(answer.routineId)
+        assertTrue(answer.message.contains("Open Guide"))
+    }
+
     @Test fun dictationProducesEditableStepsAndDoesNotGuessAmbiguousTimes() {
         assertEquals(listOf("Brush your teeth", "Choose your clothes"), guideSteps("First, brush your teeth. Then choose your clothes.").map { it.replaceFirstChar(Char::uppercase) })
         val drafts = activityDrafts("Mom had breakfast at eight and has an appointment at five pm.")
         assertEquals(listOf(EventType.BREAKFAST, EventType.APPOINTMENT), drafts.map { it.type })
         assertEquals(listOf("", "17:00"), drafts.map { it.time })
         assertTrue(activityDrafts("Mom did not have breakfast at eight am.").isEmpty())
+        assertTrue(activityDrafts("Mom will have lunch at one pm.").isEmpty())
+        assertTrue(activityDrafts("Lunch at one pm.").isEmpty())
     }
 
     @Test fun spokenDayOverviewUsesOnlyTodayAndSeparatesScheduledFromRecorded() {

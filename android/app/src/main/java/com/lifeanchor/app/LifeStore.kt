@@ -15,9 +15,12 @@ import java.util.UUID
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.PBEKeySpec
 
-class LifeStore(private val context: Context) : SQLiteOpenHelper(context, "life-anchor.db", null, 2) {
-    private val prefs = context.getSharedPreferences("life-anchor", Context.MODE_PRIVATE)
-    private val audioDirectory = File(context.filesDir, "approved-audio")
+class LifeStore internal constructor(
+    private val context: Context,
+    internal val space: LocalSpace = LocalSpace.current(context),
+) : SQLiteOpenHelper(context, "life-anchor${space.suffix}.db", null, 2) {
+    private val prefs = context.getSharedPreferences("life-anchor${space.suffix}", Context.MODE_PRIVATE)
+    private val audioDirectory = File(context.filesDir, "approved-audio${space.suffix}")
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE entries (kind TEXT NOT NULL, id TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY(kind, id))")
@@ -68,12 +71,12 @@ class LifeStore(private val context: Context) : SQLiteOpenHelper(context, "life-
 
     fun memories() = rows("memory").map { (id, j) -> Memory(id, Category.valueOf(j.getString("category")),
         j.getString("name"), j.getString("detail"), j.strings("aliases"), j.stringOrNull("expires"), j.getLong("at"),
-        j.optString("author", "Trusted person")) }
+        j.optString("author", "Trusted person"), j.optBoolean("recordedByYou")) }
 
     fun saveMemory(memory: Memory) = save("memory", memory.id, JSONObject()
         .put("category", memory.category.name).put("name", memory.name).put("detail", memory.detail)
         .put("aliases", JSONArray(memory.aliases)).put("expires", memory.expires).put("at", memory.recordedAt)
-        .put("author", helperName))
+        .put("author", if (memory.recordedByYou) "You" else helperName).put("recordedByYou", memory.recordedByYou))
 
     fun events() = rows("event").map { (id, j) -> DayEvent(id, EventType.valueOf(j.getString("type")),
         j.getString("title"), j.getString("day"), j.getString("time"), j.getLong("at"), j.optString("author", "Trusted person")) }
@@ -126,7 +129,7 @@ class LifeStore(private val context: Context) : SQLiteOpenHelper(context, "life-
     fun delete(kind: String, id: String) {
         require(kind in setOf("memory", "event", "routine"))
         writableDatabase.delete("entries", "kind = ? AND id = ?", arrayOf(kind, id))
-        if (kind == "routine") LifeNotifications(context).removeReminder(id)
+        if (kind == "routine") LifeNotifications(context, space).removeReminder(id)
     }
 
     fun saveAudio(temp: File): String {
@@ -191,17 +194,38 @@ class LifeStore(private val context: Context) : SQLiteOpenHelper(context, "life-
         get() = prefs.getBoolean("auto-speak", true)
         set(value) { prefs.edit().putBoolean("auto-speak", value).apply() }
 
-    var finishedOnboarding: Boolean
-        get() = prefs.getBoolean("finished-onboarding", false)
-        set(value) { prefs.edit().putBoolean("finished-onboarding", value).apply() }
+    internal var setupStage: SetupStage
+        get() = prefs.getString("setup-stage", null)?.let(SetupStage::valueOf)
+            ?: if (prefs.getBoolean("finished-onboarding", false)) SetupStage.COMPLETE else SetupStage.WELCOME
+        set(value) { prefs.edit().putString("setup-stage", value.name).apply() }
 
     val profileName: String get() = prefs.getString("profile-name", null) ?: "My space"
 
-    fun sawTutorial(role: CloudRole?): Boolean =
-        prefs.getBoolean(if (role == CloudRole.PRIYA) "reply-tutorial" else "ask-tutorial", false)
+    internal var profileAvatar: ProfileAvatar
+        get() = ProfileAvatar.fromKey(prefs.getString("profile-avatar", null))
+        set(value) { prefs.edit().putString("profile-avatar", value.key).apply() }
 
-    fun finishTutorial(role: CloudRole?) {
-        prefs.edit().putBoolean(if (role == CloudRole.PRIYA) "reply-tutorial" else "ask-tutorial", true).apply()
+    internal var setupPractice: Int
+        get() = prefs.getInt("setup-practice", -1)
+        set(value) { prefs.edit().putInt("setup-practice", value).apply() }
+
+    internal var profileRole: ProfileRole
+        get() = ProfileRole.valueOf(prefs.getString("profile-role", null) ?: ProfileRole.PERSONAL.name)
+        set(value) { prefs.edit().putString("profile-role", value.name).apply() }
+
+    internal var setupName: String
+        get() = prefs.getString("setup-name", "").orEmpty()
+        set(value) { prefs.edit().putString("setup-name", value).apply() }
+
+    internal fun finishSetup(name: String? = null) {
+        val edit = prefs.edit().putString("setup-stage", SetupStage.COMPLETE.name).remove("setup-practice").remove("setup-name")
+        if (!name.isNullOrBlank()) edit.putString("profile-name", name)
+        edit.apply()
+    }
+
+    companion object {
+        internal fun hasEarlierProfile(context: Context): Boolean =
+            context.getSharedPreferences("life-anchor", Context.MODE_PRIVATE).getBoolean("finished-onboarding", false)
     }
 }
 

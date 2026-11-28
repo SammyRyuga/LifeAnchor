@@ -31,6 +31,7 @@ enum class CloudRole(val title: String, val description: String) {
 }
 
 class CloudProblem(message: String) : Exception(message)
+internal enum class RegistrationResult { SIGNED_IN, CHECK_EMAIL }
 
 internal data class InvitationPreview(val name: String, val avatar: ProfileAvatar? = null, val expiresAt: Long? = null)
 
@@ -46,6 +47,8 @@ class CloudLunch private constructor(private val context: Context) {
     internal val profileAvatar: ProfileAvatar get() = session?.auth?.avatar ?: ProfileAvatar.SUNRISE
     val signedIn: Boolean get() = session != null
     val reconnectRequired: Boolean get() = session == null && prefs.getBoolean("connected", false)
+    internal val localAccountSpace: String?
+        get() = session?.let { accountSpace(it.endpoint, it.auth.userId) } ?: prefs.getString("local-account-space", null)
     internal val alertScope: String?
         get() = session?.let { current ->
             val household = current.household ?: return null
@@ -61,11 +64,11 @@ class CloudLunch private constructor(private val context: Context) {
         return endpoint
     }
 
-    fun signUp(project: String, publishableKey: String, email: String, password: String) {
+    internal fun signUp(project: String, publishableKey: String, email: String, password: String): RegistrationResult {
         val endpoint = accountEndpoint(project, publishableKey)
         if (email.isBlank() || password.length < 8) throw CloudProblem("Enter an email and a password of at least eight characters.")
         val settings = JSONObject(request(endpoint, publishableKey, null, "/auth/v1/settings"))
-        if (!settings.optBoolean("mailer_autoconfirm") || settings.optBoolean("disable_signup")) {
+        if (settings.optBoolean("disable_signup")) {
             throw CloudProblem("Account sign-up is unavailable right now. You can still log in with an existing account.")
         }
         val response = try {
@@ -83,9 +86,11 @@ class CloudLunch private constructor(private val context: Context) {
             }
         }
         if (response.optString("access_token").isBlank()) {
+            if (!settings.optBoolean("mailer_autoconfirm")) return RegistrationResult.CHECK_EMAIL
             throw CloudProblem("We couldn’t open your session. Try logging in with your email and password.")
         }
         save(loadMembership(LunchSession(endpoint, publishableKey, null, null, null, readAuth(response))))
+        return RegistrationResult.SIGNED_IN
     }
 
     fun signIn(project: String, publishableKey: String, email: String, password: String) {
@@ -95,7 +100,7 @@ class CloudLunch private constructor(private val context: Context) {
             token(endpoint, publishableKey, "password", JSONObject().put("email", email).put("password", password))
         } catch (error: CloudHttpError) {
             if (error.code == "email_not_confirmed") throw CloudProblem("Confirm your email, then try logging in again.")
-            if (error.status in setOf(400, 401, 403)) throw CloudProblem("Sign-in failed. Check the project and account details.")
+            if (error.status in setOf(400, 401, 403)) throw CloudProblem("Couldn’t log in. Check your email and password and try again.")
             throw error
         }
         save(loadMembership(LunchSession(endpoint, publishableKey, null, null, null, auth)))
@@ -181,8 +186,10 @@ class CloudLunch private constructor(private val context: Context) {
     fun signOut() {
         val previous = session
         clear()
-        if (previous != null) runCatching {
-            request(previous.endpoint, previous.key, previous.auth.access, "/auth/v1/logout?scope=local", "POST")
+        if (previous != null) worker.execute {
+            runCatching {
+                request(previous.endpoint, previous.key, previous.auth.access, "/auth/v1/logout?scope=local", "POST")
+            }
         }
     }
 
@@ -316,6 +323,10 @@ class CloudLunch private constructor(private val context: Context) {
             }
             throw error
         }
+        if (auth.userId != previous.auth.userId) {
+            clear(keepConnected = true)
+            throw CloudProblem("Your connection changed. Open Family sharing to log in again.")
+        }
         return previous.copy(auth = auth.copy(avatar = auth.avatar ?: previous.auth.avatar)).also(::save)
     }
 
@@ -325,10 +336,10 @@ class CloudLunch private constructor(private val context: Context) {
     }
 
     private fun readAuth(response: JSONObject): LunchAuth {
-        val avatar = response.optJSONObject("user")?.let { user ->
-            ProfileAvatar.fromKey(user.optJSONObject("user_metadata")?.optString("lifeanchor_avatar"))
-        }
-        return LunchAuth(response.getString("access_token"), response.getString("refresh_token"), response.getLong("expires_at"), avatar)
+        val user = response.getJSONObject("user")
+        val avatar = ProfileAvatar.fromKey(user.optJSONObject("user_metadata")?.optString("lifeanchor_avatar"))
+        val userId = java.util.UUID.fromString(user.getString("id")).toString()
+        return LunchAuth(response.getString("access_token"), response.getString("refresh_token"), response.getLong("expires_at"), avatar, userId)
     }
 
     private fun request(session: LunchSession, path: String, method: String = "GET", body: JSONObject? = null): String =
@@ -398,10 +409,13 @@ class CloudLunch private constructor(private val context: Context) {
             .put("household", value.household).put("role", value.role?.name)
             .put("displayName", value.displayName)
             .put("avatar", value.auth.avatar?.key)
+            .put("userId", value.auth.userId)
             .put("access", value.auth.access).put("refresh", value.auth.refresh).put("expires", value.auth.expiresAt)
         val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key(true)) }
         val saved = cipher.iv + cipher.doFinal(payload.toString().toByteArray(Charsets.UTF_8))
-        check(prefs.edit().putString("session", Base64.encodeToString(saved, Base64.NO_WRAP)).putBoolean("connected", true).commit())
+        check(prefs.edit().putString("session", Base64.encodeToString(saved, Base64.NO_WRAP))
+            .putString("local-account-space", accountSpace(value.endpoint, value.auth.userId))
+            .putBoolean("connected", true).commit())
         session = value
     }
 
@@ -413,22 +427,34 @@ class CloudLunch private constructor(private val context: Context) {
                 init(Cipher.DECRYPT_MODE, key(false), GCMParameterSpec(128, saved.copyOfRange(0, 12)))
             }
             val json = JSONObject(cipher.doFinal(saved.copyOfRange(12, saved.size)).toString(Charsets.UTF_8))
+            val access = json.getString("access")
+            // Older encrypted sessions stored only the issuer's token, which already includes the user ID.
+            val userId = json.optString("userId").ifBlank {
+                val claims = Base64.decode(access.split('.')[1], Base64.URL_SAFE or Base64.NO_WRAP)
+                JSONObject(claims.toString(Charsets.UTF_8)).getString("sub")
+            }
             LunchSession(validateProject(json.getString("endpoint")), json.getString("key"),
                 json.optString("household").takeIf(String::isNotBlank),
                 json.optString("role").takeIf(String::isNotBlank)?.let(CloudRole::valueOf),
                 json.optString("displayName").takeIf(String::isNotBlank),
-                LunchAuth(json.getString("access"), json.getString("refresh"), json.getLong("expires"),
-                    ProfileAvatar.fromKey(json.optString("avatar"))))
+                LunchAuth(access, json.getString("refresh"), json.getLong("expires"),
+                    ProfileAvatar.fromKey(json.optString("avatar")), java.util.UUID.fromString(userId).toString()))
         }.getOrNull()
     }
 
     private fun clear(keepConnected: Boolean = false) {
-        check(prefs.edit().remove("session").putBoolean("connected", keepConnected).commit())
+        val edit = prefs.edit().remove("session").putBoolean("connected", keepConnected)
+        val scope = localAccountSpace
+        if (keepConnected && scope != null) edit.putString("local-account-space", scope)
+        else edit.remove("local-account-space")
+        check(edit.commit())
         session = null
         if (!keepConnected) LifeNotifications(context).disableFamilyAlerts()
     }
 
-    private data class LunchAuth(val access: String, val refresh: String, val expiresAt: Long, val avatar: ProfileAvatar?)
+    private data class LunchAuth(
+        val access: String, val refresh: String, val expiresAt: Long, val avatar: ProfileAvatar?, val userId: String,
+    )
     private data class LunchSession(
         val endpoint: String, val key: String, val household: String?, val role: CloudRole?, val displayName: String?,
         val auth: LunchAuth,

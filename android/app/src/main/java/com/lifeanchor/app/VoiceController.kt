@@ -16,6 +16,7 @@ import android.speech.RecognitionSupportCallback
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import java.io.File
 import java.util.Locale
 import java.util.UUID
@@ -23,7 +24,7 @@ import java.util.UUID
 enum class VoiceInputPhase { PREPARING, LISTENING, PROCESSING }
 
 internal fun needsTranscriptReview(confidence: Float?): Boolean =
-    confidence != null && confidence >= 0f && confidence < .45f
+    confidence == null || !confidence.isFinite() || confidence !in .45f..1f
 
 class VoiceController(private val activity: MainActivity) {
     private var permissionAction: (() -> Unit)? = null
@@ -36,13 +37,15 @@ class VoiceController(private val activity: MainActivity) {
     private var recordingFile: File? = null
     private var recordingResult: ((File?) -> Unit)? = null
     private var player: MediaPlayer? = null
+    private var spokenReply: Pair<String, (String) -> Unit>? = null
     private var ttsReady = false
     private val tts = TextToSpeech(activity) { ttsReady = it == TextToSpeech.SUCCESS }
 
     val recording: Boolean get() = recorder != null
     val listening: Boolean get() = recognizer != null
     val canRecognize: Boolean get() =
-        Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(activity)
+        Build.VERSION.SDK_INT >= 31 &&
+            runCatching { SpeechRecognizer.isOnDeviceRecognitionAvailable(activity) }.getOrDefault(false)
     val canRequestLanguageDetection: Boolean get() = Build.VERSION.SDK_INT >= 34 && canRecognize
 
     fun downloadOfflineModel(language: Language, status: (String) -> Unit) {
@@ -258,8 +261,10 @@ class VoiceController(private val activity: MainActivity) {
         micLevel = null
         val phase = micPhase
         micPhase = null
-        engine?.cancel()
-        engine?.destroy()
+        if (engine != null) {
+            runCatching { engine.cancel() }
+            runCatching { engine.destroy() }
+        }
         phase?.invoke(null)
     }
 
@@ -269,16 +274,40 @@ class VoiceController(private val activity: MainActivity) {
             status("The local voice isn’t ready. The text is still available.")
             return
         }
-        val locale = Locale.forLanguageTag(language.tag)
-        val voice = tts.voices.orEmpty().filter {
-            !it.isNetworkConnectionRequired && it.locale.language == locale.language && "notInstalled" !in it.features.orEmpty()
-        }.maxWithOrNull(compareBy({ it.locale == locale }, { it.quality }))
-        if (voice == null) {
-            status("No offline ${if (language == Language.HINDI) "Hindi" else "English"} voice is installed.")
-            return
+        val failure = "Couldn’t read this aloud. You can read the text on screen."
+        try {
+            val locale = Locale.forLanguageTag(language.tag)
+            val voice = tts.voices.orEmpty().filter {
+                !it.isNetworkConnectionRequired && it.locale.language == locale.language && "notInstalled" !in it.features.orEmpty()
+            }.maxWithOrNull(compareBy({ it.locale == locale }, { it.quality }))
+            if (voice == null) {
+                status("No offline ${if (language == Language.HINDI) "Hindi" else "English"} voice is installed. You can read the text on screen.")
+                return
+            }
+            val id = UUID.randomUUID().toString()
+            spokenReply = id to status
+            tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                private fun finished(id: String?, error: Boolean) {
+                    activity.runOnUiThread {
+                        val reply = spokenReply
+                        if (reply != null && id == reply.first) {
+                            spokenReply = null
+                            if (error) reply.second(failure)
+                        }
+                    }
+                }
+                override fun onStart(utteranceId: String?) = Unit
+                override fun onDone(utteranceId: String?) = finished(utteranceId, false)
+                @Deprecated("Required on older Android speech engines.")
+                override fun onError(utteranceId: String?) = finished(utteranceId, true)
+                override fun onError(utteranceId: String?, errorCode: Int) = finished(utteranceId, true)
+            })
+            check(tts.setVoice(voice) == TextToSpeech.SUCCESS)
+            check(tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, id) == TextToSpeech.SUCCESS)
+        } catch (_: RuntimeException) {
+            spokenReply = null
+            status(failure)
         }
-        tts.voice = voice
-        tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, UUID.randomUUID().toString())
     }
 
     fun play(file: File, status: (String) -> Unit) {
@@ -287,8 +316,8 @@ class VoiceController(private val activity: MainActivity) {
         player = media
         try {
             media.setDataSource(file.absolutePath)
-            media.setOnPreparedListener { it.start() }
-            media.setOnCompletionListener { stopPlayback() }
+            media.setOnPreparedListener { if (player === it) it.start() }
+            media.setOnCompletionListener { if (player === it) stopPlayback() }
             media.setOnErrorListener { _, _, _ ->
                 stopPlayback()
                 status("This recording couldn’t be played.")
@@ -365,9 +394,11 @@ class VoiceController(private val activity: MainActivity) {
     }
 
     fun stopPlayback() {
-        tts.stop()
-        player?.release()
+        spokenReply = null
+        runCatching { tts.stop() }
+        val previous = player
         player = null
+        previous?.release()
     }
 
     fun close() {

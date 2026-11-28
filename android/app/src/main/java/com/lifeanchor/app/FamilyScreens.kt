@@ -95,10 +95,11 @@ fun MainActivity.renderFamilyLock() {
             }
             unlock.isEnabled = false
             feedback.text = if (setup) "Setting passcode…" else "Checking passcode…"
+            val profile = store
             Thread {
-                val check = runCatching { if (setup) { store.setPin(value, author); true } else store.checkPin(value) }
+                val check = runCatching { if (setup) { profile.setPin(value, author); true } else profile.checkPin(value) }
                 runOnUiThread {
-                    if (isFinishing || isDestroyed || !form.isAttachedToWindow) return@runOnUiThread
+                    if (isFinishing || isDestroyed || store !== profile || !form.isAttachedToWindow) return@runOnUiThread
                     unlock.isEnabled = true
                     when {
                         check.getOrNull() == true -> {
@@ -162,10 +163,10 @@ fun MainActivity.renderFamilyMemories() {
     }
 }
 
-private fun MainActivity.renderMemoryEditor(memory: Memory?) {
+internal fun MainActivity.renderMemoryEditor(memory: Memory?, destination: Screen = Screen.FAMILY_MEMORY) {
     content.removeAllViews()
     content.apply {
-        eyebrow("Manage memories")
+        eyebrow(if (destination == Screen.REMEMBER) "Remember" else "Manage memories")
         heading(if (memory == null) "Add a memory" else "Edit memory")
         gap()
         copy("Write the answer as it should be read aloud.")
@@ -189,13 +190,14 @@ private fun MainActivity.renderMemoryEditor(memory: Memory?) {
                     feedback.text = "Save an everyday, non-medical memory."
                 end.isNotEmpty() && runCatching { LocalDate.parse(end) }.isFailure ->
                     feedback.text = "Enter a date as YYYY-MM-DD, or leave it empty."
-                else -> saveFamilyChange(feedback, Screen.FAMILY_MEMORY) {
+                else -> saveFamilyChange(feedback, destination) {
                     store.saveMemory(Memory(memory?.id ?: newId(), Category.entries[category.selectedItemPosition],
-                        title, words, otherNames, end.ifEmpty { null }, System.currentTimeMillis()))
+                        title, words, otherNames, end.ifEmpty { null }, System.currentTimeMillis(),
+                        recordedByYou = destination == Screen.REMEMBER))
                 }
             }
         }
-        action("Cancel", Tone.TEXT) { navigate(Screen.FAMILY_MEMORY) }
+        action("Cancel", Tone.TEXT) { navigate(destination) }
         if (memory != null) {
             action("Delete memory", Tone.TEXT) {
                 confirmDelete(memory.name, "memory", memory.id, Screen.FAMILY_MEMORY, feedback)
@@ -253,7 +255,7 @@ fun MainActivity.renderFamilyEvents() {
 
 private fun eventSummary(event: DayEvent): String =
     if (event.type == EventType.APPOINTMENT) "Scheduled for ${timeLabel(event.time)} IST"
-    else "Recorded as completed at ${timeLabel(event.time)} IST"
+    else "Activity time entered as ${timeLabel(event.time)} IST"
 
 private fun MainActivity.renderEventEditor(event: DayEvent?) {
     voice.cancelListening()
@@ -504,7 +506,7 @@ private fun LinearLayout.timeField(label: String, initial: String): EditText {
 private fun EditText.limited(length: Int) = apply { filters = arrayOf(android.text.InputFilter.LengthFilter(length)) }
 
 private fun MainActivity.saveFamilyChange(feedback: android.widget.TextView, screen: Screen, save: () -> Unit) {
-    if (!familyUnlocked) {
+    if (screen.isFamily && !familyUnlocked) {
         navigate(Screen.FAMILY_LOCK)
         return
     }

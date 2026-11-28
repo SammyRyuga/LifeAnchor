@@ -23,8 +23,9 @@ internal enum class ProfileAvatar(val label: String, val artwork: Int) {
 
 internal fun MainActivity.chooseProfilePicture() {
     openPanel("Choose profile picture") { dialog ->
-        copy("Your picture appears on family invitations you create.")
-        var selected = cloud.profileAvatar
+        val connected = cloud.signedIn
+        copy(if (connected) "Your picture appears on family invitations you create." else "Choose a picture for this phone’s profile.")
+        var selected = if (connected) cloud.profileAvatar else store.profileAvatar
         val tiles = mutableMapOf<ProfileAvatar, Button>()
         val feedback = status()
         fun showSelection() {
@@ -66,6 +67,12 @@ internal fun MainActivity.chooseProfilePicture() {
         lateinit var cancel: Button
         save = action("Save picture", Tone.PRIMARY) {
             val choice = selected
+            if (!connected) {
+                store.profileAvatar = choice
+                navigate(Screen.PROFILE)
+                content.status("Profile picture saved.")
+                return@action
+            }
             save.isEnabled = false
             cancel.isEnabled = false
             dialog.setCancelable(false)

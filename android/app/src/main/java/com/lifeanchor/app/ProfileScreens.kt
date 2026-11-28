@@ -24,7 +24,8 @@ fun MainActivity.renderProfile() {
                 orientation = if (compact) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
             }
-            identity.illustration(cloud.profileAvatar.artwork, if (compact) 52 else 62)
+            val portrait = if (cloud.signedIn) cloud.profileAvatar else store.profileAvatar
+            identity.illustration(portrait.artwork, if (compact) 52 else 62)
             val name = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
                 tag = "card"
@@ -52,6 +53,8 @@ fun MainActivity.renderProfile() {
                 action(if (cloud.reconnectRequired) "Log in again" else "Log in to a connected account", Tone.TEXT) {
                     navigate(Screen.SIGN_IN)
                 }
+            } else if (LifeStore.hasEarlierProfile(context)) {
+                copy("Records saved before profiles were separated are in the phone profile. Sign out from Family sharing to find them.")
             }
         }
         card(Palette.blue) {
@@ -179,7 +182,7 @@ private fun MainActivity.notificationSettings() = with(content) {
     }
 }
 
-private fun <T> LinearLayout.options(entries: List<Pair<T, String>>, current: T, update: (T) -> Unit) {
+internal fun <T> LinearLayout.options(entries: List<Pair<T, String>>, current: T, update: (T) -> Unit) {
     val group = RadioGroup(context).apply { orientation = RadioGroup.VERTICAL }
     entries.forEach { (value, label) ->
         group.addView(RadioButton(context).apply {
@@ -207,22 +210,18 @@ fun MainActivity.renderAbout() {
         }
         card(Palette.lavender) {
             heading("What’s new")
-            eyebrow("Version ${BuildConfig.VERSION_NAME}")
+            eyebrow("Stabilization preview")
             gap(8)
-            eyebrow("Hear what’s on today")
-            copy("Ask “What’s on today?” for a short overview of your saved appointments and activities.")
+            eyebrow("Learn before setting up")
+            copy("Try a practice question or routine first. Find the tutorial again on Home.")
             gap(8)
-            eyebrow("Guide by voice")
-            copy("Say “repeat”, “next”, “pause”, or “resume” while following a routine.")
+            eyebrow("Use this phone offline")
+            copy("Use memories, your day, and routines with a phone profile. Each connected account has its own space.")
             gap(8)
-            eyebrow("Try again or type")
-            copy("If Life Anchor misses your question, choose Try again or Type instead from the prompt.")
+            eyebrow("Keep the text in view")
+            copy("Type a question or correct the words Life Anchor heard. You can read the answer if the phone can’t speak it.")
             gap(8)
-            eyebrow("Everyday Family sharing")
-            copy("Share questions about saved items or appointments with someone you trust. Their reply shows who answered and when.")
-            gap(8)
-            eyebrow("Profile portraits and invitations")
-            copy("Choose a portrait in Profile. Your invitation shows your name and portrait, the role for the person joining, and when the invitation expires.")
+            status("Build version ${BuildConfig.VERSION_NAME}")
         }
         card(Palette.blue) {
             heading("Answers you can trace")

@@ -13,6 +13,7 @@ android {
         targetSdk 36
         versionCode 4
         versionName '1.2.5'
+        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
         buildConfigField 'String', 'LIFE_ANCHOR_URL', groovy.json.JsonOutput.toJson(
             providers.environmentVariable('LIFEANCHOR_SUPABASE_URL').orElse('').get())
         buildConfigField 'String', 'LIFE_ANCHOR_PUBLISHABLE_KEY', groovy.json.JsonOutput.toJson(
@@ -32,4 +33,6 @@ kotlin {
 dependencies {
     implementation 'com.journeyapps:zxing-android-embedded:4.3.0'
     testImplementation 'junit:junit:4.13.2'
+    androidTestImplementation 'androidx.test.ext:junit:1.2.1'
+    androidTestImplementation 'androidx.test.uiautomator:uiautomator:2.3.0'
 }

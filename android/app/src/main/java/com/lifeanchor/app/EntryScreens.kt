@@ -1,76 +1,70 @@
 package com.lifeanchor.app
 
 import android.content.Context
+import android.text.Editable
+import android.text.InputFilter
 import android.text.InputType
+import android.text.TextWatcher
 import android.util.Patterns
-import android.view.MotionEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
-import kotlin.math.abs
 
-private val welcomePages = listOf(
-    "A little help remembering." to "Find where you left something, check what’s on today, or follow a familiar routine.",
-    "Ask in your own words." to "Speak or type a question. Life Anchor answers from your saved records and tells you when there’s no record.",
-    "Share only if you choose." to "Ask someone you trust. Their reply shows who answered and when.",
-)
+internal fun MainActivity.openWelcomeSetup() = navigate(Screen.WELCOME)
 
-internal fun MainActivity.openWelcomeSetup() = navigate(Screen.WELCOME, welcomePages.lastIndex.toString())
-
-fun MainActivity.renderWelcome(page: Int) {
-    val step = page.coerceIn(welcomePages.indices)
-    val (title, detail) = welcomePages[step]
-    val artwork = listOf(R.drawable.illustration_notes, R.drawable.illustration_listen, R.drawable.illustration_trusted)
-    fun move(offset: Int) {
-        val next = step + offset
-        if (next in welcomePages.indices) navigate(Screen.WELCOME, next.toString())
+internal fun MainActivity.renderWelcome() = with(content) {
+    illustratedHeading("Welcome to Life Anchor", R.drawable.illustration_notes)
+    copy("Find a saved memory, check your day, or follow a familiar routine.")
+    action("Get started", Tone.PRIMARY) {
+        store.setupStage = SetupStage.LANGUAGE
+        resumeLocalSpace()
     }
-    content.apply {
-        status("${step + 1} of ${welcomePages.size}")
-        val slide = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            minimumHeight = context.dp(245)
-            illustration(artwork[step], if (resources.configuration.fontScale > 1.3f) 54 else 76)
-            gap(8)
-            heading(title)
-            gap(8)
-            copy(detail)
-        }
-        var startX = 0f
-        var startY = 0f
-        slide.setOnTouchListener { view, event ->
-            val distance = event.x - startX
-            val horizontal = abs(distance) > abs(event.y - startY) * 1.4f
-            when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
-                    startX = event.x
-                    startY = event.y
-                }
-                MotionEvent.ACTION_MOVE -> if (horizontal && abs(distance) > view.context.dp(12)) {
-                    view.parent.requestDisallowInterceptTouchEvent(true)
-                }
-                MotionEvent.ACTION_UP -> {
-                    view.parent.requestDisallowInterceptTouchEvent(false)
-                    if (horizontal && abs(distance) >= view.context.dp(48)) move(if (distance < 0) 1 else -1)
-                    else view.performClick()
-                }
-                MotionEvent.ACTION_CANCEL -> view.parent.requestDisallowInterceptTouchEvent(false)
-            }
-            true
-        }
-        addView(slide, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-        gap(12)
-        if (step == welcomePages.lastIndex) {
-            action("Sign up", Tone.PRIMARY) { navigate(Screen.SIGN_UP, "welcome") }
-            action("Log in") { navigate(Screen.SIGN_IN, "welcome") }
-        } else {
-            action("Next", Tone.PRIMARY) { move(1) }
-        }
-        if (step > 0) action("Previous", Tone.TEXT) { move(-1) }
+    action("Log in to an existing account", Tone.TEXT) { navigate(Screen.SIGN_IN, "welcome") }
+}
+
+internal fun MainActivity.renderSetupLanguage() = with(content) {
+    heading("Choose your answer language")
+    copy("Choose the language for answers and spoken replies. You can change it in Settings.")
+    options(listOf(Language.ENGLISH to "English", Language.HINDI to "हिन्दी"), store.language) {
+        store.language = it
     }
+    action("Next", Tone.PRIMARY) { startTutorial(Screen.LOCAL_ROLE) }
+    action("Back", Tone.TEXT, ::navigateBack)
+}
+
+internal fun MainActivity.renderLocalRole() = with(content) {
+    heading("Who are you setting up Life Anchor for?")
+    fun choose(role: ProfileRole) {
+        store.profileRole = role
+        store.setupStage = SetupStage.PROFILE
+        resumeLocalSpace()
+    }
+    action("I use Life Anchor", Tone.PRIMARY) { choose(ProfileRole.PERSONAL) }
+    action("I’m helping someone") { choose(ProfileRole.HELPER) }
+    action("Back", Tone.TEXT, ::navigateBack)
+}
+
+internal fun MainActivity.renderLocalProfile() = with(content) {
+    heading("Set up this phone")
+    copy("Your memories, day, and routines can stay on this phone.")
+    val label = if (store.profileRole == ProfileRole.HELPER) "Name of the person you help (optional)" else "Your name (optional)"
+    val name = field(label, initial = store.setupName)
+    name.filters = arrayOf(InputFilter.LengthFilter(40))
+    name.addTextChangedListener(object : TextWatcher {
+        override fun beforeTextChanged(text: CharSequence?, start: Int, count: Int, after: Int) = Unit
+        override fun onTextChanged(text: CharSequence?, start: Int, before: Int, count: Int) {
+            store.setupName = text?.toString().orEmpty()
+        }
+        override fun afterTextChanged(text: Editable?) = Unit
+    })
+    action("Open Life Anchor", Tone.PRIMARY) {
+        store.finishSetup(name.text.toString().trim())
+        resumeLocalSpace()
+    }
+    action("Back", Tone.TEXT, ::navigateBack)
 }
 
 private data class AccountFields(
@@ -83,14 +77,18 @@ private data class AccountFields(
     val publicKey: String get() = keyField?.text?.toString()?.trim() ?: BuildConfig.LIFE_ANCHOR_PUBLISHABLE_KEY
 }
 
-private fun LinearLayout.accountFields(): AccountFields {
+private fun LinearLayout.accountFields(creating: Boolean = false): AccountFields {
     val hasPreset = BuildConfig.LIFE_ANCHOR_URL.isNotBlank() && BuildConfig.LIFE_ANCHOR_PUBLISHABLE_KEY.isNotBlank()
     val project = if (hasPreset) null else field("Supabase project URL", "https://project.supabase.co",
         inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
     val key = if (hasPreset) null else field("Publishable key", "sb_publishable_…",
         inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS)
+    project?.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
+    key?.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
     val email = field("Account email", inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS)
     val password = field("Account password", inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
+    email.setAutofillHints(View.AUTOFILL_HINT_EMAIL_ADDRESS)
+    password.setAutofillHints(if (creating) "newPassword" else View.AUTOFILL_HINT_PASSWORD)
     password.isSaveEnabled = false
     email.imeOptions = EditorInfo.IME_ACTION_NEXT
     email.nextFocusForwardId = password.id
@@ -99,14 +97,14 @@ private fun LinearLayout.accountFields(): AccountFields {
 
 fun MainActivity.renderSignUp(fromWelcome: Boolean, fromInvitation: Boolean) {
     val source = if (fromInvitation) FAMILY_INVITE_SIGN_IN else if (fromWelcome) "welcome" else null
-    content.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
     content.heading("Create an account")
     content.copy(if (fromInvitation) "Create an account to review your family invitation."
-        else "Use your email and a password to create a Life Anchor account.")
+        else "Family sharing uses an account. Records saved in your phone profile stay there.")
     content.card {
-        val fields = accountFields()
+        val fields = accountFields(creating = true)
         val repeat = field("Confirm password", inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
         repeat.isSaveEnabled = false
+        repeat.setAutofillHints("newPassword")
         fields.password.imeOptions = EditorInfo.IME_ACTION_NEXT
         fields.password.nextFocusForwardId = repeat.id
         repeat.imeOptions = EditorInfo.IME_ACTION_DONE
@@ -136,10 +134,14 @@ fun MainActivity.renderSignUp(fromWelcome: Boolean, fromInvitation: Boolean) {
                     val key = fields.publicKey
                     cloudWork(feedback, { cloud.signUp(project, key, email, password) }) { result ->
                         create.isEnabled = true
-                        result.onSuccess {
+                        result.onSuccess { registration ->
                             fields.password.text.clear()
                             repeat.text.clear()
-                            finishAccountEntry(fromInvitation)
+                            if (registration == RegistrationResult.SIGNED_IN) {
+                                finishAccountEntry(fromInvitation)
+                            } else {
+                                feedback.text = "Check your email and follow the confirmation link. Then return here and log in."
+                            }
                         }.onFailure { feedback.text = cloudFeedback(it) }
                     }
                 }
@@ -152,14 +154,14 @@ fun MainActivity.renderSignUp(fromWelcome: Boolean, fromInvitation: Boolean) {
             } else false
         }
     }
-    content.action(if (fromWelcome) "Back to welcome" else "Back to Log in", Tone.TEXT) {
-        if (fromWelcome) openWelcomeSetup() else navigate(Screen.SIGN_IN, source)
+    content.action("Back to Log in", Tone.TEXT) { navigate(Screen.SIGN_IN, source) }
+    if (fromWelcome) {
+        content.action("Back to welcome", Tone.TEXT) { openWelcomeSetup() }
     }
 }
 
 fun MainActivity.renderSignIn(fromWelcome: Boolean, fromInvitation: Boolean) {
     val host = content
-    host.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
     host.heading("Log in")
     host.copy("Log in with your Life Anchor email and password.")
     if (fromInvitation) {
@@ -169,7 +171,7 @@ fun MainActivity.renderSignIn(fromWelcome: Boolean, fromInvitation: Boolean) {
             copy("Review the invitation after signing in.")
         }
     } else {
-        host.status("If you’re new to Family sharing, you’ll choose a role after logging in.")
+        host.copy("This opens your account’s own space. To return to your phone profile later, sign out in Family sharing.")
     }
     host.card {
         val fields = accountFields()
@@ -183,6 +185,11 @@ fun MainActivity.renderSignIn(fromWelcome: Boolean, fromInvitation: Boolean) {
             val publicKey = fields.publicKey
             val account = email.text.toString().trim()
             val secret = password.text.toString()
+            if (!Patterns.EMAIL_ADDRESS.matcher(account).matches() || secret.isBlank()) {
+                feedback.text = "Enter your email and password."
+                if (!Patterns.EMAIL_ADDRESS.matcher(account).matches()) email.requestFocus() else password.requestFocus()
+                return@action
+            }
             connect.isEnabled = false
             feedback.text = "Checking your connection…"
             (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager)
@@ -211,7 +218,7 @@ fun MainActivity.renderSignIn(fromWelcome: Boolean, fromInvitation: Boolean) {
 }
 
 private fun MainActivity.finishAccountEntry(fromInvitation: Boolean) {
-    store.finishedOnboarding = true
+    store.finishSetup()
     lastQuestion = ""
     lastAnswer = null
     lastAnswerLanguage = null
@@ -226,7 +233,7 @@ private fun MainActivity.finishAccountEntry(fromInvitation: Boolean) {
             navigate(Screen.CONNECTED)
             showError("This account already belongs to a family. Use an account without a family to accept the invitation.")
         }
-        assignedRole == CloudRole.PRIYA -> openAfterSetup(Screen.SHARED_LUNCH)
-        else -> openAfterSetup(Screen.HOME)
+        assignedRole == CloudRole.PRIYA -> navigate(Screen.SHARED_LUNCH)
+        else -> navigate(Screen.HOME)
     }
 }

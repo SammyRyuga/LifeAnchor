@@ -62,6 +62,7 @@ fun MainActivity.renderGuideDetail(id: String?, speakStep: Boolean = false) {
     val progress = store.progress(routine.id)
     val total = routine.steps.size
     fun move(command: GuideCommand, readNext: Boolean) {
+        if (progress != store.progress(routine.id)) return
         val next = command.updatedProgress(progress, total) ?: return
         store.saveProgress(next)
         navigate(Screen.GUIDE_DETAIL, routine.id, speakGuideStep = readNext)
@@ -127,6 +128,7 @@ private fun MainActivity.routineVoiceControls(
     paused: Boolean,
     onCommand: (GuideCommand) -> Unit,
 ) {
+    if (!voice.canRecognize) return
     val hindi = (store.speechMode.fixedLanguage ?: store.language) == Language.HINDI
     val hint = if (hindi) {
         if (paused) "“जारी रखें” बोलें।" else "“दोहराएँ”, “अगला कदम” या “रुकें” बोलें।"

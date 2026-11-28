@@ -1,61 +1,82 @@
 package com.lifeanchor.app
 
 import android.widget.LinearLayout
+import android.view.View
 
-data class TutorialSession(val destination: Screen, val role: CloudRole?, val step: Int)
-data class TutorialStep(val screen: Screen, val title: String, val detail: String)
+internal data class TutorialSession(val destination: Screen, val step: Int)
 
-fun tutorialSteps(role: CloudRole?): List<TutorialStep> = if (role == CloudRole.PRIYA) {
-    listOf(
-        TutorialStep(
-            Screen.SHARED_LUNCH, "Check for a shared question",
-            "Try Refresh requests. If a question is waiting, Review and reply opens it. Use I can’t confirm when you’re unsure.",
-        ),
-        TutorialStep(
-            Screen.PROFILE, "Find your account controls",
-            "Use Family sharing to check your account. Settings has language and spoken reply preferences.",
-        ),
-    )
-} else {
-    listOf(
-        TutorialStep(
-            Screen.HOME, "Try asking",
-            "Tap Ask aloud and wait for Listening, or use Type instead. If asked whether to share, choose what you want to do.",
-        ),
-        TutorialStep(
-            Screen.REMEMBER, "Find your records",
-            "Remember holds saved details. Try My day for activities or Guide for routines in the bottom bar.",
-        ),
-        TutorialStep(
-            Screen.PROFILE, "Find sharing and settings",
-            "Family space is where you add records on this phone. Family sharing lets you pair with someone using another phone.",
-        ),
-    )
+private val practiceTitles = listOf("Ask and listen", "When a record is missing", "Follow a routine", "Find Home")
+
+internal fun MainActivity.renderTutorial(step: Int) = with(content) {
+    if (step < 0) {
+        illustratedHeading("How to use Life Anchor", R.drawable.illustration_tutorial)
+        copy("Practice asking, listening, and following a routine. The examples stay here in the tutorial.")
+        action("Start tutorial", Tone.PRIMARY) { moveTutorial(0) }
+    } else {
+        val current = step.coerceIn(practiceTitles.indices)
+        eyebrow("Practice · ${current + 1} of ${practiceTitles.size}")
+        heading(practiceTitles[current])
+        card {
+            eyebrow("Practice example")
+            when (current) {
+                0 -> practiceQuestion(this)
+                1 -> practiceMissing()
+                2 -> practiceRoutine(this)
+                3 -> {
+                    copy("Tap Home whenever you want to return to the main screen.")
+                    val feedback = status()
+                    action("Home", Tone.PRIMARY) {
+                        feedback.text = "Example Home. This is where you can ask a question or open your records."
+                    }
+                }
+            }
+        }
+        action(if (current == practiceTitles.lastIndex) "Finish tutorial" else "Next", Tone.TEXT) {
+            if (current == practiceTitles.lastIndex) finishTutorial() else moveTutorial(current + 1)
+        }
+    }
+    action("Back", Tone.TEXT) { moveTutorial(step - 1) }
+    action("Skip tutorial", Tone.TEXT) { finishTutorial() }
 }
 
-fun MainActivity.renderTutorial(role: CloudRole?) {
-    content.apply {
-        illustration(R.drawable.illustration_tutorial, if (resources.configuration.fontScale > 1.3f) 90 else 132)
-        gap(8)
-        heading("How to use Life Anchor")
-        gap(8)
-        copy(if (role == CloudRole.PRIYA) {
-            "Follow the tips to find shared requests and learn how to reply."
-        } else {
-            "Follow the tips as you ask a question, open your records, and find your settings."
-        })
-        gap()
-        action("Start tutorial", Tone.PRIMARY) { advanceTutorial() }
-        action("Skip tutorial", Tone.TEXT) { finishTutorial() }
+private fun MainActivity.practiceQuestion(host: LinearLayout) = with(host) {
+    copy("Tap the practice question to see how a saved answer looks.")
+    val reply = LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL
+        accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
     }
+    action("Where are the example glasses?", Tone.PRIMARY) {
+        if (reply.childCount == 0) reply.apply {
+            val answer = if (store.language == Language.HINDI) {
+                "अभ्यास का उदाहरण। चश्मा मेज़ पर है।"
+            } else "Practice example. The glasses are on the table."
+            copy(answer)
+            copy("From the example memory")
+            val feedback = status()
+            action("Listen again") { speak(answer, feedback) }
+        }
+    }
+    addView(reply)
 }
 
-fun LinearLayout.tutorialTip(step: TutorialStep, number: Int, total: Int, advance: () -> Unit) {
-    card {
-        eyebrow("Tutorial · $number of $total")
-        heading(step.title)
-        copy(step.detail)
-        action(if (number == total) "Finish tutorial" else "Next step", Tone.TEXT, advance)
+private fun LinearLayout.practiceMissing() {
+    copy("Example question: Did I have lunch today?")
+    copy("There’s no lunch entry for today. You can ask someone you trust or keep the question private.")
+    val feedback = status()
+    action("Practice asking someone", Tone.PRIMARY) {
+        feedback.text = "In the app, you review your question before sharing. This example stayed private."
     }
-    gap(12)
+    action("Keep this private") { feedback.text = "The example question stayed private." }
+}
+
+private fun MainActivity.practiceRoutine(host: LinearLayout) = with(host) {
+    copy("Example routine: Get ready")
+    val step = status("Step 1 of 2. Choose your clothes.")
+    lateinit var next: android.widget.Button
+    next = action("Next routine step", Tone.PRIMARY) {
+        step.text = "Step 2 of 2. Put on your shoes."
+        next.isEnabled = false
+    }
+    val playback = status()
+    action("Repeat step") { speak(step.text.toString(), playback, Language.ENGLISH) }
 }

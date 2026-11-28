@@ -42,12 +42,18 @@ fun MainActivity.renderConnectedSharing() {
             val feedback = status()
             lateinit var signOut: Button
             signOut = action("Sign out", Tone.TEXT) {
-                signOut.isEnabled = false
-                feedback.text = "Signing out…"
-                cloudWork(feedback, cloud::signOut) { result ->
-                    signOut.isEnabled = true
-                    result.onSuccess { clearAnswerAndOpenConnection() }
-                        .onFailure { feedback.text = cloudFeedback(it) }
+                confirmAction(
+                    "Sign out of Family sharing?",
+                    "You’ll return to the phone profile. Log back in to open this account’s saved records and shared questions.",
+                    "Sign out", "Stay signed in",
+                ) {
+                    signOut.isEnabled = false
+                    feedback.text = "Signing out…"
+                    cloudWork(feedback, cloud::signOut) { result ->
+                        signOut.isEnabled = true
+                        result.onSuccess { resumeLocalSpace() }
+                            .onFailure { feedback.text = cloudFeedback(it) }
+                    }
                 }
             }
         } else {
@@ -61,7 +67,7 @@ fun MainActivity.renderConnectedSharing() {
                 if (cloud.reconnectRequired) action("Disconnect and use this phone", Tone.TEXT) {
                     feedback.text = "Disconnecting…"
                     cloudWork(feedback, cloud::signOut) { result ->
-                        result.onSuccess { clearAnswerAndOpenConnection() }.onFailure { feedback.text = cloudFeedback(it) }
+                        result.onSuccess { resumeLocalSpace() }.onFailure { feedback.text = cloudFeedback(it) }
                     }
                 }
             }
@@ -180,7 +186,7 @@ private fun MainActivity.openFamilySetup(code: String? = null) {
                 confirm.isEnabled = true
                 cancel.isEnabled = true
                 dialog.setCancelable(true)
-                result.onSuccess { openAfterSetup(if (cloud.role == CloudRole.PRIYA) Screen.SHARED_LUNCH else Screen.CONNECTED) }
+                result.onSuccess { navigate(if (cloud.role == CloudRole.PRIYA) Screen.SHARED_LUNCH else Screen.CONNECTED) }
                     .onFailure { feedback.text = cloudFeedback(it) }
             }
         }
@@ -292,13 +298,6 @@ private fun LinearLayout.addInviteQr(code: String) {
         topMargin = context.dp(8)
         bottomMargin = context.dp(8)
     })
-}
-
-private fun MainActivity.clearAnswerAndOpenConnection() {
-    lastQuestion = ""
-    lastAnswer = null
-    lastAnswerLanguage = null
-    navigate(Screen.CONNECTED)
 }
 
 fun MainActivity.renderSharedQuestions() {
