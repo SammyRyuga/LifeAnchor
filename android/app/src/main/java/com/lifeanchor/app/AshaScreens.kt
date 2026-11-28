@@ -160,13 +160,13 @@ private fun MainActivity.homeQuestionControls(
     mic = host.action(askLabel, Tone.MIC) {
         if (voice.listening) voice.cancelListening() else startListening()
     }.apply { visibility = if (speechAvailable) View.VISIBLE else View.GONE }
-    if (!speechAvailable) host.copy(words("You can type a question. Listening is unavailable on this phone.",
-        "आप सवाल लिख सकते हैं। इस फ़ोन पर सुनने की सुविधा उपलब्ध नहीं है।"))
     host.action(words("Type instead", "लिखकर पूछें"), if (speechAvailable) Tone.KEYBOARD else Tone.PRIMARY) {
         voice.cancelListening()
         feedback.text = ""
         openTypedQuestion { submit(it, store.language) }
     }
+    if (!speechAvailable) host.status(words("Listening is unavailable on this phone.",
+        "इस फ़ोन पर सुनने की सुविधा उपलब्ध नहीं है।"))
     panel = host.card {
         phaseLabel = heading("").apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
         hint = status().apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_NONE }
@@ -180,8 +180,7 @@ fun MainActivity.renderHome() {
     val host = content
     host.eyebrow(displayName)
     host.illustratedHeading(words("What’s on your mind?", "आपके मन में क्या है?"), R.drawable.illustration_voice)
-    host.copy(words("Ask about a memory, a daily activity, or a routine.", "किसी याद, आज की गतिविधि या दिनचर्या के बारे में पूछें।"))
-    host.gap()
+    host.gap(5)
 
     val touchExploration = getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true
     val speakAutomatically = store.autoSpeak && !touchExploration
@@ -270,6 +269,7 @@ fun MainActivity.renderHome() {
 
     micStatus = homeQuestionControls(host, ::submitQuestion)
     host.addView(resultArea)
+    host.status(words("Ask about a memory, your day, or a routine.", "किसी याद, आज की गतिविधि या दिनचर्या के बारे में पूछें।"))
 
     refreshReceipt = {
         resultArea.removeAllViews()

@@ -60,6 +60,17 @@ private fun Context.stampedSurface(fill: Int, offset: Int): Drawable = LayerDraw
 
 class PaperTexture(private val context: Context) : Drawable() {
     private val grain = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(22, 33, 39, 31) }
+    private val barPaint = Paint().apply { color = Palette.ink }
+    private var navLeft = 0
+    private var navRight = 0
+    private var navBottom = 0
+
+    internal fun setNavigationEdges(left: Int, right: Int, bottom: Int) {
+        navLeft = left
+        navRight = right
+        navBottom = bottom
+        invalidateSelf()
+    }
 
     override fun draw(canvas: Canvas) {
         canvas.drawColor(Palette.paper)
@@ -69,6 +80,13 @@ class PaperTexture(private val context: Context) : Drawable() {
                 canvas.drawCircle(x.toFloat(), y.toFloat(), context.dp(1) / 1.35f, grain)
             }
         }
+        val left = bounds.left.toFloat()
+        val right = bounds.right.toFloat()
+        val top = bounds.top.toFloat()
+        val bottom = bounds.bottom.toFloat()
+        if (navLeft > 0) canvas.drawRect(left, top, left + navLeft, bottom, barPaint)
+        if (navRight > 0) canvas.drawRect(right - navRight, top, right, bottom, barPaint)
+        if (navBottom > 0) canvas.drawRect(left, bottom - navBottom, right, bottom, barPaint)
     }
 
     override fun setAlpha(alpha: Int) { grain.alpha = alpha.coerceAtMost(22) }

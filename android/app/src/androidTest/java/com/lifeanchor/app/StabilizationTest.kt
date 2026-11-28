@@ -120,7 +120,13 @@ class StabilizationTest {
 
     private fun tap(text: String) {
         verify(text)
-        assertTrue("Expected to tap $text", find(text).click())
+        val item = find(text)
+        if (item.click()) return
+        val scroll = UiScrollable(UiSelector().scrollable(true))
+        repeat(4) {
+            if (scroll.scrollForward() && item.exists() && item.click()) return
+        }
+        throw AssertionError("Expected to tap $text after scrolling")
     }
 
     private fun capture(label: String) {

@@ -7,6 +7,7 @@ import android.app.Dialog
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
+import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.RippleDrawable
 import android.os.Build
@@ -76,6 +77,9 @@ class MainActivity : Activity() {
         voice = VoiceController(this)
         if (Build.VERSION.SDK_INT >= 30) {
             window.setDecorFitsSystemWindows(false)
+            window.isNavigationBarContrastEnforced = false
+            @Suppress("DEPRECATION")
+            window.navigationBarColor = Color.TRANSPARENT
         }
         val state = savedInstanceState?.takeIf { it.getString("local-space") == store.space.id }
         val restored = state?.getString("screen")?.let { Screen.valueOf(it) }
@@ -89,11 +93,6 @@ class MainActivity : Activity() {
             resumeLocalSpace()
         }
         LifeNotifications(this, store.space).rescheduleReminders()
-        if (Build.VERSION.SDK_INT >= 30) {
-            val lightBars = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
-                android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
-            window.insetsController?.setSystemBarsAppearance(lightBars, lightBars)
-        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -288,14 +287,19 @@ class MainActivity : Activity() {
 
     private fun renderShell() {
         var navigation: View? = null
+        val paper = PaperTexture(this)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = PaperTexture(this@MainActivity)
+            background = paper
             if (Build.VERSION.SDK_INT >= 30) {
                 setOnApplyWindowInsetsListener { view, insets ->
                     val padding = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.ime())
                     view.setPadding(padding.left, padding.top, padding.right, padding.bottom)
-                    navigation?.visibility = if (insets.isVisible(WindowInsets.Type.ime())) View.GONE else View.VISIBLE
+                    val typing = insets.isVisible(WindowInsets.Type.ime())
+                    val systemNav = insets.getInsets(WindowInsets.Type.navigationBars())
+                    if (typing) paper.setNavigationEdges(0, 0, 0)
+                    else paper.setNavigationEdges(systemNav.left, systemNav.right, systemNav.bottom)
+                    navigation?.visibility = if (typing) View.GONE else View.VISIBLE
                     insets
                 }
             }
@@ -364,6 +368,15 @@ class MainActivity : Activity() {
         if (!current.isFamily && !current.isEntry) navigation = addNavigation(root)
         setContentView(root)
         root.requestApplyInsets()
+        if (Build.VERSION.SDK_INT >= 30) {
+            root.post {
+                if (root.isAttachedToWindow) {
+                    val lightStatus = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                    val mask = lightStatus or android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+                    window.insetsController?.setSystemBarsAppearance(lightStatus, mask)
+                }
+            }
+        }
     }
 
     private fun addNavigation(root: LinearLayout): View {
