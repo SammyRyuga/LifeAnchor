@@ -249,6 +249,7 @@ set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000004';
 do $$
 begin
     perform public.lifeanchor_connect_household('Mira');
+    perform set_config('lifeanchor.test_replaced_invitation', public.lifeanchor_create_invite(), false);
     perform set_config('lifeanchor.test_invitation', public.lifeanchor_create_invite(), false);
     if (select display_name from public.lifeanchor_members) is distinct from 'Mira' then
         raise exception 'Household creation did not save the account name';
@@ -313,6 +314,14 @@ do $$
 declare
     preview jsonb := public.lifeanchor_invitation_details(current_setting('lifeanchor.test_invitation'));
 begin
+    begin
+        perform public.lifeanchor_invitation_details(current_setting('lifeanchor.test_replaced_invitation'));
+        raise exception 'A replaced invitation exposed the family preview';
+    exception when invalid_parameter_value then null; end;
+    begin
+        perform public.lifeanchor_connect_household('Anil', current_setting('lifeanchor.test_replaced_invitation'));
+        raise exception 'A replaced invitation let the recipient join';
+    exception when invalid_parameter_value then null; end;
     if public.lifeanchor_preview_invitation(current_setting('lifeanchor.test_invitation')) is distinct from 'Mira'
         or exists (select from public.lifeanchor_members) then
         raise exception 'Preview returned the wrong inviter or created a membership';
@@ -357,4 +366,4 @@ end
 $$;
 reset role;
 
-\echo PASS confirmed account pairing, read-only invitation previews, expiry, one-use invitations, and role enforcement
+\echo PASS confirmed account pairing, read-only invitation previews, expiry, replacement, one-use invitations, and role enforcement
