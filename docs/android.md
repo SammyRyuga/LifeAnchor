@@ -1,6 +1,6 @@
 # Life Anchor for Android
 
-The Kotlin app keeps local memories, routines, and activities in SQLite. New installations start without records. **Connected sharing** uses Supabase for lunch questions and replies between two accounts.
+The Kotlin app keeps local memories, routines, and activities in SQLite. New installations start without records. **Family sharing** uses Supabase for lunch questions and replies between two accounts.
 
 ## Build
 
@@ -20,15 +20,17 @@ adb shell am start -n com.lifeanchor.app/.MainActivity
 
 ## Try the app
 
-- Swipe through the three welcome screens or use **Next**. **Sign up** creates a named local profile. **Sign in** opens the separate account screen for connected sharing. The person asking questions lands on Home, and their trusted person lands in the shared lunch inbox.
+- The first welcome screen offers **Create a profile on this phone**, **Log in**, and **See how it works**. The family starter lands on Home, and their trusted person lands in the shared lunch inbox.
 - **Start tutorial** opens a guided walkthrough of the actual screens for asking or replying. The tips sit above the normal controls, and **Next step** opens the next screen. Open **How to use Life Anchor** from **Profile** to revisit it.
 - **Home** asks about everyday records. Try “Where are my glasses?”, “Did I have lunch today?”, or “Help me get ready.” Use the microphone or type.
-- The mic meter shows input level during listening. It clears when listening ends and uses a static indicator when Android animations are disabled.
-- **Remember** shows saved people, places, and objects with their source. **My day** shows completed events and upcoming appointments. **Guide** shows one step at a time and remembers where you paused.
+- **Ask aloud** shows when to wait, speak, or pause. The meter follows the live input and uses a static indicator when Android animations are disabled. **Cancel listening** closes the panel.
+- **Remember** searches saved people, places, and objects by name or alternate name. Results include their source. **My day** shows completed events and upcoming appointments. **Guide** shows one step at a time and remembers where you paused.
 - **Share question** creates a request with your consent. In **Family space**, your trusted person sets their name and a local passcode, reviews the question, and saves a reply. Ask again to see the name and timestamp.
 - **Family space** can also save memories, activities, and routines. Review drafts before saving. Optional routine recordings stay in the app’s private files.
-- For sharing between phones, choose **Profile → Connected sharing**. The person asking questions can choose **Invite someone you trust** to show a QR code. The other person chooses **Scan a family invitation** in Life Anchor, signs in if needed, and chooses **Join family** after reviewing the prompt. They can also enter the text code. Each invitation works once, expires after 24 hours, and replaces the previous invitation.
+- For sharing between phones, choose **Profile → Family sharing**. The person asking questions can choose **Invite someone you trust** to show a QR code. The other person chooses **Scan a family invitation** in Life Anchor, signs in if needed, and chooses **Join family** after reviewing the prompt. They can also enter the text code. Each invitation works once, expires after 24 hours, and replaces the previous invitation.
 - **Profile** is where you manage connected sharing, open the local family space, change **Settings**, and read **About Life Anchor**.
+- **Profile → Settings → Notifications** has separate switches for family alerts and routine reminders. Family alerts require a connected account and are checked periodically. In **Guide**, open a saved routine and choose **Set reminder time** for a daily reminder. Android can delay delivery.
+- **Settings → Voice input → Offline speech models** requests English or Hindi from Android on supported phones. If Android reports low confidence for a Home question, review the transcript before tapping **Ask**.
 
 The app runs on Android 8 and later. Voice input uses Android’s on-device speech service on Android 12 or later and checks installed speech models on Android 13 or later. On Android 14 or later, **Automatic** requests English and Hindi detection and switching when the service supports both languages. It uses the model the phone reports as available when only one is installed. Settings also offers manual English and Hindi. Spoken feedback uses an installed offline voice. [Android language switching](https://developer.android.com/reference/android/speech/RecognizerIntent#EXTRA_ENABLE_LANGUAGE_SWITCH)
 
@@ -42,7 +44,7 @@ On a physical Samsung phone, Life Anchor scanned a non-redeemable test QR displa
 
 The hosted Android join passed with two temporary confirmed accounts. The recipient saw zero requests before joining. The invitation survived sign-in, the recipient selected **Join family**, and the earlier lunch request appeared under **Shared lunch requests** with **Review and reply**. The same flow passed again with a QR generated by the redesigned Android invitation screen.
 
-On the Samsung, a person spoke the lunch question into the phone’s microphone, the app showed a lookup result, and the speaker confirmed hearing the spoken reply. **Keep this private** showed that the question was not shared. The walkthrough also covered the four navigation tabs, calendar, Profile, Settings, the interactive tutorial, About, the Family space passcode screen, and Connected sharing. The spoken-reply switch was tested and restored to its starting setting.
+On the Samsung, a person spoke the lunch question into the phone’s microphone, the app showed a lookup result, and the speaker confirmed hearing the spoken reply. **Keep this private** showed that the question was not shared. The walkthrough also covered the four navigation tabs, calendar, Profile, Settings, the interactive tutorial, About, the Family space passcode screen, and Family sharing. The spoken-reply switch was tested and restored to its starting setting.
 
 The redesigned scanner read the test QR on the Samsung. A separate screenshot of its active camera preview showed that the video followed the inside curve of the frame. The updated **Type instead** panel passed empty-input validation, cancellation, a typed lunch lookup, and declining to share the result.
 

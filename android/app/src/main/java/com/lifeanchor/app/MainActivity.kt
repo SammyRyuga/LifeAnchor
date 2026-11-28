@@ -1,5 +1,6 @@
 package com.lifeanchor.app
 
+import android.Manifest
 import android.app.Activity
 import android.app.Dialog
 import android.content.Intent
@@ -26,6 +27,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 internal const val FAMILY_INVITE_SIGN_IN = "family-invite"
+private const val NOTIFICATION_PERMISSION = 719
 
 enum class Screen {
     HOME, REMEMBER, DAY, GUIDE_LIST, GUIDE_DETAIL, QUESTIONS,
@@ -58,6 +60,7 @@ class MainActivity : Activity() {
     val isTutorialVisible: Boolean get() = tutorial != null
     internal var activePanel: Dialog? = null
     internal var pendingFamilyInvitation: String? = null
+    private var notificationPermissionResult: ((Boolean) -> Unit)? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -80,18 +83,40 @@ class MainActivity : Activity() {
             !store.finishedOnboarding -> Screen.WELCOME
             else -> Screen.HOME
         }
-        if (restored == Screen.TUTORIAL && tutorial == null) {
-            startTutorial(start)
-        } else if (restored == null && store.finishedOnboarding && start in setOf(Screen.HOME, Screen.SHARED_LUNCH)) {
-            openAfterSetup(start)
-        } else {
-            navigate(restored ?: start, savedInstanceState?.getString("screenId"))
+        if (restored != null || !openNotification(intent)) {
+            if (restored == Screen.TUTORIAL && tutorial == null) {
+                startTutorial(start)
+            } else if (restored == null && store.finishedOnboarding && start in setOf(Screen.HOME, Screen.SHARED_LUNCH)) {
+                openAfterSetup(start)
+            } else {
+                navigate(restored ?: start, savedInstanceState?.getString("screenId"))
+            }
         }
         if (Build.VERSION.SDK_INT >= 30) {
             val lightBars = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
                 android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
             window.insetsController?.setSystemBarsAppearance(lightBars, lightBars)
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (openNotification(intent)) setIntent(intent)
+    }
+
+    private fun openNotification(intent: Intent?): Boolean {
+        val destination = when (intent?.action) {
+            OPEN_FAMILY_ALERT -> if (cloud.role != null) Screen.SHARED_LUNCH else Screen.CONNECTED
+            OPEN_ROUTINE_REMINDER -> if (intent.data?.lastPathSegment?.let { id ->
+                store.routines().any { it.id == id && it.steps.isNotEmpty() }
+            } == true) Screen.GUIDE_DETAIL else Screen.GUIDE_LIST
+            else -> return false
+        }
+        val routine = intent.data?.lastPathSegment
+        intent.action = null
+        intent.data = null
+        navigate(destination, routine)
+        return true
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -328,8 +353,8 @@ class MainActivity : Activity() {
                 val page = currentId?.toIntOrNull() ?: 0
                 if (page > 0) navigate(Screen.WELCOME, (page - 1).toString()) else super.onBackPressed()
             }
-            Screen.SIGN_IN -> if (currentId == "welcome") navigate(Screen.WELCOME, "2") else navigate(Screen.CONNECTED)
-            Screen.SIGN_UP -> navigate(Screen.WELCOME, "2")
+            Screen.SIGN_IN -> if (currentId == "welcome") navigate(Screen.WELCOME) else navigate(Screen.CONNECTED)
+            Screen.SIGN_UP -> navigate(Screen.WELCOME)
             Screen.TUTORIAL -> finishTutorial()
             Screen.SETTINGS, Screen.ABOUT, Screen.CONNECTED -> navigate(Screen.PROFILE)
             Screen.GUIDE_DETAIL -> navigate(Screen.GUIDE_LIST)
@@ -345,6 +370,24 @@ class MainActivity : Activity() {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == VoiceController.PERMISSION) {
             voice.permissionResult(grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED)
+        }
+        if (requestCode == NOTIFICATION_PERMISSION) {
+            val action = notificationPermissionResult
+            notificationPermissionResult = null
+            action?.invoke(LifeNotifications(this).allowed)
+        }
+    }
+
+    internal fun requestNotifications(onResult: (Boolean) -> Unit) {
+        val allowed = LifeNotifications(this).allowed
+        if (!allowed && Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            if (notificationPermissionResult != null) return
+            notificationPermissionResult = onResult
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), NOTIFICATION_PERMISSION)
+        } else {
+            onResult(allowed)
         }
     }
 

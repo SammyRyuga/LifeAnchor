@@ -65,7 +65,7 @@ private fun String.matchesKey(other: String) = normalized(this) == normalized(ot
 fun normalized(text: String): String = text.lowercase(Locale.ROOT)
     .replace(Regex("[^\\p{L}\\p{M}\\p{N}]+"), " ").trim()
 
-private val mealQuestion = Regex("^(?:(?:did i (?:already )?(?:have|eat)|have i (?:already )?(?:had|eaten)) (?:my )?(breakfast|lunch|dinner)|what time (?:was |did i (?:have|eat) )(breakfast|lunch|dinner))(?: today)?$")
+private val mealQuestion = Regex("^(?:(?:did i (?:already )?(?:have|eat|finish)|have i (?:already )?(?:had|eaten|finished)) (?:my )?(breakfast|lunch|dinner)(?: already)?|(?:what time|when) (?:was |did i (?:have|eat) )(?:my )?(breakfast|lunch|dinner))(?: today)?$")
 
 private fun mealAskedAbout(q: String): EventType? {
     val meal = mealQuestion.matchEntire(q)?.groupValues?.drop(1)?.firstOrNull { it.isNotBlank() }

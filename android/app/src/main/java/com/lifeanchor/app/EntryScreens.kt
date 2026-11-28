@@ -59,9 +59,10 @@ fun MainActivity.renderWelcome(page: Int) {
         }
         addView(slide, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         gap(12)
-        if (step == pages.lastIndex) {
-            action("Sign up", Tone.PRIMARY) { navigate(Screen.SIGN_UP) }
-            action("Sign in") { navigate(Screen.SIGN_IN, "welcome") }
+        if (step == 0 || step == pages.lastIndex) {
+            action("Create a profile on this phone", Tone.PRIMARY) { navigate(Screen.SIGN_UP) }
+            action("Log in") { navigate(Screen.SIGN_IN, "welcome") }
+            if (step == 0) action("See how it works", Tone.TEXT) { move(1) }
         } else {
             action("Next", Tone.PRIMARY) { move(1) }
         }
@@ -71,9 +72,9 @@ fun MainActivity.renderWelcome(page: Int) {
 
 fun MainActivity.renderSignUp() {
     content.apply {
-        heading("Sign up")
+        heading("Create a profile")
         gap(8)
-        copy("Create a profile on this phone. Your name helps people recognize requests and replies.")
+        copy("Create a profile on this phone to use memories, daily records, and routines.")
         val name = field("Your name")
         name.filters = arrayOf(InputFilter.LengthFilter(40))
         val feedback = status()
@@ -89,16 +90,16 @@ fun MainActivity.renderSignUp() {
                 openAfterSetup(Screen.HOME)
             }
         }
-        action("Sign in to an existing account") { navigate(Screen.SIGN_IN, "welcome") }
-        action("Back to welcome", Tone.TEXT) { navigate(Screen.WELCOME, "2") }
+        action("Log in to a connected account") { navigate(Screen.SIGN_IN, "welcome") }
+        action("Back to welcome", Tone.TEXT) { navigate(Screen.WELCOME) }
     }
 }
 
 fun MainActivity.renderSignIn(fromWelcome: Boolean, fromInvitation: Boolean) {
     val host = content
     host.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
-    host.heading("Sign in")
-    host.copy("Use your confirmed Life Anchor account.")
+    host.heading("Log in")
+    host.copy("Use your confirmed Life Anchor account to share questions and replies with family.")
     var preferredRole = if (fromInvitation) CloudRole.PRIYA else null
     if (fromInvitation) {
         host.card(Palette.blue) {
@@ -129,7 +130,7 @@ fun MainActivity.renderSignIn(fromWelcome: Boolean, fromInvitation: Boolean) {
         password.imeOptions = EditorInfo.IME_ACTION_DONE
         val feedback = status()
         lateinit var connect: Button
-        connect = action("Sign in", Tone.PRIMARY) {
+        connect = action("Log in", Tone.PRIMARY) {
             val addr = project?.text?.toString() ?: BuildConfig.LIFE_ANCHOR_URL
             val publicKey = key?.text?.toString()?.trim() ?: BuildConfig.LIFE_ANCHOR_PUBLISHABLE_KEY
             val account = email.text.toString().trim()
@@ -172,8 +173,8 @@ fun MainActivity.renderSignIn(fromWelcome: Boolean, fromInvitation: Boolean) {
             } else false
         }
     }
-    host.action(if (fromWelcome) "Back to welcome" else "Back to Connected sharing", Tone.TEXT) {
-        if (fromWelcome) navigate(Screen.WELCOME, "2") else navigate(Screen.CONNECTED)
+    host.action(if (fromWelcome) "Back to welcome" else "Back to Family sharing", Tone.TEXT) {
+        if (fromWelcome) navigate(Screen.WELCOME) else navigate(Screen.CONNECTED)
     }
 }
 

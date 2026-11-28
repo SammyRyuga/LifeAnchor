@@ -13,7 +13,7 @@ fun tutorialSteps(role: CloudRole?): List<TutorialStep> = if (role == CloudRole.
         ),
         TutorialStep(
             Screen.PROFILE, "Find your account controls",
-            "Use Connected sharing to check your account. Settings has language and spoken reply preferences.",
+            "Use Family sharing to check your account. Settings has language and spoken reply preferences.",
         ),
     )
 } else {
@@ -28,7 +28,7 @@ fun tutorialSteps(role: CloudRole?): List<TutorialStep> = if (role == CloudRole.
         ),
         TutorialStep(
             Screen.PROFILE, "Find sharing and settings",
-            "Family space is where you add records on this phone. Connected sharing lets you pair with someone using another phone.",
+            "Family space is where you add records on this phone. Family sharing lets you pair with someone using another phone.",
         ),
     )
 }

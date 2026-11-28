@@ -38,7 +38,7 @@ object Palette {
     val focus = Color.rgb(24, 89, 165)
 }
 
-enum class Tone { MIC, PRIMARY, SECONDARY, TEXT, LAVENDER, BLUE }
+enum class Tone { MIC, KEYBOARD, PRIMARY, SECONDARY, TEXT, LAVENDER, BLUE }
 
 fun Context.dp(value: Int): Int = (value * resources.displayMetrics.density + .5f).toInt()
 
@@ -200,7 +200,7 @@ fun LinearLayout.gap(dp: Int = 12) {
     addView(View(context), LinearLayout.LayoutParams(1, context.dp(dp)))
 }
 
-fun LinearLayout.toggle(label: String, active: Boolean, onChange: (Boolean) -> Unit) {
+fun LinearLayout.toggle(label: String, active: Boolean, onChange: (Boolean) -> Unit): Switch {
     val track = StateListDrawable().apply {
         addState(intArrayOf(android.R.attr.state_checked), context.surface(Palette.mint).apply {
             setSize(context.dp(52), context.dp(26))
@@ -209,7 +209,7 @@ fun LinearLayout.toggle(label: String, active: Boolean, onChange: (Boolean) -> U
             setSize(context.dp(52), context.dp(26))
         })
     }
-    addView(Switch(context).apply {
+    return Switch(context).apply {
         text = label
         textSize = 17f
         setTextColor(Palette.ink)
@@ -225,8 +225,9 @@ fun LinearLayout.toggle(label: String, active: Boolean, onChange: (Boolean) -> U
             setSize(context.dp(24), context.dp(24))
         }
         isChecked = active
-        setOnCheckedChangeListener { _, checked -> onChange(checked) }
-    })
+        setOnClickListener { onChange(isChecked) }
+        addView(this)
+    }
 }
 
 fun LinearLayout.card(fill: Int = Palette.surface, block: LinearLayout.() -> Unit): LinearLayout = LinearLayout(context).apply {
@@ -247,7 +248,7 @@ fun LinearLayout.action(text: String, tone: Tone = Tone.SECONDARY, onClick: () -
         Tone.SECONDARY -> Palette.surface
         Tone.TEXT -> Palette.paper
         Tone.LAVENDER -> Palette.lavender
-        Tone.BLUE -> Palette.blue
+        Tone.BLUE, Tone.KEYBOARD -> Palette.blue
     }
     return Button(context).apply {
         this.text = text
@@ -262,10 +263,16 @@ fun LinearLayout.action(text: String, tone: Tone = Tone.SECONDARY, onClick: () -
         background = RippleDrawable(
             ColorStateList.valueOf(0x261859A5),
             if (tone == Tone.TEXT) context.surface(fill, thickness = 0)
-            else context.stampedSurface(fill, if (tone == Tone.MIC) 4 else 2),
+            else context.stampedSurface(fill, if (tone == Tone.MIC || tone == Tone.KEYBOARD) 4 else 2),
             null,
         )
         setPadding(context.dp(12), context.dp(7), context.dp(12), context.dp(7))
+        if (tone == Tone.KEYBOARD) {
+            setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_type_question, 0, 0, 0)
+            compoundDrawablePadding = context.dp(8)
+            val iconSpace = compoundDrawablesRelative[0].intrinsicWidth + compoundDrawablePadding
+            setPaddingRelative(paddingStart, paddingTop, paddingEnd + iconSpace, paddingBottom)
+        }
         setOnClickListener { onClick() }
         val params = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         params.topMargin = context.dp(8)

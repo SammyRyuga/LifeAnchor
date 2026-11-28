@@ -15,7 +15,7 @@ import java.util.UUID
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.PBEKeySpec
 
-class LifeStore(context: Context) : SQLiteOpenHelper(context, "life-anchor.db", null, 2) {
+class LifeStore(private val context: Context) : SQLiteOpenHelper(context, "life-anchor.db", null, 2) {
     private val prefs = context.getSharedPreferences("life-anchor", Context.MODE_PRIVATE)
     private val audioDirectory = File(context.filesDir, "approved-audio")
 
@@ -126,6 +126,7 @@ class LifeStore(context: Context) : SQLiteOpenHelper(context, "life-anchor.db", 
     fun delete(kind: String, id: String) {
         require(kind in setOf("memory", "event", "routine"))
         writableDatabase.delete("entries", "kind = ? AND id = ?", arrayOf(kind, id))
+        if (kind == "routine") LifeNotifications(context).removeReminder(id)
     }
 
     fun saveAudio(temp: File): String {

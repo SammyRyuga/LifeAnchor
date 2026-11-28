@@ -35,8 +35,8 @@ fun MainActivity.renderProfile() {
                 } else {
                     copy(when {
                         cloud.signedIn -> "Start or join a family to set your role."
-                        cloud.reconnectRequired -> "Sign in again to see your family role and shared requests."
-                        else -> "Your records are saved on this phone."
+                        cloud.reconnectRequired -> "Log in again to see your family role and shared requests."
+                        else -> "Your memories, day, and routines are saved on this phone."
                     })
                 }
             }
@@ -46,7 +46,12 @@ fun MainActivity.renderProfile() {
                 marginStart = context.dp(12)
             })
             addView(identity)
-            action("Connected sharing") { navigate(Screen.CONNECTED) }
+            action("Family sharing") { navigate(Screen.CONNECTED) }
+            if (!cloud.signedIn) {
+                action(if (cloud.reconnectRequired) "Log in again" else "Log in to a connected account", Tone.TEXT) {
+                    navigate(Screen.SIGN_IN)
+                }
+            }
         }
         card(Palette.blue) {
             copy("Add and manage memories, activities, and routines.")
@@ -102,6 +107,17 @@ fun MainActivity.renderSettings() {
                     SpeechMode.HINDI to "हिन्दी",
                 ), store.speechMode,
             ) { store.speechMode = it }
+            if (voice.canRequestLanguageDetection) {
+                action("Offline speech models") {
+                    openPanel("Offline speech models") { dialog ->
+                        copy("Ask Android to download a language for listening on this phone.")
+                        val feedback = status()
+                        action("Download English") { voice.downloadOfflineModel(Language.ENGLISH) { feedback.text = it } }
+                        action("Download Hindi") { voice.downloadOfflineModel(Language.HINDI) { feedback.text = it } }
+                        action("Done", Tone.TEXT) { dialog.dismiss() }
+                    }
+                }
+            }
         }
         card {
             heading("Preferred language")
@@ -113,6 +129,51 @@ fun MainActivity.renderSettings() {
         card {
             heading("Spoken replies")
             toggle("Speak replies automatically", store.autoSpeak) { store.autoSpeak = it }
+        }
+        notificationSettings()
+    }
+}
+
+private fun MainActivity.notificationSettings() = with(content) {
+    val notifications = LifeNotifications(this@notificationSettings)
+    val scope = cloud.alertScope
+    card {
+        heading("Notifications")
+        status(if (scope == null) "Connect a family to turn on family alerts." else
+            "Family activity is checked periodically. Delivery can take longer when your phone is idle.")
+        lateinit var family: android.widget.Switch
+        val familyStatus = status()
+        family = toggle("Family questions and replies", notifications.familyAlerts(scope)) { enabled ->
+            familyStatus.text = ""
+            if (enabled && scope != null) {
+                requestNotifications { allowed ->
+                    val saved = allowed && cloud.alertScope == scope && notifications.enableFamilyAlerts(scope)
+                    family.isChecked = saved
+                    familyStatus.text = when {
+                        !allowed -> "Allow Life Anchor notifications in Android Settings to receive family alerts."
+                        !saved -> "Family alerts couldn’t be turned on. Try again."
+                        else -> ""
+                    }
+                }
+            } else {
+                notifications.disableFamilyAlerts()
+            }
+        }.apply { isEnabled = scope != null }
+        gap(10)
+        status("Choose a reminder time from any saved routine in Guide.")
+        val routineStatus = status()
+        lateinit var routine: android.widget.Switch
+        routine = toggle("Routine reminders", notifications.routineReminders) { enabled ->
+            routineStatus.text = ""
+            if (enabled) {
+                requestNotifications { allowed ->
+                    routine.isChecked = allowed
+                    notifications.setRoutineReminders(allowed)
+                    if (!allowed) routineStatus.text = "Allow Life Anchor notifications in Android Settings to receive reminders."
+                }
+            } else {
+                notifications.setRoutineReminders(false)
+            }
         }
     }
 }
@@ -147,14 +208,17 @@ fun MainActivity.renderAbout() {
             heading("What’s new")
             eyebrow("Version ${BuildConfig.VERSION_NAME}")
             gap(8)
-            eyebrow("Clearer family setup")
-            copy("Choose your path at sign-in and see your assigned family role in Profile and Connected sharing.")
+            eyebrow("A clearer listening screen")
+            copy("Ask aloud shows when to speak. You can review unclear words and download supported offline languages in Settings.")
             gap(8)
-            eyebrow("QR invitation review")
-            copy("Line up the QR code in the rounded scanner frame. After signing in, check who invited you before joining.")
+            eyebrow("Family alerts")
+            copy("Turn on alerts for new questions and replies in Settings. Life Anchor checks for family activity in the background.")
             gap(8)
-            eyebrow("A simpler way to type")
-            copy("Type instead opens a question panel with the keyboard ready.")
+            eyebrow("Daily routine reminders")
+            copy("Choose a time in any saved routine. A reminder opens that routine directly.")
+            gap(8)
+            eyebrow("Find a saved memory")
+            copy("Search by name in Remember. To connect with family, choose Log in from Profile.")
         }
         card(Palette.blue) {
             heading("Answers you can trace")

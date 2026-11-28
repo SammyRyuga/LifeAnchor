@@ -33,7 +33,7 @@ class CloudProblem(message: String) : Exception(message)
 
 private class CloudHttpError(val status: Int, val code: String) : IOException()
 
-class CloudLunch private constructor(context: Context) {
+class CloudLunch private constructor(private val context: Context) {
     internal val worker = Executors.newSingleThreadExecutor()
     private val prefs = context.getSharedPreferences("connected-lunch", Context.MODE_PRIVATE)
     private val debug = (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
@@ -42,6 +42,12 @@ class CloudLunch private constructor(context: Context) {
     val displayName: String? get() = session?.displayName
     val signedIn: Boolean get() = session != null
     val reconnectRequired: Boolean get() = session == null && prefs.getBoolean("connected", false)
+    internal val alertScope: String?
+        get() = session?.let { current ->
+            val household = current.household ?: return null
+            val role = current.role ?: return null
+            "${current.endpoint}/$household/${role.name}"
+        }
 
     fun signIn(project: String, publishableKey: String, email: String, password: String) {
         val endpoint = validateProject(project)
@@ -211,7 +217,7 @@ class CloudLunch private constructor(context: Context) {
         } catch (error: CloudHttpError) {
             if (error.status in setOf(400, 401, 403)) {
                 clear(keepConnected = true)
-                throw CloudProblem("Your connection expired. Open Connected sharing to sign in again.")
+                throw CloudProblem("Your connection expired. Open Family sharing to sign in again.")
             }
             throw error
         }
@@ -310,6 +316,7 @@ class CloudLunch private constructor(context: Context) {
     private fun clear(keepConnected: Boolean = false) {
         check(prefs.edit().remove("session").putBoolean("connected", keepConnected).commit())
         session = null
+        if (!keepConnected) LifeNotifications(context).disableFamilyAlerts()
     }
 
     private data class LunchAuth(val access: String, val refresh: String, val expiresAt: Long)

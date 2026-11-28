@@ -1,14 +1,17 @@
 package com.lifeanchor.app
 
 import android.graphics.Rect
+import android.text.Editable
 import android.text.InputFilter
 import android.text.InputType
+import android.text.TextWatcher
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
 import android.view.accessibility.AccessibilityManager
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
+import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 import java.time.Instant
@@ -78,6 +81,77 @@ private fun LinearLayout.exampleQuestionActions(lunch: String, glasses: String, 
     }
 }
 
+private fun MainActivity.homeQuestionControls(
+    host: LinearLayout,
+    submit: (String, Language) -> Unit,
+): TextView {
+    val askLabel = words("Ask aloud", "बोलकर पूछें")
+    val cancelLabel = words("Cancel listening", "सुनना रद्द करें")
+    val meter = MicLevelMeter(this)
+    lateinit var mic: Button
+    lateinit var feedback: TextView
+    lateinit var panel: LinearLayout
+    lateinit var phaseLabel: TextView
+    lateinit var hint: TextView
+
+    fun showPhase(phase: VoiceInputPhase?) {
+        val (title, instruction) = when (phase) {
+            null -> {
+                panel.visibility = View.GONE
+                mic.text = askLabel
+                return
+            }
+            VoiceInputPhase.PREPARING -> words("Getting ready", "तैयार हो रहा है") to
+                words("Wait for “Listening” before you speak.", "बोलने से पहले “सुन रहा है” का इंतज़ार करें।")
+            VoiceInputPhase.LISTENING -> words("Listening…", "सुन रहा है…") to
+                words("Say your question, then pause when you’re done.", "अपना सवाल बोलें, फिर रुक जाएँ।")
+            VoiceInputPhase.PROCESSING -> words("Checking your words…", "आपके शब्द समझ रहा है…") to ""
+        }
+        mic.text = cancelLabel
+        feedback.text = ""
+        hint.text = instruction
+        hint.visibility = if (instruction.isEmpty()) View.GONE else View.VISIBLE
+        panel.visibility = View.VISIBLE
+        phaseLabel.text = title
+    }
+
+    mic = host.action(askLabel, Tone.MIC) {
+        if (voice.listening) {
+            voice.cancelListening()
+        } else {
+            voice.listen(
+                store.language, store.speechMode,
+                status = { message ->
+                    if (!host.isAttachedToWindow) voice.cancelListening()
+                    else if (!voice.listening) feedback.text = message
+                },
+                onLevel = meter::showLevel,
+                onPhase = { phase -> if (host.isAttachedToWindow) showPhase(phase) },
+                onUncertain = { spoken, language ->
+                    if (host.isAttachedToWindow) {
+                        openTypedQuestion(spoken) { submit(it, speechLanguage(null, it, language)) }
+                    }
+                },
+            ) { spoken, language ->
+                if (!host.isAttachedToWindow) return@listen
+                submit(spoken, language)
+            }
+        }
+    }
+    host.action(words("Type instead", "लिखकर पूछें"), Tone.KEYBOARD) {
+        voice.cancelListening()
+        feedback.text = ""
+        openTypedQuestion { submit(it, store.language) }
+    }
+    panel = host.card {
+        phaseLabel = heading("").apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
+        hint = status().apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_NONE }
+        addView(meter, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(32)))
+    }.apply { visibility = View.GONE }
+    feedback = host.status()
+    return feedback
+}
+
 fun MainActivity.renderHome() {
     val host = content
     host.eyebrow(displayName)
@@ -89,8 +163,6 @@ fun MainActivity.renderHome() {
         accessibilityLiveRegion = if (store.autoSpeak) View.ACCESSIBILITY_LIVE_REGION_NONE else View.ACCESSIBILITY_LIVE_REGION_POLITE
     }
     lateinit var micStatus: TextView
-    val micMeter = MicLevelMeter(this)
-    lateinit var microphone: android.widget.Button
     lateinit var refreshReceipt: () -> Unit
     var requestedAtDay = today()
     var askSequence = 0
@@ -121,6 +193,7 @@ fun MainActivity.renderHome() {
             micStatus.text = words("Try a shorter question.", "एक छोटा सवाल पूछें।")
             return
         }
+        voice.cancelListening()
         lastQuestion = question
         val sequence = ++askSequence
         val day = today()
@@ -130,7 +203,7 @@ fun MainActivity.renderHome() {
         if (!isLunchQuestion(question) || (role == null && !cloud.reconnectRequired)) {
             present(resolveQuestion(question, language = language), language)
         } else if (role != CloudRole.ASHA) {
-            present(Answer(words("Open Connected sharing and sign in to the account that asks questions.",
+            present(Answer(words("Open Family sharing and log in to the account that asks questions.",
                 "कनेक्टेड शेयरिंग में सवाल पूछने वाले खाते से साइन इन करें।")), store.language)
         } else {
             lastAnswer = null
@@ -159,38 +232,7 @@ fun MainActivity.renderHome() {
         }
     }
 
-    microphone = host.action(words("Ask aloud", "बोलकर पूछें"), Tone.MIC) {
-        if (voice.listening) {
-            voice.cancelListening()
-            microphone.text = words("Ask aloud", "बोलकर पूछें")
-            micStatus.text = words("Listening canceled.", "सुनना बंद किया गया।")
-        } else {
-            voice.listen(store.language, store.speechMode, { message ->
-                if (!host.isAttachedToWindow) {
-                    voice.cancelListening()
-                    return@listen
-                }
-                microphone.text = if (voice.listening) words("Cancel listening", "सुनना रद्द करें") else words("Ask aloud", "बोलकर पूछें")
-                micStatus.text = message
-            }, onLevel = micMeter::showLevel) { spoken, language ->
-                if (!host.isAttachedToWindow) return@listen
-                microphone.text = words("Ask aloud", "बोलकर पूछें")
-                submitQuestion(spoken, language)
-            }
-        }
-    }
-    host.addView(micMeter, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(32)))
-    micStatus = host.status()
-
-    host.action(words("Type instead", "लिखकर पूछें"), Tone.BLUE) {
-        voice.cancelListening()
-        microphone.text = words("Ask aloud", "बोलकर पूछें")
-        micStatus.text = ""
-        openTypedQuestion { submitQuestion(it) }
-    }.apply {
-        setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_type_question, 0, 0, 0)
-        compoundDrawablePadding = dp(8)
-    }
+    micStatus = homeQuestionControls(host, ::submitQuestion)
     host.addView(resultArea)
 
     refreshReceipt = {
@@ -285,12 +327,17 @@ fun MainActivity.renderHome() {
     }
 }
 
-private fun MainActivity.openTypedQuestion(onAsk: (String) -> Unit) {
-    val typeImmediately = getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled != true
-    openPanel(words("Type your question", "अपना सवाल लिखें"), animateEntry = true, showKeyboard = typeImmediately) { dialog ->
+private fun MainActivity.openTypedQuestion(transcript: String = "", onAsk: (String) -> Unit) {
+    val reviewing = transcript.isNotBlank()
+    val title = if (reviewing) words("Check what I heard", "मैंने जो सुना उसे जाँचें")
+        else words("Type your question", "अपना सवाल लिखें")
+    val typeImmediately = !reviewing && getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled != true
+    openPanel(title, animateEntry = true, showKeyboard = typeImmediately) { dialog ->
+        if (reviewing) copy(words("Edit the words if needed, then tap Ask.", "ज़रूरत हो तो शब्द ठीक करें, फिर पूछें दबाएँ।"))
         val input = field(
             words("Your question", "आपका सवाल"),
             words("Did I have lunch today?", "क्या मैंने आज दोपहर का खाना खाया?"),
+            initial = transcript.take(300),
             lines = 2,
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES,
         ).apply {
@@ -340,36 +387,58 @@ fun MainActivity.renderRemember() {
         return
     }
     val date = today().toString()
+    val search = host.field(words("Find a memory", "याद ढूँढें"), words("Search by name", "नाम से खोजें"))
     val playbackStatus = host.status()
+    val matches = host.status()
+    val results = answerSection().apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_NONE }
+    host.addView(results)
     val categories = listOf(
         Category.OBJECT to words("Things", "चीज़ें"),
         Category.PERSON to words("People", "लोग"),
         Category.PLACE to words("Places", "जगहें"),
     )
-    for ((category, label) in categories) {
-        val records = memories.filter { it.category == category }
-        if (records.isEmpty()) continue
-        host.gap()
-        host.eyebrow(label)
-        for (group in records.groupBy { normalized(it.name) }.values) {
-            val current = group.filter { it.expires == null || it.expires >= date }
-            val latest = (current.ifEmpty { group }).maxBy { it.recordedAt }
-            val conflicting = current.map { normalized(it.detail) }.distinct().size > 1
-            host.card {
-                eyebrow(latest.name)
-                when {
-                    current.isEmpty() -> copy(words("This record has expired.", "यह रिकॉर्ड पुराना हो गया है।"))
-                    conflicting -> copy(words("There are conflicting records. You can ask for clarification.", "इस बारे में अलग-अलग जानकारी दर्ज है। पुष्टि के लिए पूछें।"))
-                    else -> {
-                        copy(latest.detail)
-                        eyebrow(words("Reported by ${latest.author}", "${latest.author} ने दर्ज किया"))
-                        copy(recordedTime(latest.recordedAt))
-                        action(words("Listen", "सुनें"), Tone.TEXT) { speak(latest.detail, playbackStatus) }
+    val groups = memories.groupBy { it.category to normalized(it.name) }
+    fun showResults(queryText: String) {
+        val query = normalized(queryText)
+        val matching = groups.filterValues { group ->
+            query.isEmpty() || group.any { memory ->
+                normalized(memory.name).contains(query) || memory.aliases.any { normalized(it).contains(query) }
+            }
+        }
+        results.removeAllViews()
+        matches.text = if (matching.isEmpty()) words("No memories match that search.", "इस खोज से कोई याद नहीं मिली।") else ""
+        matches.visibility = if (matching.isEmpty()) View.VISIBLE else View.GONE
+        for ((category, label) in categories) {
+            val records = matching.filterKeys { it.first == category }
+            if (records.isEmpty()) continue
+            results.gap()
+            results.eyebrow(label)
+            for (group in records.values) {
+                val current = group.filter { it.expires == null || it.expires >= date }
+                val latest = (current.ifEmpty { group }).maxBy { it.recordedAt }
+                val conflicting = current.map { normalized(it.detail) }.distinct().size > 1
+                results.card {
+                    eyebrow(latest.name)
+                    when {
+                        current.isEmpty() -> copy(words("This record has expired.", "यह रिकॉर्ड पुराना हो गया है।"))
+                        conflicting -> copy(words("There are conflicting records. You can ask for clarification.", "इस बारे में अलग-अलग जानकारी दर्ज है। पुष्टि के लिए पूछें।"))
+                        else -> {
+                            copy(latest.detail)
+                            eyebrow(words("Reported by ${latest.author}", "${latest.author} ने दर्ज किया"))
+                            copy(recordedTime(latest.recordedAt))
+                            action(words("Listen", "सुनें"), Tone.TEXT) { speak(latest.detail, playbackStatus) }
+                        }
                     }
                 }
             }
         }
     }
+    search.addTextChangedListener(object : TextWatcher {
+        override fun beforeTextChanged(text: CharSequence?, start: Int, count: Int, after: Int) = Unit
+        override fun onTextChanged(text: CharSequence?, start: Int, before: Int, count: Int) = showResults(text?.toString() ?: "")
+        override fun afterTextChanged(text: Editable?) = Unit
+    })
+    showResults("")
 }
 
 fun MainActivity.renderDay(selection: String? = null) {

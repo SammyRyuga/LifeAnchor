@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.speech.ModelDownloadListener
 import android.speech.RecognitionListener
 import android.speech.RecognitionSupport
 import android.speech.RecognitionSupportCallback
@@ -19,11 +20,18 @@ import java.io.File
 import java.util.Locale
 import java.util.UUID
 
+enum class VoiceInputPhase { PREPARING, LISTENING, PROCESSING }
+
+internal fun needsTranscriptReview(confidence: Float?): Boolean =
+    confidence != null && confidence >= 0f && confidence < .45f
+
 class VoiceController(private val activity: MainActivity) {
     private var permissionAction: (() -> Unit)? = null
     private var permissionDenied: (() -> Unit)? = null
     private var recognizer: SpeechRecognizer? = null
+    private var modelDownloader: SpeechRecognizer? = null
     private var micLevel: ((Float?) -> Unit)? = null
+    private var micPhase: ((VoiceInputPhase?) -> Unit)? = null
     private var recorder: MediaRecorder? = null
     private var recordingFile: File? = null
     private var recordingResult: ((File?) -> Unit)? = null
@@ -36,6 +44,39 @@ class VoiceController(private val activity: MainActivity) {
     val canRecognize: Boolean get() =
         Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(activity)
     val canRequestLanguageDetection: Boolean get() = Build.VERSION.SDK_INT >= 34 && canRecognize
+
+    fun downloadOfflineModel(language: Language, status: (String) -> Unit) {
+        if (Build.VERSION.SDK_INT < 34 || !canRecognize) return
+        modelDownloader?.destroy()
+        modelDownloader = null
+        try {
+            val engine = SpeechRecognizer.createOnDeviceSpeechRecognizer(activity)
+            modelDownloader = engine
+            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE, language.tag)
+                .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+            fun finish(message: String) {
+                if (modelDownloader !== engine) return
+                modelDownloader = null
+                engine.destroy()
+                status(message)
+            }
+            status("Asking Android for the offline model…")
+            engine.triggerModelDownload(intent, activity.mainExecutor, object : ModelDownloadListener {
+                override fun onProgress(percent: Int) {
+                    if (modelDownloader === engine) status("Downloading · $percent%")
+                }
+                override fun onSuccess() = finish("The offline model is ready.")
+                override fun onScheduled() = finish("Android will download this model when it can.")
+                override fun onError(error: Int) = finish("Android couldn’t download this model. Choose another language or type instead.")
+            })
+        } catch (_: RuntimeException) {
+            modelDownloader?.destroy()
+            modelDownloader = null
+            status("Android couldn’t open the offline model download.")
+        }
+    }
 
     private fun microphone(
         language: Language, explanation: String, allowed: () -> Unit, denied: () -> Unit,
@@ -72,7 +113,9 @@ class VoiceController(private val activity: MainActivity) {
 
     fun listen(
         preferred: Language, mode: SpeechMode, status: (String) -> Unit,
-        onLevel: ((Float?) -> Unit)? = null, result: (String, Language) -> Unit,
+        onLevel: ((Float?) -> Unit)? = null, onPhase: ((VoiceInputPhase?) -> Unit)? = null,
+        onUncertain: ((String, Language) -> Unit)? = null,
+        result: (String, Language) -> Unit,
     ) {
         if (Build.VERSION.SDK_INT < 31 || !canRecognize) {
             status("On-device speech isn’t available on this phone. You can type instead.")
@@ -94,6 +137,8 @@ class VoiceController(private val activity: MainActivity) {
                 val engine = SpeechRecognizer.createOnDeviceSpeechRecognizer(activity)
                 recognizer = engine
                 micLevel = onLevel
+                micPhase = onPhase
+                onPhase?.invoke(VoiceInputPhase.PREPARING)
                 engine.setRecognitionListener(object : RecognitionListener {
                     private var detectedTag: String? = null
                     private var hasAudio = false
@@ -102,6 +147,7 @@ class VoiceController(private val activity: MainActivity) {
                         if (recognizer !== engine) return
                         hasAudio = true
                         micLevel?.invoke(0f)
+                        onPhase?.invoke(VoiceInputPhase.LISTENING)
                         status("Listening…")
                     }
                     override fun onBeginningOfSpeech() = Unit
@@ -113,6 +159,7 @@ class VoiceController(private val activity: MainActivity) {
                         if (recognizer !== engine) return
                         hasAudio = false
                         micLevel?.invoke(null)
+                        onPhase?.invoke(VoiceInputPhase.PROCESSING)
                         status("Checking your words…")
                     }
                     override fun onPartialResults(partialResults: Bundle?) = Unit
@@ -140,11 +187,14 @@ class VoiceController(private val activity: MainActivity) {
                     override fun onResults(results: Bundle?) {
                         if (recognizer !== engine) return
                         val words = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
+                        val confidence = results?.getFloatArray(SpeechRecognizer.CONFIDENCE_SCORES)?.firstOrNull()
                         cancelListening()
                         if (words.isBlank()) {
                             status("I didn’t hear a question. Please try again.")
                         } else {
-                            result(words, if (automatic) speechLanguage(detectedTag, words, responseLanguage) else responseLanguage)
+                            val detected = if (automatic) speechLanguage(detectedTag, words, responseLanguage) else responseLanguage
+                            if (onUncertain != null && needsTranscriptReview(confidence)) onUncertain(words, detected)
+                            else result(words, detected)
                         }
                     }
                 })
@@ -197,8 +247,11 @@ class VoiceController(private val activity: MainActivity) {
         recognizer = null
         micLevel?.invoke(null)
         micLevel = null
+        val phase = micPhase
+        micPhase = null
         engine?.cancel()
         engine?.destroy()
+        phase?.invoke(null)
     }
 
     fun speak(text: String, language: Language, status: (String) -> Unit) {
@@ -313,6 +366,8 @@ class VoiceController(private val activity: MainActivity) {
         cancelListening()
         cancelRecording()
         stopPlayback()
+        modelDownloader?.destroy()
+        modelDownloader = null
         tts.shutdown()
     }
 

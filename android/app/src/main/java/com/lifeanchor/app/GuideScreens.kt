@@ -2,13 +2,18 @@ package com.lifeanchor.app
 
 import android.text.Editable
 import android.text.TextWatcher
+import android.text.format.DateFormat
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.TimePicker
 import java.io.File
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 
 private fun Routine.savedBy(): String =
     "Saved by $author · ${timestamp(recordedAt)}"
@@ -100,7 +105,57 @@ fun MainActivity.renderGuideDetail(id: String?) {
         }
     }
     content.copy(routine.savedBy())
+    routineReminder(routine)
 }
+
+private fun MainActivity.routineReminder(routine: Routine) {
+    val notifications = LifeNotifications(this)
+    val saved = notifications.reminderTime(routine.id)
+    content.card {
+        heading("Daily reminder")
+        status(when {
+            saved == null -> "Choose a time to get a reminder on this phone."
+            !notifications.routineReminders -> "Paused · ${reminderLabel(saved)}"
+            else -> "Every day around ${reminderLabel(saved)}"
+        })
+        action(if (saved == null) "Set reminder time" else "Change reminder time") {
+            openPanel("Daily reminder") { dialog ->
+                val initial = saved ?: LocalTime.of(9, 0)
+                val picker = layoutInflater.inflate(R.layout.reminder_time_picker, this, false) as TimePicker
+                picker.setIs24HourView(DateFormat.is24HourFormat(this@routineReminder))
+                picker.hour = initial.hour
+                picker.minute = initial.minute
+                addView(picker)
+                val feedback = status()
+                val saveLabel = if (notifications.routineReminders) "Save reminder" else "Save and turn on reminders"
+                action(saveLabel, Tone.PRIMARY) {
+                    picker.clearFocus()
+                    val time = LocalTime.of(picker.hour, picker.minute)
+                    requestNotifications { allowed ->
+                        if (allowed && store.routines().any { it.id == routine.id }) {
+                            notifications.saveReminder(routine.id, time)
+                            if (!notifications.routineReminders) notifications.setRoutineReminders(true)
+                            dialog.dismiss()
+                            navigate(Screen.GUIDE_DETAIL, routine.id)
+                        } else {
+                            feedback.text = if (allowed) "This routine is no longer available."
+                            else "Allow Life Anchor notifications in Android Settings to set a reminder."
+                        }
+                    }
+                }
+                action("Cancel", Tone.TEXT) { dialog.cancel() }
+            }
+        }
+        if (saved != null) action("Remove reminder", Tone.TEXT) {
+            notifications.removeReminder(routine.id)
+            navigate(Screen.GUIDE_DETAIL, routine.id)
+        }
+    }
+}
+
+private fun MainActivity.reminderLabel(time: LocalTime): String =
+    time.format(if (DateFormat.is24HourFormat(this)) DateTimeFormatter.ofPattern("HH:mm")
+    else DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
 
 private fun stepLanguage(words: String): Language =
     if (words.any { it in '\u0900'..'\u097f' }) Language.HINDI else Language.ENGLISH

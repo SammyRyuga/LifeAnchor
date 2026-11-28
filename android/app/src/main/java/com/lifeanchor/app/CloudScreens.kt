@@ -23,8 +23,9 @@ import android.widget.LinearLayout
 fun MainActivity.renderConnectedSharing() {
     val role = cloud.role
     content.apply {
-        heading("Connected sharing")
-        copy("Share today’s lunch question between two connected accounts.")
+        heading("Family sharing")
+        copy("Ask someone you trust about lunch and see their reply here.")
+        status("Memories, daily activities, and routines stay on this phone.")
 
         if (cloud.signedIn) {
             card {
@@ -53,9 +54,9 @@ fun MainActivity.renderConnectedSharing() {
         } else {
             card {
                 if (cloud.reconnectRequired) {
-                    copy("Your shared lunch records are available when you sign in again.")
+                    copy("Your shared lunch records are available when you log in again.")
                 }
-                action(if (cloud.reconnectRequired) "Sign in again" else "Sign in", Tone.PRIMARY) { navigate(Screen.SIGN_IN) }
+                action(if (cloud.reconnectRequired) "Log in again" else "Log in", Tone.PRIMARY) { navigate(Screen.SIGN_IN) }
                 action("Scan a family invitation") { scanFamilyInvitation() }
                 val feedback = status()
                 if (cloud.reconnectRequired) action("Disconnect and use this phone", Tone.TEXT) {
@@ -99,7 +100,7 @@ fun MainActivity.renderHouseholdSetup(preferredRole: CloudRole?) {
         if (preferredRole != null) {
             action("Show both family roles", Tone.TEXT) { navigate(Screen.HOUSEHOLD) }
         }
-        action("Back to Connected sharing", Tone.TEXT) { navigate(Screen.CONNECTED) }
+        action("Back to Family sharing", Tone.TEXT) { navigate(Screen.CONNECTED) }
     }
 }
 
@@ -113,8 +114,8 @@ internal fun MainActivity.reviewFamilyInvitation(code: String?) {
         showError("This account is already connected to a family.")
     } else if (!cloud.signedIn) {
         openPanel(if (code == null) "Use an invitation code" else "Family invitation found", animateEntry = true) { dialog ->
-            invitationSummary("Review before joining", "Sign in with your own Life Anchor account to see what joining shares.")
-            action("Sign in to continue", Tone.PRIMARY) {
+            invitationSummary("Review before joining", "Log in with your own Life Anchor account to see what joining shares.")
+            action("Log in to continue", Tone.PRIMARY) {
                 pendingFamilyInvitation = code
                 navigate(Screen.SIGN_IN, FAMILY_INVITE_SIGN_IN)
             }
@@ -225,11 +226,12 @@ private fun MainActivity.openInvitation() {
             result.onSuccess { code ->
                 feedback.text = ""
                 display.card(Palette.mint) {
+                    eyebrow("Scan with the other phone").gravity = Gravity.CENTER_HORIZONTAL
                     addInviteQr(code)
                     eyebrow("One use · Valid for 24 hours").gravity = Gravity.CENTER_HORIZONTAL
                 }
                 display.gap(12)
-                display.copy("On their phone, open Life Anchor and choose Profile → Connected sharing → Scan a family invitation.")
+                display.copy("On the other phone, open Family sharing in Life Anchor and choose Scan a family invitation.")
                 display.card {
                     eyebrow("Invitation code")
                     copy(code).typeface = Typeface.MONOSPACE
@@ -289,8 +291,8 @@ fun MainActivity.renderSharedLunch() {
     cloud.displayName?.let { host.eyebrow(it) }
     host.heading("Shared lunch requests")
     if (role == null) {
-        host.copy("Sign in to see shared lunch requests.")
-        host.action("Connected sharing") { navigate(Screen.CONNECTED) }
+        host.copy("Log in to see shared lunch requests.")
+        host.action("Family sharing") { navigate(Screen.CONNECTED) }
         return
     }
     host.copy("Only questions someone chose to share appear here.")
@@ -319,6 +321,6 @@ fun MainActivity.renderSharedLunch() {
 
     refresh = host.action("Refresh requests") { loadRequests() }
     host.addView(records)
-    host.action("Back to Connected sharing", Tone.TEXT) { navigate(Screen.CONNECTED) }
+    host.action("Back to Family sharing", Tone.TEXT) { navigate(Screen.CONNECTED) }
     loadRequests()
 }

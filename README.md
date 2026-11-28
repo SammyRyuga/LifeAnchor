@@ -4,7 +4,7 @@
 
 A voice-first companion for everyday memories and routines. When Life Anchor has no lunch record, it says so and asks if you want to share the question. A saved reply shows who recorded it and when.
 
-[**Download Android 1.1.0**](https://github.com/SammyRyuga/LifeAnchor/releases/download/v1.1.0/LifeAnchor-1.1.0.apk) · [Run the browser demo](#run-locally) · [Product website](https://life-anchor.onrender.com/)
+[**Download Android 1.2.0**](https://github.com/SammyRyuga/LifeAnchor/releases/download/v1.2.0/LifeAnchor-1.2.0.apk) · [Run the browser demo](#run-locally) · [Product website](https://life-anchor.onrender.com/) · [Changelog](CHANGELOG.md)
 
 ## Run locally
 
@@ -48,20 +48,20 @@ Microphone audio goes to local containers for conversion and transcription. The 
 The Kotlin app runs on Android 8 and later and starts with empty records. It includes voice questions, saved memories, a daily timeline, routines, and a passcode-protected **Family space** on the phone.
 
 <p>
-  <a href="site/release-type-question.webp"><img src="site/release-type-question.webp" width="210" alt="Type your question panel with Ask and Cancel buttons"></a>
-  <a href="site/release-family-role.webp"><img src="site/release-family-role.webp" width="210" alt="Family role picker explaining Family starter and Trusted person"></a>
-  <a href="site/release-invitation.webp"><img src="site/release-invitation.webp" width="210" alt="Scanned invitation prompt asking the recipient to sign in and review before joining"></a>
+  <a href="site/release-listening.webp"><img src="site/release-listening.webp" width="210" alt="Ask aloud listening panel with a live audio meter and Cancel listening button"></a>
+  <a href="site/release-notifications.webp"><img src="site/release-notifications.webp" width="210" alt="Settings switches for family questions and replies and routine reminders"></a>
+  <a href="site/release-routine-reminder.webp"><img src="site/release-routine-reminder.webp" width="210" alt="Daily reminder controls for a saved routine in Guide"></a>
 </p>
 
-*Android 1.1.0 screens for typing a question, choosing a family role, and reviewing a scanned invitation.*
+*Screens from the Android listening flow, notification settings, and routine reminders.*
 
-- **Use it on one phone.** The final welcome screen’s **Sign up** button creates a local profile. You can ask questions, record memories, and follow routines with that profile.
-- **Share across phones.** **Connected sharing** uses confirmed accounts provisioned by the project administrator. In **Profile → Connected sharing**, the family starter sends an invitation. The trusted person scans the QR or enters the code, signs in, and selects **Join family**. Each invitation works once and expires after 24 hours.
-- **New in 1.1.0.** Open **Choose a family role** during sign-in for help with starting or joining a family. Review who sent an invitation before accepting it. The assigned role appears in **Profile** and **Connected sharing**. See **What’s new** in **About Life Anchor**.
+- **Use it on one phone.** Choose **Create a profile on this phone** on the first welcome screen. You can ask questions, record memories, and follow routines with that profile.
+- **Share across phones.** Choose **Profile → Log in to a connected account** to use a confirmed account provisioned by the project administrator. In **Family sharing**, the family starter sends an invitation. The trusted person scans the QR or enters the code, logs in, and selects **Join family**. Each invitation works once and expires after 24 hours.
+- **New in 1.2.0.** **Ask aloud** has a listening panel, live meter, and a review step for unclear speech. **Remember** searches saved memories. Enable family alerts or routine reminders in **Profile → Settings → Notifications**. Android can delay background delivery.
 
 The connected service carries the lunch questions you choose to share and their replies. Routine, memory, and activity records stay on the phone.
 
-[Android build and installation](docs/android.md) · [Connected account setup](docs/backend.md) · [Release notes](https://github.com/SammyRyuga/LifeAnchor/releases/tag/v1.1.0)
+[Android build and installation](docs/android.md) · [Connected account setup](docs/backend.md) · [Release notes](https://github.com/SammyRyuga/LifeAnchor/releases/tag/v1.2.0)
 
 ## Repeat the clean-start browser test
 
