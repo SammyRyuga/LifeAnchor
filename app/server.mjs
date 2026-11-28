@@ -6,6 +6,7 @@ import { speak, speechStatus, transcribe } from './speech.mjs';
 const store = openLunchStore(process.env.DATA_DIR || '/data');
 const staticFiles = new Map([
   ['/', ['../site/index.html', 'text/html; charset=utf-8']],
+  ['/plans.html', ['../site/plans.html', 'text/html; charset=utf-8']],
   ['/product.css', ['../site/product.css', 'text/css; charset=utf-8']],
   ['/demo-links.js', ['../site/demo-links.js', 'text/javascript; charset=utf-8']],
   ['/favicon.svg', ['../site/favicon.svg', 'image/svg+xml']],
@@ -15,6 +16,9 @@ const staticFiles = new Map([
   ['/release-listening.webp', ['../site/release-listening.webp', 'image/webp']],
   ['/release-notifications.webp', ['../site/release-notifications.webp', 'image/webp']],
   ['/release-routine-reminder.webp', ['../site/release-routine-reminder.webp', 'image/webp']],
+  ['/release-day-overview.webp', ['../site/release-day-overview.webp', 'image/webp']],
+  ['/release-guide-commands.webp', ['../site/release-guide-commands.webp', 'image/webp']],
+  ['/release-invite-preview.webp', ['../site/release-invite-preview.webp', 'image/webp']],
   ['/demo', ['public/index.html', 'text/html; charset=utf-8']],
   ['/reply', ['public/priya.html', 'text/html; charset=utf-8']],
   ['/priya', ['public/priya.html', 'text/html; charset=utf-8']],

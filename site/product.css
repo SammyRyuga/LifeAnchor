@@ -807,6 +807,16 @@ h1 {
 .start-faq details[open] .start-toggle::after { display: none; }
 .start-inline-link { font-weight: 750; text-underline-offset: .18em; }
 
+.plans-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  gap: 1.25rem;
+  margin-top: 1.5rem;
+}
+
+.plans-grid ul { padding-inline-start: 1.3rem; }
+.plans-grid li + li { margin-top: .4rem; }
+
 @media (max-width: 46rem) {
   .start-layout { grid-template-columns: minmax(0, 1fr); }
 }
