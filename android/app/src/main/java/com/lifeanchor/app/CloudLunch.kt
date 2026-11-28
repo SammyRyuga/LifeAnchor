@@ -24,7 +24,10 @@ import javax.crypto.spec.GCMParameterSpec
 
 const val LUNCH_KEY = "meal:LUNCH"
 
-enum class CloudRole { ASHA, PRIYA }
+enum class CloudRole(val title: String, val description: String) {
+    ASHA("Family starter", "You can share lunch questions and invite one trusted person."),
+    PRIYA("Trusted person", "You can see and reply to the lunch questions shared with you."),
+}
 
 class CloudProblem(message: String) : Exception(message)
 
@@ -96,6 +99,23 @@ class CloudLunch private constructor(context: Context) {
         } catch (error: CloudHttpError) {
             if (error.code == "23505") throw CloudProblem("Your trusted person is already connected.")
             throw error
+        }
+    }
+
+    fun invitationSender(invite: String): String = withSession { current ->
+        val code = FamilyInvitation.parseCode(invite)
+            ?: throw CloudProblem("Enter the invitation code you received.")
+        try {
+            val result = request(current, "/rest/v1/rpc/lifeanchor_preview_invitation", "POST",
+                JSONObject().put("invite_code", code))
+            JSONArray("[$result]").getString(0)
+        } catch (error: CloudHttpError) {
+            when (error.code) {
+                "22023" -> throw CloudProblem("This invitation is invalid or has expired. Ask for a new one.")
+                "23505" -> throw CloudProblem("This account is already connected to a family.")
+                "42501" -> throw CloudProblem("Sign in with a confirmed account to review this invitation.")
+                else -> throw error
+            }
         }
     }
 

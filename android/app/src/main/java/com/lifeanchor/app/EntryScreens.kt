@@ -94,11 +94,27 @@ fun MainActivity.renderSignUp() {
     }
 }
 
-fun MainActivity.renderSignIn(fromWelcome: Boolean) {
+fun MainActivity.renderSignIn(fromWelcome: Boolean, fromInvitation: Boolean) {
     val host = content
     host.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
-    host.heading("Sign in to Life Anchor")
-    host.copy("Use your connected account to share lunch questions across phones.")
+    host.heading("Sign in")
+    host.copy("Use your confirmed Life Anchor account.")
+    var preferredRole = if (fromInvitation) CloudRole.PRIYA else null
+    if (fromInvitation) {
+        host.card(Palette.blue) {
+            eyebrow("Joining a family")
+            heading(CloudRole.PRIYA.title)
+            copy("Review the invitation after signing in.")
+        }
+    } else {
+        lateinit var roleChoice: Button
+        roleChoice = host.action("Choose a family role", Tone.BLUE) {
+            openFamilyRolePicker { role ->
+                preferredRole = role
+                roleChoice.text = role?.let { "${it.title} · Change role" } ?: "Choose a family role"
+            }
+        }
+    }
     host.card {
         val hasPreset = BuildConfig.LIFE_ANCHOR_URL.isNotBlank() &&
             BuildConfig.LIFE_ANCHOR_PUBLISHABLE_KEY.isNotBlank()
@@ -118,6 +134,7 @@ fun MainActivity.renderSignIn(fromWelcome: Boolean) {
             val publicKey = key?.text?.toString()?.trim() ?: BuildConfig.LIFE_ANCHOR_PUBLISHABLE_KEY
             val account = email.text.toString().trim()
             val secret = password.text.toString()
+            val requestedRole = preferredRole
             connect.isEnabled = false
             feedback.text = "Checking your connection…"
             (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager)
@@ -131,13 +148,19 @@ fun MainActivity.renderSignIn(fromWelcome: Boolean) {
                     lastAnswer = null
                     lastAnswerLanguage = null
                     val invitation = pendingFamilyInvitation
-                    when (cloud.role) {
-                        CloudRole.PRIYA -> openAfterSetup(Screen.SHARED_LUNCH)
-                        CloudRole.ASHA -> openAfterSetup(Screen.HOME)
-                        null -> {
-                            navigate(Screen.HOUSEHOLD)
-                            if (invitation != null) reviewFamilyInvitation(invitation)
+                    val assignedRole = cloud.role
+                    when {
+                        assignedRole == null -> {
+                            navigate(Screen.HOUSEHOLD, requestedRole?.name)
+                            if (fromInvitation) reviewFamilyInvitation(invitation)
                         }
+                        fromInvitation -> {
+                            navigate(Screen.CONNECTED)
+                            showError("This account already belongs to a family. Use an account without a family to accept the invitation.")
+                        }
+                        requestedRole != null && assignedRole != requestedRole -> navigate(Screen.CONNECTED)
+                        assignedRole == CloudRole.PRIYA -> openAfterSetup(Screen.SHARED_LUNCH)
+                        else -> openAfterSetup(Screen.HOME)
                     }
                 }.onFailure { feedback.text = cloudFeedback(it) }
             }
@@ -151,5 +174,27 @@ fun MainActivity.renderSignIn(fromWelcome: Boolean) {
     }
     host.action(if (fromWelcome) "Back to welcome" else "Back to Connected sharing", Tone.TEXT) {
         if (fromWelcome) navigate(Screen.WELCOME, "2") else navigate(Screen.CONNECTED)
+    }
+}
+
+private fun MainActivity.openFamilyRolePicker(selectRole: (CloudRole?) -> Unit) {
+    openPanel("Choose a family role", animateEntry = true) { dialog ->
+        copy("A connected account keeps its current role.")
+        fun choose(role: CloudRole?) {
+            selectRole(role)
+            dialog.dismiss()
+        }
+        card(Palette.mint) {
+            heading(CloudRole.ASHA.title)
+            copy(CloudRole.ASHA.description)
+            action("Start a family", Tone.PRIMARY) { choose(CloudRole.ASHA) }
+        }
+        card(Palette.blue) {
+            heading(CloudRole.PRIYA.title)
+            copy(CloudRole.PRIYA.description)
+            action("Use an invitation") { choose(CloudRole.PRIYA) }
+        }
+        action("Decide after sign-in", Tone.TEXT) { choose(null) }
+        action("Cancel", Tone.TEXT) { dialog.cancel() }
     }
 }

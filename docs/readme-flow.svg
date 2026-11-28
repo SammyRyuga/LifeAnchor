@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="228" viewBox="0 0 960 228" fill="none" role="img" aria-labelledby="title description">
+  <title id="title">Life Anchor question and reply</title>
+  <desc id="description">An anchor leads to a microphone, a choice to share, and a reply with a source and timestamp.</desc>
+  <rect x="14" y="14" width="932" height="200" rx="32" fill="#21271f"/>
+  <rect x="7" y="7" width="932" height="200" rx="32" fill="#f6f2e5" stroke="#21271f" stroke-width="4"/>
+  <path d="M243 28v155" stroke="#b5bdb0" stroke-width="3"/>
+  <rect x="48" y="45" width="155" height="136" rx="24" fill="#21271f"/>
+  <rect x="43" y="40" width="155" height="136" rx="24" fill="#b9e9a2" stroke="#21271f" stroke-width="4"/>
+  <g stroke="#21271f" stroke-linecap="round" stroke-linejoin="round" stroke-width="6">
+    <circle cx="120.5" cy="76" r="11" fill="#fffdf4"/>
+    <path d="M120.5 87v59M104 105h33M85 120c0 15 16 26 35.5 26s35.5-11 35.5-26M75 127l10-10 11 10m49 0 11-10 10 10"/>
+  </g>
+  <g stroke="#21271f" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M463 107h25m-10-10 10 10-10 10M681 107h25m-10-10 10 10-10 10"/>
+    <rect x="291" y="53" width="147" height="123" rx="20" fill="#21271f"/>
+    <rect x="286" y="48" width="147" height="123" rx="20" fill="#fffdf4"/>
+    <rect x="509" y="53" width="147" height="123" rx="20" fill="#21271f"/>
+    <rect x="504" y="48" width="147" height="123" rx="20" fill="#fffdf4"/>
+    <rect x="727" y="53" width="147" height="123" rx="20" fill="#21271f"/>
+    <rect x="722" y="48" width="147" height="123" rx="20" fill="#fffdf4"/>
+  </g>
+  <g stroke="#21271f" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="347" y="77" width="25" height="48" rx="12.5" fill="#ffdb75"/>
+    <path d="M339 108v5a20.5 20.5 0 0 0 41 0v-5m-20.5 25v13m-10 0h20M323 101v14m73-14v14"/>
+    <path d="M553 78h47a10 10 0 0 1 10 10v29a10 10 0 0 1-10 10h-28l-19 13v-13a10 10 0 0 1-10-10V88a10 10 0 0 1 10-10Z" fill="#cee9f1"/>
+    <path d="m563 103 10 10 18-20"/>
+    <rect x="762" y="76" width="60" height="58" rx="8" fill="#b9e9a2"/>
+    <path d="M775 92h31m-31 13h24m-24 13h14"/>
+    <circle cx="822" cy="126" r="18" fill="#ffdb75"/>
+    <path d="M822 117v10l6 4"/>
+  </g>
+</svg>

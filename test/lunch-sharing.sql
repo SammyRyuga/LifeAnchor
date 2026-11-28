@@ -30,6 +30,7 @@ update public.lifeanchor_members set display_name = 'Nila'
     where user_id = '00000000-0000-0000-0000-000000000002';
 
 \ir ../supabase/household-pairing.sql
+\ir ../supabase/invitation-preview.sql
 
 set role authenticated;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
@@ -171,6 +172,9 @@ reset role;
 
 \echo PASS consent, roles, household isolation, IST day, elapsed time, attribution, uncertainty and duplicate replies
 
+insert into auth.users (id, email_confirmed_at)
+values ('00000000-0000-0000-0000-000000000007', null);
+
 set role authenticated;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000004';
 do $$
@@ -183,9 +187,53 @@ begin
 end
 $$;
 
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000007';
+do $$
+begin
+    begin
+        perform public.lifeanchor_preview_invitation(current_setting('lifeanchor.test_invitation'));
+        raise exception 'An unconfirmed account could read the inviter';
+    exception when insufficient_privilege then null; end;
+end
+$$;
+
+reset role;
+set role anon;
+do $$
+begin
+    begin
+        perform public.lifeanchor_preview_invitation(current_setting('lifeanchor.test_invitation'));
+        raise exception 'A signed-out user could read the inviter';
+    exception when insufficient_privilege then null; end;
+end
+$$;
+reset role;
+
+update lifeanchor_private.invites set expires_at = statement_timestamp() - interval '1 minute'
+where token_hash = sha256(convert_to(current_setting('lifeanchor.test_invitation'), 'UTF8'));
+
+set role authenticated;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000005';
 do $$
 begin
+    begin
+        perform public.lifeanchor_preview_invitation(current_setting('lifeanchor.test_invitation'));
+        raise exception 'An expired invitation exposed the inviter';
+    exception when invalid_parameter_value then null; end;
+end
+$$;
+reset role;
+
+update lifeanchor_private.invites set expires_at = statement_timestamp() + interval '1 hour'
+where token_hash = sha256(convert_to(current_setting('lifeanchor.test_invitation'), 'UTF8'));
+
+set role authenticated;
+do $$
+begin
+    if public.lifeanchor_preview_invitation(current_setting('lifeanchor.test_invitation')) is distinct from 'Mira'
+        or exists (select from public.lifeanchor_members) then
+        raise exception 'Preview returned the wrong inviter or created a membership';
+    end if;
     perform public.lifeanchor_connect_household('Anil', current_setting('lifeanchor.test_invitation'));
     if (select role from public.lifeanchor_members) is distinct from 'priya' then
         raise exception 'Joining with an invitation assigned the wrong role';
@@ -201,6 +249,10 @@ set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000006';
 do $$
 begin
     begin
+        perform public.lifeanchor_preview_invitation(current_setting('lifeanchor.test_invitation'));
+        raise exception 'A redeemed invitation still exposed the inviter';
+    exception when invalid_parameter_value then null; end;
+    begin
         perform public.lifeanchor_connect_household('Other', current_setting('lifeanchor.test_invitation'));
         raise exception 'A redeemed invitation was accepted again';
     exception when invalid_parameter_value then null; end;
@@ -211,4 +263,4 @@ end
 $$;
 reset role;
 
-\echo PASS confirmed account pairing, one-use invitations, and role enforcement
+\echo PASS confirmed account pairing, read-only invitation previews, expiry, one-use invitations, and role enforcement

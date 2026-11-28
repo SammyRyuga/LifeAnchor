@@ -1,5 +1,6 @@
 package com.lifeanchor.app
 
+import android.animation.ValueAnimator
 import android.content.ClipData
 import android.content.ClipDescription
 import android.content.ClipboardManager
@@ -7,11 +8,14 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.Typeface
 import android.os.Build
 import android.os.PersistableBundle
 import android.text.InputFilter
 import android.text.InputType
 import android.view.Gravity
+import android.view.View
+import android.view.animation.PathInterpolator
 import android.widget.Button
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -30,6 +34,7 @@ fun MainActivity.renderConnectedSharing() {
                     action("Set up family sharing", Tone.PRIMARY) { navigate(Screen.HOUSEHOLD) }
                     action("Scan a family invitation") { scanFamilyInvitation() }
                 } else {
+                    familyRole(role)
                     action("Shared lunch requests", Tone.PRIMARY) { navigate(Screen.SHARED_LUNCH) }
                     if (role == CloudRole.ASHA) action("Invite someone you trust") { openInvitation() }
                 }
@@ -64,19 +69,35 @@ fun MainActivity.renderConnectedSharing() {
     }
 }
 
-fun MainActivity.renderHouseholdSetup() {
+internal fun LinearLayout.familyRole(role: CloudRole) {
+    gap(8)
+    eyebrow("Family role")
+    heading(role.title)
+    copy(role.description)
+}
+
+fun MainActivity.renderHouseholdSetup(preferredRole: CloudRole?) {
     content.apply {
         heading("Set up family sharing")
-        card(Palette.mint) {
-            heading("Start a family")
-            copy("Invite one person you trust to answer the lunch questions you choose to share.")
-            action("Start my family", Tone.PRIMARY) { openFamilySetup(joining = false) }
+        if (preferredRole != CloudRole.PRIYA) {
+            card(Palette.mint) {
+                eyebrow("Start a family")
+                heading(CloudRole.ASHA.title)
+                copy(CloudRole.ASHA.description)
+                action("Start my family", Tone.PRIMARY) { openFamilySetup() }
+            }
         }
-        card {
-            heading("Join a family")
-            copy("Use the invitation from the person you’ll help.")
-            action("Scan a family invitation", Tone.BLUE) { scanFamilyInvitation() }
-            action("Enter an invitation code", Tone.TEXT) { openFamilySetup(joining = true) }
+        if (preferredRole != CloudRole.ASHA) {
+            card(Palette.blue) {
+                eyebrow("Join a family")
+                heading(CloudRole.PRIYA.title)
+                copy(CloudRole.PRIYA.description)
+                action("Scan a family invitation") { scanFamilyInvitation() }
+                action("Enter an invitation code", Tone.TEXT) { openInvitationEntry() }
+            }
+        }
+        if (preferredRole != null) {
+            action("Show both family roles", Tone.TEXT) { navigate(Screen.HOUSEHOLD) }
         }
         action("Back to Connected sharing", Tone.TEXT) { navigate(Screen.CONNECTED) }
     }
@@ -91,30 +112,54 @@ internal fun MainActivity.reviewFamilyInvitation(code: String?) {
     if (cloud.role != null) {
         showError("This account is already connected to a family.")
     } else if (!cloud.signedIn) {
-        openPanel(if (code == null) "Use an invitation code" else "Family invitation found") { dialog ->
-            copy("Sign in with your own Life Anchor account to review and join the family.")
+        openPanel(if (code == null) "Use an invitation code" else "Family invitation found", animateEntry = true) { dialog ->
+            invitationSummary("Review before joining", "Sign in with your own Life Anchor account to see what joining shares.")
             action("Sign in to continue", Tone.PRIMARY) {
                 pendingFamilyInvitation = code
-                navigate(Screen.SIGN_IN, "family-invite")
+                navigate(Screen.SIGN_IN, FAMILY_INVITE_SIGN_IN)
             }
             action("Cancel", Tone.TEXT) { dialog.dismiss() }
         }
     } else {
-        openFamilySetup(joining = true, scannedCode = code)
+        if (code == null) openInvitationEntry() else openFamilySetup(code)
     }
 }
 
-private fun MainActivity.openFamilySetup(joining: Boolean, scannedCode: String? = null) {
-    openPanel(if (joining) "Join this family?" else "Start a family") { dialog ->
-        if (joining) copy("You’ll be able to see and reply to lunch questions they choose to share with you. Your records on this phone stay private.")
+private fun MainActivity.openInvitationEntry() {
+    openPanel("Enter an invitation code", animateEntry = true) { dialog ->
+        val input = field("Invitation code", inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS)
+            .apply {
+                filters = arrayOf(InputFilter.LengthFilter(64))
+                importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
+            }
+        val feedback = status()
+        action("Review invitation", Tone.PRIMARY) {
+            val code = FamilyInvitation.parseCode(input.text.toString())
+            if (code == null) {
+                feedback.text = "Enter the 32-character code you received."
+                input.requestFocus()
+            } else {
+                openFamilySetup(code)
+            }
+        }
+        action("Cancel", Tone.TEXT) { dialog.dismiss() }
+    }
+}
+
+private fun MainActivity.openFamilySetup(code: String? = null) {
+    val joining = code != null
+    openPanel(if (joining) "Join this family?" else "Start a family", animateEntry = joining) { dialog ->
+        val previewStatus = if (joining) status() else null
+        val inviter = if (joining) LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+        }.also { addView(it) } else null
+        if (joining) invitationSummary(
+            CloudRole.PRIYA.title,
+            "You can see and reply to lunch questions they choose to share. Records on this phone stay private.",
+        )
+        else familyRole(CloudRole.ASHA)
         val name = field("Your display name", initial = store.profileName.takeUnless { it == "My space" }.orEmpty())
         name.filters = arrayOf(InputFilter.LengthFilter(40))
-        val invite = if (joining && scannedCode == null) field(
-            "Invitation code", inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS,
-        ).apply {
-            filters = arrayOf(InputFilter.LengthFilter(64))
-            importantForAutofill = android.view.View.IMPORTANT_FOR_AUTOFILL_NO
-        } else null
         val feedback = status()
         lateinit var confirm: Button
         lateinit var cancel: Button
@@ -123,12 +168,6 @@ private fun MainActivity.openFamilySetup(joining: Boolean, scannedCode: String? 
             if (display.isEmpty()) {
                 feedback.text = "Enter the name the other person will see."
                 name.requestFocus()
-                return@action
-            }
-            val code = scannedCode ?: invite?.text?.toString()?.let(FamilyInvitation::parseCode)
-            if (joining && code == null) {
-                feedback.text = "Enter the 32-character code you received."
-                invite?.requestFocus()
                 return@action
             }
             confirm.isEnabled = false
@@ -143,32 +182,73 @@ private fun MainActivity.openFamilySetup(joining: Boolean, scannedCode: String? 
                     .onFailure { feedback.text = cloudFeedback(it) }
             }
         }
+        confirm.isEnabled = !joining
+        if (code != null && previewStatus != null && inviter != null) {
+            lateinit var retry: Button
+            fun checkInvitation() {
+                retry.visibility = View.GONE
+                previewStatus.text = "Checking who invited you…"
+                cloudWork(previewStatus, { cloud.invitationSender(code) }) { result ->
+                    result.onSuccess { displayName ->
+                        inviter.card(Palette.mint) {
+                            eyebrow("Invited by")
+                            heading(displayName).accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+                        }
+                        previewStatus.text = ""
+                        confirm.isEnabled = true
+                    }.onFailure { error ->
+                        previewStatus.text = cloudFeedback(error)
+                        if (error !is CloudProblem) retry.visibility = View.VISIBLE
+                    }
+                }
+            }
+            retry = action("Try checking again", Tone.TEXT, ::checkInvitation)
+            checkInvitation()
+        }
         cancel = action("Cancel", Tone.TEXT) { dialog.dismiss() }
     }
 }
 
+private fun LinearLayout.invitationSummary(title: String, message: String) {
+    card(Palette.blue) {
+        illustratedHeading(title, R.drawable.illustration_family_invite)
+        copy(message)
+    }
+}
+
 private fun MainActivity.openInvitation() {
-    openPanel("Invite someone you trust") { dialog ->
-        copy("On their phone, open Life Anchor and choose Profile → Connected sharing → Scan a family invitation.")
-        gap(6)
-        copy("Share this privately. Each invitation works once, expires after 24 hours, and replaces the previous one.")
-        val feedback = status("Making an invitation…")
+    openPanel("Invite someone you trust", animateEntry = true) { dialog ->
+        val feedback = status("Creating your QR code…")
         val display = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         addView(display)
         cloudWork(feedback, cloud::createInvite) { result ->
             result.onSuccess { code ->
                 feedback.text = ""
-                display.addInviteQr(code)
-                display.eyebrow("Invitation code")
-                display.copy(code)
-                display.action("Copy invitation code", Tone.PRIMARY) {
-                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                    val clip = ClipData.newPlainText("Life Anchor invitation", code)
-                    if (Build.VERSION.SDK_INT >= 33) clip.description.extras = PersistableBundle().apply {
-                        putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
+                display.card(Palette.mint) {
+                    addInviteQr(code)
+                    eyebrow("One use · Valid for 24 hours").gravity = Gravity.CENTER_HORIZONTAL
+                }
+                display.gap(12)
+                display.copy("On their phone, open Life Anchor and choose Profile → Connected sharing → Scan a family invitation.")
+                display.card {
+                    eyebrow("Invitation code")
+                    copy(code).typeface = Typeface.MONOSPACE
+                    action("Copy invitation code", Tone.PRIMARY) {
+                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        val clip = ClipData.newPlainText("Life Anchor invitation", code)
+                        if (Build.VERSION.SDK_INT >= 33) clip.description.extras = PersistableBundle().apply {
+                            putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
+                        }
+                        clipboard.setPrimaryClip(clip)
+                        feedback.text = "Invitation copied."
                     }
-                    clipboard.setPrimaryClip(clip)
-                    feedback.text = "Invitation copied."
+                }
+                display.gap(8)
+                display.status("Share privately. A new invitation replaces the previous one.")
+                if (ValueAnimator.areAnimatorsEnabled()) {
+                    display.alpha = .65f
+                    display.animate().alpha(1f).setDuration(180)
+                        .setInterpolator(PathInterpolator(.2f, 0f, 0f, 1f)).start()
                 }
             }.onFailure { feedback.text = cloudFeedback(it) }
         }
@@ -177,7 +257,7 @@ private fun MainActivity.openInvitation() {
 }
 
 private fun LinearLayout.addInviteQr(code: String) {
-    val size = 246
+    val size = context.dp((resources.configuration.screenWidthDp - 96).coerceIn(96, 220))
     val qr = FamilyInvitation.qr(code, size)
     val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888).apply {
         val pixels = IntArray(size * size) { index ->
@@ -185,12 +265,11 @@ private fun LinearLayout.addInviteQr(code: String) {
         }
         setPixels(pixels, 0, size, 0, 0, size, size)
     }
-    val side = context.dp((resources.configuration.screenWidthDp - 64).coerceAtMost(size))
     addView(ImageView(context).apply {
         setImageBitmap(bitmap)
         contentDescription = "Family invitation QR code. A text code is available below."
         scaleType = ImageView.ScaleType.FIT_CENTER
-    }, LinearLayout.LayoutParams(side, side).apply {
+    }, LinearLayout.LayoutParams(size, size).apply {
         gravity = Gravity.CENTER_HORIZONTAL
         topMargin = context.dp(8)
         bottomMargin = context.dp(8)

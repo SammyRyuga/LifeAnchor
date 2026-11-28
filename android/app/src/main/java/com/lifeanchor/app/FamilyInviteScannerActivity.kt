@@ -1,14 +1,24 @@
 package com.lifeanchor.app
 
 import android.Manifest
+import android.animation.ValueAnimator
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Outline
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
 import android.view.View
+import android.view.ViewOutlineProvider
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.WindowInsets
+import android.view.animation.PathInterpolator
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -22,6 +32,8 @@ import com.journeyapps.barcodescanner.DefaultDecoderFactory
 
 class FamilyInviteScannerActivity : Activity() {
     private lateinit var scanner: BarcodeView
+    private lateinit var preview: FrameLayout
+    private lateinit var guide: InvitationCameraGuide
     private lateinit var feedback: TextView
     private var cameraRequested = false
     private var previewStarted = false
@@ -45,14 +57,33 @@ class FamilyInviteScannerActivity : Activity() {
             setPadding(dp(16), dp(18), dp(16), dp(18))
             eyebrow("Life Anchor")
             heading("Scan a family invitation")
-            copy("Point your camera at the QR code shown in Life Anchor on the other phone.")
-            feedback = status()
+            copy("Line up the QR code from the other phone inside the frame.")
             scanner = BarcodeView(context).apply {
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
                 decoderFactory = DefaultDecoderFactory(listOf(BarcodeFormat.QR_CODE))
+            }
+            guide = InvitationCameraGuide(context) { scanner.framingRect }
+            preview = FrameLayout(context).apply {
+                val rim = surface(Palette.ink)
+                val inset = dp(3)
+                background = rim
+                clipToOutline = true
+                setPadding(inset, inset, inset, inset)
+                addView(FrameLayout(context).apply {
+                    outlineProvider = object : ViewOutlineProvider() {
+                        override fun getOutline(view: View, outline: Outline) {
+                            outline.setRoundRect(0, 0, view.width, view.height, rim.cornerRadius - inset)
+                        }
+                    }
+                    clipToOutline = true
+                    addView(scanner, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+                    addView(guide, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+                }, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
                 visibility = View.GONE
             }
-            addView(scanner, LinearLayout.LayoutParams(MATCH_PARENT, dp(280)).apply { topMargin = dp(12) })
+            addView(preview, LinearLayout.LayoutParams(MATCH_PARENT, dp(280)).apply { topMargin = dp(12) })
+            gap(8)
+            feedback = status()
             action("Enter a code instead") {
                 setResult(RESULT_OK, Intent().putExtra(ENTER_CODE, true))
                 finish()
@@ -62,8 +93,15 @@ class FamilyInviteScannerActivity : Activity() {
         page.addView(content)
         setContentView(page)
         scanner.addStateListener(object : CameraPreview.StateListener {
-            override fun previewSized() = Unit
-            override fun previewStarted() = Unit
+            override fun previewSized() { guide.invalidate() }
+            override fun previewStarted() {
+                guide.invalidate()
+                if (ValueAnimator.areAnimatorsEnabled()) {
+                    guide.alpha = .7f
+                    guide.animate().alpha(1f).setDuration(150)
+                        .setInterpolator(PathInterpolator(.2f, 0f, 0f, 1f)).start()
+                }
+            }
             override fun previewStopped() = Unit
             override fun cameraClosed() = Unit
             override fun cameraError(error: Exception) {
@@ -96,6 +134,7 @@ class FamilyInviteScannerActivity : Activity() {
             checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED -> startPreview()
             !cameraRequested -> {
                 cameraRequested = true
+                feedback.text = "Allow camera access to scan the invitation."
                 requestPermissions(arrayOf(Manifest.permission.CAMERA), CAMERA_PERMISSION)
             }
             else -> showCameraIssue("Camera access is unavailable. You can enter the invitation code instead.")
@@ -103,6 +142,8 @@ class FamilyInviteScannerActivity : Activity() {
     }
 
     override fun onPause() {
+        guide.animate().cancel()
+        guide.alpha = 1f
         scanner.pause()
         previewStarted = false
         super.onPause()
@@ -124,12 +165,12 @@ class FamilyInviteScannerActivity : Activity() {
         if (previewStarted || isFinishing) return
         previewStarted = true
         feedback.text = "Looking for an invitation…"
-        scanner.visibility = View.VISIBLE
+        preview.visibility = View.VISIBLE
         scanner.resume()
     }
 
     private fun showCameraIssue(message: String) {
-        scanner.visibility = View.GONE
+        preview.visibility = View.GONE
         feedback.text = message
     }
 
@@ -138,5 +179,55 @@ class FamilyInviteScannerActivity : Activity() {
         const val INVITE_CODE = "familyInviteCode"
         const val ENTER_CODE = "enterFamilyInviteCode"
         private const val CAMERA_PERMISSION = 4302
+    }
+}
+
+private class InvitationCameraGuide(context: Context, private val framingRect: () -> Rect?) : View(context) {
+    private val ink = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val shade = Path()
+    private val corners = Path()
+
+    init {
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        val frame = framingRect() ?: return
+        val left = frame.left.toFloat()
+        val top = frame.top.toFloat()
+        val right = frame.right.toFloat()
+        val bottom = frame.bottom.toFloat()
+        val corner = minOf(context.dp(22).toFloat(), frame.width() / 4f, frame.height() / 4f)
+
+        shade.reset()
+        shade.fillType = Path.FillType.EVEN_ODD
+        shade.addRect(0f, 0f, width.toFloat(), height.toFloat(), Path.Direction.CW)
+        shade.addRect(left, top, right, bottom, Path.Direction.CW)
+        ink.style = Paint.Style.FILL
+        ink.color = 0x7820271F
+        canvas.drawPath(shade, ink)
+
+        corners.reset()
+        corners.moveTo(left, top + corner)
+        corners.lineTo(left, top)
+        corners.lineTo(left + corner, top)
+        corners.moveTo(right - corner, top)
+        corners.lineTo(right, top)
+        corners.lineTo(right, top + corner)
+        corners.moveTo(right, bottom - corner)
+        corners.lineTo(right, bottom)
+        corners.lineTo(right - corner, bottom)
+        corners.moveTo(left + corner, bottom)
+        corners.lineTo(left, bottom)
+        corners.lineTo(left, bottom - corner)
+        ink.style = Paint.Style.STROKE
+        ink.strokeJoin = Paint.Join.ROUND
+        ink.strokeCap = Paint.Cap.ROUND
+        ink.strokeWidth = context.dp(7).toFloat()
+        ink.color = Palette.ink
+        canvas.drawPath(corners, ink)
+        ink.strokeWidth = context.dp(3).toFloat()
+        ink.color = Palette.mint
+        canvas.drawPath(corners, ink)
     }
 }

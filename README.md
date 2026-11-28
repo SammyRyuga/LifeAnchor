@@ -1,18 +1,25 @@
-# Life Anchor · Round 2
+# Life Anchor
 
-A voice-first Android companion for checking everyday memories, following routines, and asking someone you trust. [Product website](https://life-anchor.onrender.com/)
+![An anchor beside three steps showing a spoken question, a choice to share, and a reply with a source and timestamp.](docs/readme-flow.svg)
+
+A voice-first companion for checking everyday memories, following familiar routines, and asking someone you trust. The Android app keeps your everyday records on the phone. The Round 2 browser demo takes a lunch question from missing information to a reply with a source and timestamp.
+
+[**Download Android v1.0.0**](https://github.com/SammyRyuga/LifeAnchor/releases/download/v1.0.0/LifeAnchor-1.0.0.apk) · [Product website](https://life-anchor.onrender.com/) · [Run locally](#run-locally)
 
 ## Run locally
 
-With Docker running, open a terminal in this directory and run the root `docker-compose.yml`.
+With Docker running, run this command from the directory containing `docker-compose.yml`.
 
 ```sh
 docker compose up
 ```
 
-Open [the product page](http://localhost:3000) or go directly to [the Ask view](http://localhost:3000/demo) in Chrome. The first run builds the containers and downloads the public English speech model. The page and typing are available while voice loads. **Ask aloud** enables when voice is ready. The browser version runs without a `.env` file, credentials, or cloud speech services.
+Open [the local product page](http://localhost:3000) or go straight to [the Ask view](http://localhost:3000/demo) in Chrome.
 
-A first run starts with an empty workspace. To repeat from an empty workspace, stop the current containers with `docker compose stop`, then run `docker compose -p lifeanchor-judge up` with a fresh project name. Each project has its own data volume.
+The first run builds the containers and downloads a public English speech model. You can use the page and type questions while the model loads. **Ask aloud** enables when voice is ready. Local voice runs without an `.env` file, credentials, or cloud speech services.
+
+> [!TIP]
+> A first run starts with an empty workspace. To start fresh again, stop the current containers with `docker compose stop`, then run `docker compose -p lifeanchor-judge up` with an unused project name. Each Compose project has its own data volume.
 
 ## Try the lunch flow
 
@@ -31,9 +38,15 @@ Microphone audio goes to local containers for conversion and transcription. The 
 
 ## Android
 
-The Kotlin app starts empty. It includes voice questions, saved memories, a daily timeline, routines, and a passcode-protected family space. See the [Android build and installation guide](docs/android.md).
+The Kotlin app runs on Android 8 and later and starts with empty records. It includes voice questions, saved memories, a daily timeline, routines, and a passcode-protected **Family space** on the phone.
 
-The [connected Android setup](docs/backend.md) covers pairing two existing accounts to share lunch questions across phones.
+- **Use it on one phone.** The final welcome screen’s **Sign up** button creates a local profile. You can ask questions, record memories, and follow routines with that profile.
+- **Share across phones.** **Connected sharing** uses confirmed accounts provisioned by the project administrator. In **Profile → Connected sharing**, the family starter sends an invitation. The trusted person scans the QR or enters the code, signs in, and selects **Join family**. Each invitation works once and expires after 24 hours.
+- **In current source builds.** Open **Choose a family role** during sign-in for help with starting or joining a family. Review who sent an invitation before accepting it. The assigned role appears in **Profile** and **Connected sharing**.
+
+The connected service carries the lunch questions you choose to share and their replies. Routine, memory, and activity records stay on the phone.
+
+[Android build and installation](docs/android.md) · [Connected account setup](docs/backend.md) · [Release notes](https://github.com/SammyRyuga/LifeAnchor/releases/tag/v1.0.0)
 
 ## Repeat the clean-start browser test
 
@@ -54,6 +67,15 @@ docker compose -p lifeanchor-check down -v
 
 ## Local verification
 
+- **Browser demo.** A clean-volume Compose run verified startup, transcription from synthetic English microphone input, consent, attribution, playback completion, and persistence.
+- **Android QR scan.** A physical Samsung scanned a non-redeemable test QR from a Mac and showed the invitation and sign-in prompt.
+- **Connected Android join.** Two confirmed temporary Supabase accounts verified membership and request access. The sender shared a request and generated the invite using the live API. The recipient scanned the code in the Android emulator, signed in, confirmed **Join family**, and opened the shared request.
+- **Android voice.** On a physical Samsung, the app listened to a spoken lunch question and showed the lookup result. The person who asked confirmed hearing the spoken reply.
+- **Database.** Local PostgreSQL checks with an Auth stub passed for household isolation, one-use invitations, role permissions, consent, future-time rejection, and duplicate replies.
+
+<details>
+<summary>Browser results and verification limits</summary>
+
 On 28 November 2026, a separate copy built from the root Compose file using cached build layers. With an empty volume and images already built, the page responded after 0.53 seconds and speech reported ready after 0.54 seconds from `docker compose up`. Docker Desktop disconnected during the separate no-cache attempt, so a full first-download timing remains unmeasured.
 
 | Check | Observed result |
@@ -67,8 +89,10 @@ On 28 November 2026, a separate copy built from the root Compose file using cach
 | Silence and phrasing | A silent clip produced “I didn’t hear you.” Four supported phrasings passed local transcription, including “Have I already had my lunch today?” and “What time was lunch?” |
 | Accessibility | Keyboard controls retained or restored focus through cancellation, consent, and reply. The speech preference survived a reload, and on-demand playback worked. Both views fit at 320 and 390 CSS pixels and at Chrome’s native 200% zoom. The receipt reveal was disabled with reduced motion. |
 
-Physical microphone capture, listening through speakers, and a live screen-reader walkthrough remain unverified. The browser suite uses synthetic audio and checks that Chrome completes playback.
+Physical microphone capture, listening through speakers, and a live screen-reader walkthrough remain unverified for this browser run. The browser suite uses synthetic audio and checks that Chrome completes playback.
 
-The product page and both browser views fit in Chrome at 320, 390, 800 and 1280 CSS pixels and at 200% zoom. PostgreSQL checks passed for household isolation, one-use invitations, role permissions, consent, future-time rejection, and duplicate replies using a local Auth stub.
+The product page and both browser views fit in Chrome at 320, 390, 800, and 1280 CSS pixels and at 200% zoom. [Android verification](docs/android.md#verified-locally)
+
+</details>
 
 [Original product brief](docs/original-brief.md)

@@ -25,6 +25,8 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+internal const val FAMILY_INVITE_SIGN_IN = "family-invite"
+
 enum class Screen {
     HOME, REMEMBER, DAY, GUIDE_LIST, GUIDE_DETAIL, QUESTIONS,
     FAMILY, FAMILY_LOCK, FAMILY_MEMORY, FAMILY_EVENTS, FAMILY_GUIDES, FAMILY_INBOX, CONNECTED, SHARED_LUNCH,
@@ -157,7 +159,7 @@ class MainActivity : Activity() {
     }
 
     fun navigate(screen: Screen, id: String? = null) {
-        if (screen != Screen.SIGN_IN || id != "family-invite") pendingFamilyInvitation = null
+        if (screen != Screen.SIGN_IN || id != FAMILY_INVITE_SIGN_IN) pendingFamilyInvitation = null
         activePanel?.dismiss()
         voice.cancelPendingPermission()
         voice.cancelListening()
@@ -194,12 +196,12 @@ class MainActivity : Activity() {
             Screen.CONNECTED -> renderConnectedSharing()
             Screen.SHARED_LUNCH -> renderSharedLunch()
             Screen.WELCOME -> renderWelcome(id?.toIntOrNull() ?: 0)
-            Screen.SIGN_IN -> renderSignIn(id == "welcome")
+            Screen.SIGN_IN -> renderSignIn(fromWelcome = id == "welcome", fromInvitation = id == FAMILY_INVITE_SIGN_IN)
             Screen.SIGN_UP -> renderSignUp()
             Screen.PROFILE -> renderProfile()
             Screen.SETTINGS -> renderSettings()
             Screen.ABOUT -> renderAbout()
-            Screen.HOUSEHOLD -> renderHouseholdSetup()
+            Screen.HOUSEHOLD -> renderHouseholdSetup(CloudRole.entries.firstOrNull { it.name == id })
             Screen.TUTORIAL -> renderTutorial(tutorial?.role)
         }
         content.gap(12)
@@ -220,16 +222,20 @@ class MainActivity : Activity() {
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            isBaselineAligned = false
             setBackgroundColor(Palette.paper)
             setPadding(dp(16), dp(9), dp(16), dp(9))
         }
         val brand = TextView(this).apply {
             text = "Life Anchor"
-            textSize = 20f
+            textSize = 17f
+            includeFontPadding = false
+            gravity = Gravity.CENTER
+            minHeight = dp(48)
             setTextColor(Palette.ink)
             setTypeface(Typeface.DEFAULT, Typeface.BOLD)
             background = surface(Palette.mint)
-            setPadding(dp(9), dp(6), dp(9), dp(6))
+            setPadding(dp(12), dp(6), dp(12), dp(6))
         }
         header.addView(brand, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
         val spacer = View(this)
@@ -240,7 +246,8 @@ class MainActivity : Activity() {
                 val compact = resources.configuration.screenWidthDp < 350 || resources.configuration.fontScale > 1.35f
                 text = if (compact) "" else label
                 if (compact) contentDescription = label
-                textSize = 15f
+                textSize = 17f
+                includeFontPadding = false
                 isAllCaps = false
                 setTextColor(Palette.ink)
                 setTypeface(Typeface.DEFAULT, Typeface.BOLD)
@@ -250,8 +257,8 @@ class MainActivity : Activity() {
                 val icon = if (current.isFamily) NavigationIcon(Screen.HOME) else getDrawable(R.drawable.ic_profile)
                 setCompoundDrawablesRelative(icon?.apply { setBounds(0, 0, dp(21), dp(21)) }, null, null, null)
                 compoundDrawablePadding = if (compact) 0 else dp(7)
-                val horizontalPadding = dp(if (compact) 13 else 10)
-                setPadding(horizontalPadding, 0, horizontalPadding, 0)
+                val horizontalPadding = dp(if (compact) 13 else 12)
+                setPadding(horizontalPadding, dp(6), horizontalPadding, dp(6))
                 background = RippleDrawable(ColorStateList.valueOf(0x261859A5), surface(Palette.surface), null)
                 stateListAnimator = null
                 setOnClickListener { navigate(if (current.isFamily) Screen.HOME else Screen.PROFILE) }

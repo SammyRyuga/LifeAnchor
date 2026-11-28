@@ -28,13 +28,17 @@ fun MainActivity.renderProfile() {
             val name = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
                 tag = "card"
-                eyebrow(if (role != null) "Connected account" else "Local profile")
+                eyebrow(if (cloud.signedIn) "Connected account" else "Local profile")
                 heading(displayName)
-                copy(when {
-                    role != null -> "Lunch questions can be shared with your household."
-                    cloud.reconnectRequired -> "Sign in again to see shared requests."
-                    else -> "Your records are saved on this phone."
-                })
+                if (role != null) {
+                    familyRole(role)
+                } else {
+                    copy(when {
+                        cloud.signedIn -> "Start or join a family to set your role."
+                        cloud.reconnectRequired -> "Sign in again to see your family role and shared requests."
+                        else -> "Your records are saved on this phone."
+                    })
+                }
             }
             identity.addView(name, if (compact) LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
                 topMargin = context.dp(5)

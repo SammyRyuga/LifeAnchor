@@ -22,8 +22,8 @@
     </a>
     <nav aria-label="Main navigation">
       <a href="#features">Features</a>
-      <a href="#story">The lunch story</a>
-      <a class="nav-cta" href="#try">Try the demo</a>
+      <a href="#connected-sharing">Family</a>
+      <a class="nav-cta" href="#get-started">Get Android</a>
     </nav>
   </header>
 
@@ -140,6 +140,34 @@
       </div>
     </section>
 
+    <section id="connected-sharing" class="section-block connected-sharing" aria-labelledby="sharing-title">
+      <div class="wrap sharing-layout">
+        <div class="section-heading sharing-heading">
+          <h2 id="sharing-title">Invite a trusted person.</h2>
+          <p>Connect with one person on Android. They can see and reply to the lunch questions you choose to share. Your saved memories and routines stay on your phone.</p>
+          <p class="sharing-accounts"><strong>Both people need confirmed accounts.</strong> <strong>Sign up</strong> creates a profile on one phone. The Life Anchor project administrator currently provides accounts for sharing across phones.</p>
+        </div>
+
+        <div class="sharing-instructions">
+          <ol class="sharing-steps">
+            <li>
+              <h3>Show your QR code</h3>
+              <p>In <strong>Profile → Connected sharing</strong>, start a family and choose <strong>Invite someone you trust</strong> to show your QR code.</p>
+            </li>
+            <li>
+              <h3>Scan in Life Anchor</h3>
+              <p>On the other phone, choose <strong>Scan a family invitation</strong> under <strong>Connected sharing</strong>. You can also use the text code.</p>
+            </li>
+            <li>
+              <h3>Review and join</h3>
+              <p>Sign in if prompted, review what’s shared, and tap <strong>Join family</strong>. The recipient can then open <strong>Shared lunch requests</strong>.</p>
+            </li>
+          </ol>
+          <p class="sharing-expiry">Each invitation works once and expires after 24 hours.</p>
+        </div>
+      </div>
+    </section>
+
     <section id="story" class="wrap section-block story" aria-labelledby="story-title">
       <div class="section-heading">
         <h2 id="story-title">One question, three moments.</h2>
@@ -165,6 +193,42 @@
           </div>
         </li>
       </ol>
+    </section>
+
+    <section id="get-started" class="wrap section-block get-started" aria-labelledby="get-started-title">
+      <div class="section-heading">
+        <h2 id="get-started-title">Get started with Life Anchor.</h2>
+      </div>
+      <div class="start-layout">
+        <div class="start-download">
+          <h3>Install on Android</h3>
+          <p class="start-version">Version 1.0.0 · Android 8 and later</p>
+          <p>Set up a local profile, then open the in-app tutorial to try your first question.</p>
+          <div class="start-download-actions">
+            <a class="button" href="https://github.com/SammyRyuga/LifeAnchor/releases/download/v1.0.0/LifeAnchor-1.0.0.apk">Download the Android APK</a>
+            <a class="text-link" href="https://github.com/SammyRyuga/LifeAnchor/releases/tag/v1.0.0">Release notes</a>
+          </div>
+        </div>
+        <div class="start-faq">
+          <h3>Common questions</h3>
+          <details open>
+            <summary>Which account do I need?<span class="start-toggle" aria-hidden="true"></span></summary>
+            <p>On the last welcome screen, <strong>Sign up</strong> creates a profile on your phone. For Connected sharing, each person signs in with an existing confirmed account set up by the project administrator.</p>
+          </details>
+          <details>
+            <summary>Will voice work on my phone?<span class="start-toggle" aria-hidden="true"></span></summary>
+            <p>Voice input uses Android’s on-device speech service on Android 12 and later. English and Hindi depend on the installed speech models. Spoken replies use an installed offline voice. You can also type your question.</p>
+          </details>
+          <details>
+            <summary>What stays on my phone?<span class="start-toggle" aria-hidden="true"></span></summary>
+            <p>Memories, routines and routine recordings stay on your phone. Speech is processed on your phone. When you share a lunch question through Connected sharing, Life Anchor stores the request and any reply online, along with who replied and when.</p>
+          </details>
+          <details>
+            <summary>Can I try the lunch flow in a browser?<span class="start-toggle" aria-hidden="true"></span></summary>
+            <p>Use <a class="start-inline-link" href="#try">the local Docker Compose setup</a> to try both sides of a lunch question on one computer.</p>
+          </details>
+        </div>
+      </div>
     </section>
 
     <section id="try" class="wrap try-section" aria-labelledby="try-title">

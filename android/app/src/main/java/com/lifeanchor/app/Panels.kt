@@ -1,5 +1,6 @@
 package com.lifeanchor.app
 
+import android.animation.ValueAnimator
 import android.app.Dialog
 import android.content.res.ColorStateList
 import android.graphics.Color
@@ -14,6 +15,7 @@ import android.view.View
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.Window
 import android.view.WindowManager
+import android.view.animation.PathInterpolator
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -30,6 +32,8 @@ import java.util.Locale
 fun MainActivity.openPanel(
     title: String,
     onCancel: () -> Unit = {},
+    animateEntry: Boolean = false,
+    showKeyboard: Boolean = false,
     content: LinearLayout.(Dialog) -> Unit,
 ) {
     activePanel?.dismiss()
@@ -54,16 +58,28 @@ fun MainActivity.openPanel(
         content(dialog)
     }
     scroll.addView(panel)
+    val reveal = animateEntry && ValueAnimator.areAnimatorsEnabled()
+    if (animateEntry) dialog.window?.setWindowAnimations(0)
+    if (reveal) {
+        scroll.alpha = .65f
+        scroll.translationY = dp(8).toFloat()
+    }
     dialog.setContentView(scroll)
+    val keyboardState = if (showKeyboard) WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE
+        else WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN
+    dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or keyboardState)
     activePanel = dialog
     dialog.show()
     dialog.window?.apply {
         setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
         addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
         setDimAmount(0.36f)
-        setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
         setLayout(dp((resources.configuration.screenWidthDp - 24).coerceIn(240, 540)), WRAP_CONTENT)
         setTitle(title)
+    }
+    if (reveal) {
+        scroll.animate().alpha(1f).translationY(0f).setDuration(280)
+            .setInterpolator(PathInterpolator(.2f, 0f, 0f, 1f)).start()
     }
 }
 

@@ -1,11 +1,12 @@
 package com.lifeanchor.app
 
-import android.content.Context
 import android.graphics.Rect
 import android.text.InputFilter
+import android.text.InputType
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
+import android.view.accessibility.AccessibilityManager
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.LinearLayout
@@ -181,47 +182,15 @@ fun MainActivity.renderHome() {
     host.addView(micMeter, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(32)))
     micStatus = host.status()
 
-    val typedArea = answerSection().apply { visibility = View.GONE }
-    val input = typedArea.field(words("Your question", "आपका सवाल"), words("What would you like to ask?", "आप क्या पूछना चाहेंगे?"))
-    val typedFeedback = typedArea.status()
-    input.imeOptions = EditorInfo.IME_ACTION_GO
-    input.filters = arrayOf(InputFilter.LengthFilter(300))
-
-    fun submitTyped() {
-        val text = input.text.toString().trim()
-        if (text.isEmpty()) {
-            typedFeedback.text = words("Enter a question.", "एक सवाल लिखें।")
-            input.requestFocus()
-            return
-        }
-        typedFeedback.text = ""
-        (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager)
-            .hideSoftInputFromWindow(input.windowToken, 0)
-        input.clearFocus()
-        typedArea.visibility = View.GONE
-        submitQuestion(text)
+    host.action(words("Type instead", "लिखकर पूछें"), Tone.BLUE) {
+        voice.cancelListening()
+        microphone.text = words("Ask aloud", "बोलकर पूछें")
+        micStatus.text = ""
+        openTypedQuestion { submitQuestion(it) }
+    }.apply {
+        setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_type_question, 0, 0, 0)
+        compoundDrawablePadding = dp(8)
     }
-
-    typedArea.action(words("Ask", "पूछें"), Tone.PRIMARY, ::submitTyped)
-    input.setOnEditorActionListener { _, action, event ->
-        val hardwareEnter = event?.keyCode == KeyEvent.KEYCODE_ENTER
-        if (action == EditorInfo.IME_ACTION_GO || hardwareEnter) {
-            if (event?.action == KeyEvent.ACTION_DOWN) return@setOnEditorActionListener true
-            submitTyped()
-            true
-        } else false
-    }
-    host.action(words("Type instead", "लिखकर पूछें"), Tone.TEXT) {
-        typedArea.visibility = if (typedArea.visibility == View.VISIBLE) View.GONE else View.VISIBLE
-        if (typedArea.visibility == View.VISIBLE) {
-            voice.cancelListening()
-            microphone.text = words("Ask aloud", "बोलकर पूछें")
-            micStatus.text = ""
-            input.requestFocus()
-            input.post { (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(input, InputMethodManager.SHOW_IMPLICIT) }
-        }
-    }
-    host.addView(typedArea)
     host.addView(resultArea)
 
     refreshReceipt = {
@@ -313,6 +282,45 @@ fun MainActivity.renderHome() {
         host.action(words("Shared lunch requests", "साझा सवाल")) { navigate(Screen.SHARED_LUNCH) }
     } else {
         host.action(words("Questions on this phone", "इस फ़ोन पर सवाल")) { navigate(Screen.QUESTIONS) }
+    }
+}
+
+private fun MainActivity.openTypedQuestion(onAsk: (String) -> Unit) {
+    val typeImmediately = getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled != true
+    openPanel(words("Type your question", "अपना सवाल लिखें"), animateEntry = true, showKeyboard = typeImmediately) { dialog ->
+        val input = field(
+            words("Your question", "आपका सवाल"),
+            words("Did I have lunch today?", "क्या मैंने आज दोपहर का खाना खाया?"),
+            lines = 2,
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES,
+        ).apply {
+            maxLines = 4
+            minHeight = dp(78)
+            imeOptions = EditorInfo.IME_ACTION_GO
+            filters = arrayOf(InputFilter.LengthFilter(300))
+        }
+        val feedback = status()
+        val keyboard = getSystemService(InputMethodManager::class.java)
+        fun submit() {
+            val question = input.text.toString().trim()
+            if (question.isEmpty()) {
+                feedback.text = words("Enter a question.", "एक सवाल लिखें।")
+                input.requestFocus()
+                return
+            }
+            keyboard?.hideSoftInputFromWindow(input.windowToken, 0)
+            dialog.dismiss()
+            onAsk(question)
+        }
+        action(words("Ask", "पूछें"), Tone.PRIMARY, ::submit)
+        action(words("Cancel", "रद्द करें"), Tone.TEXT) { dialog.cancel() }
+        input.setOnEditorActionListener { _, action, event ->
+            val enter = event?.keyCode == KeyEvent.KEYCODE_ENTER && event.isShiftPressed == false
+            if (action != EditorInfo.IME_ACTION_GO && !enter) return@setOnEditorActionListener false
+            if (event?.action != KeyEvent.ACTION_DOWN) submit()
+            true
+        }
+        if (typeImmediately) input.requestFocus()
     }
 }
 
