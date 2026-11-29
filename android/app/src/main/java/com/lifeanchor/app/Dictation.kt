@@ -8,6 +8,7 @@ import android.widget.TextView
 internal fun MainActivity.dictation(
     host: LinearLayout,
     label: String,
+    anchor: View? = null,
     review: (String) -> Unit,
 ) = with(host) {
     var transcript: String? = null
@@ -19,10 +20,11 @@ internal fun MainActivity.dictation(
     lateinit var inspect: Button
     fun updateControls(capturing: Boolean) {
         active = capturing
-        cancel.visibility = if (capturing) View.VISIBLE else View.INVISIBLE
-        inspect.isEnabled = !capturing && transcript != null
+        cancel.visibility = if (capturing) View.VISIBLE else View.GONE
+        inspect.visibility = if (!capturing && transcript != null) View.VISIBLE else View.GONE
     }
-    mic = MicrophoneControl(this, voice, label) {
+    val controls = anchor?.let(::accessoryRow) ?: this
+    mic = MicrophoneControl(controls, voice, label, iconOnly = anchor != null) {
         voice.listen(
             store.language, store.speechMode,
             status = { if (isAttachedToWindow) feedback.text = it },
@@ -47,7 +49,7 @@ internal fun MainActivity.dictation(
                 transcript = words
                 interim.text = words
                 interim.visibility = View.VISIBLE
-                inspect.isEnabled = true
+                inspect.visibility = View.VISIBLE
                 feedback.text = "Ready to review."
             }
         }
@@ -55,21 +57,27 @@ internal fun MainActivity.dictation(
     cancel = action("Cancel dictation", Tone.TEXT) {
         mic.cancel()
         feedback.text = "Cancelled."
-    }.apply { visibility = View.INVISIBLE }
+    }.apply { visibility = View.GONE }
     inspect = action("Review transcript") {
         transcript?.let { words ->
             transcript = null
-            inspect.isEnabled = false
+            inspect.visibility = View.GONE
+            interim.text = ""
+            interim.visibility = View.GONE
             feedback.text = "Dictation completed."
             review(words)
         }
-    }.apply { isEnabled = false }
+    }.apply { visibility = View.GONE }
     feedback = status()
     interim = copy("").apply {
         visibility = View.GONE
         maxLines = 2
         ellipsize = android.text.TextUtils.TruncateAt.END
         accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_NONE
+    }
+    if (!voice.canRecognize) {
+        mic.button.isEnabled = false
+        mic.button.contentDescription = "$label. Voice input unavailable."
     }
     mic.button.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
         override fun onViewAttachedToWindow(v: View) = Unit

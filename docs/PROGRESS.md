@@ -1,5 +1,11 @@
 # LifeAnchor stabilization progress
 
+## Approved Android development baseline
+
+- The owner approved `1.3.2-ui-qa.3` (13013), built from `31419bf1fd2a436ba999736575332b57de8c979f`, as the development baseline. It restores the original visual styling, keeps the improved layouts, and adds a clock button next to time fields. [QA.3 evidence](ANDROID_VISUAL_IDENTITY.md)
+- The README shows the approved build using genuine emulator captures and fictional data. QA.3 remains an internal build, and v1.3.0 remains the latest public stable release. [Initial UI review](ANDROID_UI_OVERHAUL.md)
+- Final regression verified the approved APK hash, the private scanner launch, manual invitation fallback and restoration after recreation, and QR decoding. The 39 JVM tests, four Node tests, two Compose browser suites, and disposable PostgreSQL assertions passed. Live two-phone camera scanning and the remaining physical release checks stay on the checklist. [Verification](ANDROID_VISUAL_IDENTITY.md#development-baseline-verification)
+
 ## v1.3.1 physical QA candidate
 
 - Family sharing now has separate Start and Join paths. The proposed database migration allows a confirmed move from an unused starter household and leaves household history protected. The migration and rollback passed in disposable PostgreSQL. The production migration `20261129202101_family_recovery` is deployed. The owner approved physical QA use with Supabase, and a read-only database check independently confirmed one paired household. Detailed live question/reply and restart evidence remains pending. [QA findings and SQL review](PHYSICAL_QA_FIXES.md)

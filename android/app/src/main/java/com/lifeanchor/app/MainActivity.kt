@@ -363,7 +363,7 @@ class MainActivity : Activity() {
             }
             header.addView(switch, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
         }
-        val gutter = dp(if (config.screenWidthDp < 350) 16 else 20)
+        val gutter = dp(if (config.screenWidthDp < 350) UiSpace.L else 20)
         val guided = current.isSetup
         val width = if (guided) SETUP_WIDTH_DP else SCREEN_WIDTH_DP
         root.addView(contentColumn(header, width).apply {
@@ -375,9 +375,9 @@ class MainActivity : Activity() {
         val scroll = ScrollView(this).apply { isFillViewport = true }
         content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(0, dp(18), 0, dp(18))
+            setPadding(0, dp(if (guided) UiSpace.XL else UiSpace.L), 0, dp(UiSpace.XL))
         }
-        scroll.addView(contentColumn(content, width, balance = guided).apply {
+        scroll.addView(contentColumn(content, width).apply {
             setPadding(gutter, 0, gutter, 0)
         }, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         root.addView(scroll, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))

@@ -323,16 +323,14 @@ private class GuideEditor(
         heading(if (original == null) "Create a routine" else "Edit routine")
         copy("Review each step before saving. Each step is shown separately.")
         val name = field("Routine name", "For example, Get ready", original?.name.orEmpty())
-        val aliases = field("Other names, optional", "Separate names with commas", original?.aliases.orEmpty().joinToString(", "))
+        val aliases = field("Other names (Optional)", "Separate names with commas", original?.aliases.orEmpty().joinToString(", "))
 
-        val phrase = field("Draft steps", "Type one step per line or dictate a draft", lines = 3)
+        val phrase = field("Draft steps", "One step per line", lines = 3)
         val announcement = status()
-        if (voice.canRecognize) {
-            activity.dictation(this, "Dictate a draft") { words ->
-                val draft = guideSteps(words).joinToString("\n")
-                phrase.setText(listOf(phrase.text.toString(), draft).filter(String::isNotBlank).joinToString("\n"))
-                announcement.text = "Review and edit the draft steps before applying them."
-            }
+        activity.dictation(this, "Dictate a draft", phrase) { words ->
+            val draft = guideSteps(words).joinToString("\n")
+            phrase.setText(listOf(phrase.text.toString(), draft).filter(String::isNotBlank).joinToString("\n"))
+            announcement.text = "Review and edit the draft steps before applying them."
         }
         val consent = CheckBox(activity).apply {
             text = "Keep new recordings in this routine"
@@ -383,7 +381,7 @@ private class GuideEditor(
         action("Save routine", Tone.PRIMARY) {
             save(name.text.toString().trim(), aliases.text.toString(), consent.isChecked, announcement)
         }
-        action("Cancel editing", Tone.TEXT) { activity.navigate(destination) }
+        action("Cancel editing") { activity.navigate(destination) }
         if (original != null) action("Delete routine", Tone.TEXT) {
             activity.confirmAction(
                 "Delete this routine?", "The steps and saved recordings will be removed from this phone.",

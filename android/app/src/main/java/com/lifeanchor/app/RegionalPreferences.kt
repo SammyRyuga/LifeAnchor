@@ -72,6 +72,6 @@ internal fun MainActivity.openClockPreference() {
             store.clockPreference = selectedClock
             dialog.dismiss()
         }
-        action("Cancel", Tone.TEXT) { dialog.cancel() }
+        action("Cancel") { dialog.cancel() }
     }
 }

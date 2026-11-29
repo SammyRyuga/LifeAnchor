@@ -22,21 +22,28 @@ internal fun MainActivity.renderTutorial(session: TutorialSession) {
     content.card(Palette.blue) {
         eyebrow("Practice ${session.step + 1} of ${tourSteps.size}")
         heading(step.heading)
+        gap(UiSpace.XS)
         copy(step.instruction)
-        status("Practice examples aren’t saved or shared.")
-        val compact = resources.configuration.fontScale <= 1.3f && resources.configuration.screenWidthDp >= 350
-        val controls = if (compact) LinearLayout(context).apply { isBaselineAligned = false }.also { addView(it) } else this
+        gap(UiSpace.S)
+        supporting("Practice examples aren’t saved or shared.")
+        val sideBySide = session.step > 0 && resources.configuration.fontScale <= 1.3f &&
+            resources.configuration.screenWidthDp >= 360
+        val controls = if (sideBySide) LinearLayout(context).apply { isBaselineAligned = false }.also { addView(it) } else this
         val advance = if (session.step < tourSteps.lastIndex) {
             controls.action("Next", Tone.PRIMARY) { moveTutorial(session.step + 1) }
         } else {
             controls.action("Finish tutorial", Tone.PRIMARY, ::finishTutorial)
         }
-        val back = if (session.step > 0) controls.action("Back", Tone.TEXT) { moveTutorial(session.step - 1) } else null
-        val skip = controls.action("Skip tutorial", Tone.TEXT, ::finishTutorial)
-        if (compact) listOfNotNull(advance, back, skip).forEach { button: Button ->
-            button.layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-                .apply { topMargin = dp(8) }
+        val back = if (session.step > 0) controls.action("Back") { moveTutorial(session.step - 1) } else null
+        if (sideBySide) listOfNotNull(advance, back).forEachIndexed { index, button: Button ->
+            button.minimumHeight = dp(UiSpace.PRIMARY)
+            button.layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, if (index == 0) 1.4f else 1f)
+                .apply {
+                    topMargin = dp(UiSpace.S)
+                    if (index > 0) marginStart = dp(UiSpace.S)
+                }
         }
+        action("Skip tutorial", Tone.TEXT, ::finishTutorial)
     }
     content.gap(16)
     when (step.screen) {
@@ -50,7 +57,7 @@ internal fun MainActivity.renderTutorial(session: TutorialSession) {
 }
 
 internal fun View.practiceHighlight() {
-    foreground = context.surface(Color.TRANSPARENT, Palette.focus.color, 3)
+    foreground = context.surface(Color.TRANSPARENT, Palette.focus.color, 2)
 }
 
 internal fun MainActivity.practiceQuestion() = openPanel("Practice answer") { dialog ->

@@ -3,6 +3,7 @@ package com.lifeanchor.app
 import android.animation.ValueAnimator
 import android.app.Dialog
 import android.graphics.Color
+import android.graphics.Rect
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.os.Build
@@ -39,8 +40,22 @@ fun MainActivity.openPanel(
     dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
     dialog.setOnCancelListener { onCancel() }
     dialog.setOnDismissListener { if (activePanel === dialog) activePanel = null }
-    val scroll = ScrollView(this).apply {
+    val scroll = object : ScrollView(this) {
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+            val visible = Rect()
+            this@openPanel.window.decorView.getWindowVisibleDisplayFrame(visible)
+            val cap = visible.height() - dp(UiSpace.XXL)
+            val mode = View.MeasureSpec.getMode(heightMeasureSpec)
+            val supplied = View.MeasureSpec.getSize(heightMeasureSpec)
+            val resolved = if (cap <= 0 || mode == View.MeasureSpec.EXACTLY) heightMeasureSpec
+                else View.MeasureSpec.makeMeasureSpec(
+                    if (mode == View.MeasureSpec.AT_MOST) minOf(supplied, cap) else cap, View.MeasureSpec.AT_MOST,
+                )
+            super.onMeasure(widthMeasureSpec, resolved)
+        }
+    }.apply {
         themed { background = surface(Palette.surface.color) }
+        clipToOutline = true
         isFillViewport = true
         isFocusable = false
         if (Build.VERSION.SDK_INT >= 28) accessibilityPaneTitle = title
@@ -48,12 +63,13 @@ fun MainActivity.openPanel(
     val panel = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         tag = "card"
-        val side = dp(if (wide) 8 else 15)
-        setPadding(side, dp(15), side, dp(15))
+        val side = dp(if (wide) UiSpace.S else UiSpace.L)
+        setPadding(side, dp(UiSpace.L), side, dp(UiSpace.L))
         heading(title).apply {
             isFocusableInTouchMode = true
             requestFocus()
         }
+        gap(UiSpace.XS)
         content(dialog)
     }
     scroll.addView(panel)
@@ -256,6 +272,6 @@ fun MainActivity.chooseTime(
             dialog.dismiss()
             onSelect(time)
         }
-        action("Cancel", Tone.TEXT) { dialog.cancel() }
+        action("Cancel") { dialog.cancel() }
     }
 }

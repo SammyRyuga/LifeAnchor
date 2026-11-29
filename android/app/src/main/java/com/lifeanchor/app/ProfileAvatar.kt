@@ -83,6 +83,6 @@ internal fun MainActivity.chooseProfilePicture() {
                 }.onFailure { feedback.text = cloudFeedback(it) }
             }
         }
-        cancel = action("Cancel", Tone.TEXT) { dialog.cancel() }
+        cancel = action("Cancel") { dialog.cancel() }
     }
 }

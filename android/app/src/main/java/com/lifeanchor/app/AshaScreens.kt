@@ -1,5 +1,6 @@
 package com.lifeanchor.app
 
+import android.content.res.Configuration
 import android.graphics.Rect
 import android.text.Editable
 import android.text.InputFilter
@@ -94,19 +95,17 @@ private fun MainActivity.homeQuestionControls(
     val input = host.field(words("Your question", "आपका सवाल"), words("Type a question", "सवाल लिखें"))
     input.filters = arrayOf(InputFilter.LengthFilter(300))
     input.imeOptions = EditorInfo.IME_ACTION_SEND
-    host.removeView(input)
-    val row = LinearLayout(this).apply {
-        gravity = Gravity.CENTER_VERTICAL
-        isBaselineAligned = false
-    }
-    host.addView(row)
-    row.addView(input, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+    val configuration = resources.configuration
+    val inlineAsk = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE &&
+        configuration.screenWidthDp >= 600
+    val row = host.accessoryRow(input).apply { gravity = Gravity.CENTER_VERTICAL }
     if (isTutorialVisible) input.practiceHighlight()
     val speechAvailable = voice.canRecognize
     lateinit var mic: MicrophoneControl
     lateinit var cancel: Button
     lateinit var feedback: TextView
     lateinit var interim: TextView
+    val inputHelp = words("Ask about a memory, your day, or a routine.", "किसी याद, आज की गतिविधि या दिनचर्या के बारे में पूछें।")
 
     fun askTyped() {
         if (speechAvailable) mic.cancel()
@@ -125,7 +124,7 @@ private fun MainActivity.homeQuestionControls(
                     cancel.visibility = if (phase == null) View.INVISIBLE else View.VISIBLE
                     if (phase == null || phase == VoiceInputPhase.PREPARING) interim.text = ""
                     feedback.text = when (phase) {
-                        null -> ""
+                        null -> inputHelp
                         VoiceInputPhase.PREPARING -> words("Getting ready…", "तैयार हो रहा है…")
                         VoiceInputPhase.LISTENING -> words("Listening…", "सुन रहा है…")
                         VoiceInputPhase.PROCESSING -> words("Checking your words…", "आपके शब्द समझ रहा है…")
@@ -142,32 +141,28 @@ private fun MainActivity.homeQuestionControls(
                 if (host.isAttachedToWindow) submit(spoken, language)
             }
         }
-        mic.button.layoutParams = LinearLayout.LayoutParams(dp(56), LinearLayout.LayoutParams.WRAP_CONTENT)
-            .apply { marginStart = dp(8) }
-        mic.button.minimumHeight = dp(48)
-        mic.button.minHeight = dp(48)
-        mic.button.setPadding(dp(16), 0, 0, 0)
         if (isTutorialVisible) mic.button.practiceHighlight()
     }
     input.setOnEditorActionListener { _, id, _ ->
         if (id != EditorInfo.IME_ACTION_SEND) false else { askTyped(); true }
     }
-    val controls = LinearLayout(this).apply { isBaselineAligned = false }
-    host.addView(controls)
-    val ask = controls.action(words("Ask", "पूछें"), Tone.PRIMARY, ::askTyped)
-    ask.layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { topMargin = dp(8) }
-    if (speechAvailable) cancel = controls.action(words("Cancel listening", "सुनना रद्द करें"), Tone.TEXT) {
-        mic.cancel()
-        feedback.text = words("Listening cancelled.", "सुनना रद्द किया गया।")
-    }.apply {
-        visibility = View.INVISIBLE
-        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { topMargin = dp(8) }
+    val ask = (if (inlineAsk) row else host).action(words("Ask", "पूछें"), Tone.PRIMARY, ::askTyped)
+    if (inlineAsk) ask.layoutParams = LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT,
+    ).apply { marginStart = dp(UiSpace.S) }
+    if (speechAvailable) {
+        val controls = if (inlineAsk) row else host.accessoryRow(ask)
+        cancel = controls.iconAction(words("Cancel listening", "सुनना रद्द करें"), R.drawable.ic_context_close) {
+            mic.cancel()
+            feedback.text = words("Listening cancelled.", "सुनना रद्द किया गया।")
+        }.apply { visibility = View.INVISIBLE }
     }
-    feedback = host.status().apply { minLines = 2 }
-    interim = host.copy("").apply {
-        minLines = 1
+    host.gap(UiSpace.XS)
+    feedback = host.status(inputHelp)
+    interim = host.status().apply {
         maxLines = 1
         ellipsize = android.text.TextUtils.TruncateAt.END
+        accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_NONE
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
     }
     return feedback
@@ -287,7 +282,6 @@ fun MainActivity.renderHome() {
         illustratedHeading(words("Ask a question", "एक सवाल पूछें"), R.drawable.illustration_voice)
         micStatus = homeQuestionControls(this, ::submitQuestion)
         gap(6)
-        status(words("Ask about a memory, your day, or a routine.", "किसी याद, आज की गतिविधि या दिनचर्या के बारे में पूछें।"))
     }
     host.addView(resultArea)
 

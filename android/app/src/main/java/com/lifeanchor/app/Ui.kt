@@ -17,7 +17,11 @@ import android.graphics.drawable.StateListDrawable
 import android.os.Build
 import android.text.Editable
 import android.text.InputType
+import android.text.SpannableString
+import android.text.Spanned
 import android.text.TextWatcher
+import android.text.style.ForegroundColorSpan
+import android.text.style.TypefaceSpan
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -30,6 +34,30 @@ import android.widget.Switch
 import android.widget.TextView
 
 enum class Tone { MIC, KEYBOARD, PRIMARY, SECONDARY, TEXT, LAVENDER, BLUE }
+
+internal object UiSpace {
+    const val XS = 4
+    const val S = 8
+    const val M = 12
+    const val L = 16
+    const val XL = 24
+    const val XXL = 32
+    const val TARGET = 48
+    const val PRIMARY = 56
+}
+
+internal object UiType {
+    const val TITLE = 30f
+    const val SECTION = 23f
+    const val CARD = 21f
+    const val BODY = 17f
+    const val SUPPORT = 16f
+    const val ACTION = 16f
+}
+
+internal val semibold: Typeface get() = if (Build.VERSION.SDK_INT >= 28)
+    Typeface.create(Typeface.create("sans-serif", Typeface.NORMAL), 600, false)
+else Typeface.create("sans-serif-medium", Typeface.NORMAL)
 
 fun Context.dp(value: Int): Int = (value * resources.displayMetrics.density + .5f).toInt()
 
@@ -82,7 +110,8 @@ internal fun Button.themeControl(fill: Palette, offset: Int = 0, border: Int = 1
             arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf()),
             intArrayOf(Palette.quiet.color, if (fill.accent) Palette.onAccent.color else Palette.ink.color),
         )
-        background = context.controlBackground(fill, offset, border)
+        if (backgroundTintList != null) backgroundTintList = null
+        background = context.controlBackground(fill, offset, border).mutate()
         setTextColor(colors)
         compoundDrawableTintList = if (tintIcon) colors else null
     }
@@ -224,17 +253,20 @@ private fun LinearLayout.typeLine(text: String, size: Float, bold: Boolean = fal
         this.text = text
         textSize = size
         themeText(color)
-        if (bold) setTypeface(Typeface.create("sans-serif", Typeface.BOLD))
+        if (bold) typeface = semibold
         setLineSpacing(context.dp(2).toFloat(), 1f)
         addView(this, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
     }
 
-fun LinearLayout.heading(text: String): TextView = typeLine(text, if (tag == "card") 22f else 30f, true)
+fun LinearLayout.heading(text: String): TextView = typeLine(text, if (tag == "card") UiType.CARD else UiType.TITLE, true)
     .apply { if (Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true }
 
-fun LinearLayout.eyebrow(text: String): TextView = typeLine(text, 15f, true, Palette.quiet)
-fun LinearLayout.copy(text: String): TextView = typeLine(text, 17f)
-fun LinearLayout.status(text: String = ""): TextView = typeLine(text, 15f, color = Palette.quiet).apply {
+internal fun LinearLayout.sectionTitle(text: String): TextView = typeLine(text, UiType.SECTION, true)
+    .apply { if (Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true }
+fun LinearLayout.eyebrow(text: String): TextView = typeLine(text, UiType.SUPPORT, true, Palette.support)
+fun LinearLayout.copy(text: String): TextView = typeLine(text, UiType.BODY)
+internal fun LinearLayout.supporting(text: String): TextView = typeLine(text, UiType.SUPPORT, color = Palette.support)
+fun LinearLayout.status(text: String = ""): TextView = supporting(text).apply {
     accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
     visibility = if (text.isEmpty()) View.GONE else View.VISIBLE
     addTextChangedListener(object : TextWatcher {
@@ -256,7 +288,7 @@ fun LinearLayout.illustration(resource: Int, size: Int = 72) {
 
 fun LinearLayout.illustratedHeading(text: String, resource: Int) {
     val configuration = resources.configuration
-    val row = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
+    val row = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; isBaselineAligned = false }
     addView(row)
     row.heading(text).layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
     if (configuration.screenWidthDp >= 350 && configuration.fontScale <= 1.3f) row.illustration(resource, 52)
@@ -264,17 +296,17 @@ fun LinearLayout.illustratedHeading(text: String, resource: Int) {
 
 internal fun LinearLayout.setupHeading(title: String, description: String, image: Int? = null) {
     if (image != null) {
-        illustration(image, 62)
-        gap(12)
+        illustration(image, 86)
+        gap(UiSpace.L)
     }
     heading(title)
     gap(8)
-    copy(description)
+    supporting(description)
 }
 
 internal fun LinearLayout.backAndSkip(onBack: () -> Unit, onSkip: (() -> Unit)? = null) {
     if (onSkip == null) {
-        action("Back", Tone.TEXT, onBack)
+        action("Back", Tone.SECONDARY, onBack)
         return
     }
     val row = LinearLayout(context).apply {
@@ -282,7 +314,7 @@ internal fun LinearLayout.backAndSkip(onBack: () -> Unit, onSkip: (() -> Unit)? 
         isBaselineAligned = false
     }
     addView(row)
-    val back = row.action("Back", Tone.TEXT, onBack)
+    val back = row.action("Back", Tone.SECONDARY, onBack)
     val skip = row.action("Skip tutorial", Tone.TEXT, onSkip)
     if (row.orientation == LinearLayout.HORIZONTAL) {
         listOf(back, skip).forEach { control ->
@@ -329,9 +361,10 @@ fun LinearLayout.card(fill: Palette = Palette.surface, block: LinearLayout.() ->
     orientation = LinearLayout.VERTICAL
     tag = "card"
     themed { background = context.stampedSurface(fill.cardColor, 2) }
-    setPadding(context.dp(15), context.dp(13), context.dp(15), context.dp(15))
+    val inset = context.dp(UiSpace.L)
+    setPadding(inset, inset, inset, inset)
     val params = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-    params.topMargin = context.dp(12)
+    params.topMargin = context.dp(UiSpace.M)
     this@card.addView(this, params)
     block()
 }
@@ -348,16 +381,16 @@ fun LinearLayout.action(text: String, tone: Tone = Tone.SECONDARY, onClick: () -
     return Button(context).apply {
         this.text = text
         isAllCaps = false
-        textSize = if (tone == Tone.MIC) 20f else 16f
-        setTypeface(Typeface.create("sans-serif", Typeface.BOLD))
+        textSize = UiType.ACTION
+        typeface = semibold
         gravity = Gravity.CENTER
-        minHeight = context.dp(if (tone == Tone.MIC) 60 else 48)
-        minWidth = context.dp(48)
+        minHeight = context.dp(if (tone == Tone.PRIMARY) UiSpace.PRIMARY else UiSpace.TARGET)
+        minWidth = context.dp(UiSpace.TARGET)
         minimumHeight = minHeight
         stateListAnimator = null
         themeControl(fill, offset = if (tone == Tone.PRIMARY || tone == Tone.MIC) 2 else 0,
             border = if (tone == Tone.TEXT) 0 else 1)
-        setPadding(context.dp(12), context.dp(7), context.dp(12), context.dp(7))
+        setPadding(context.dp(UiSpace.M), context.dp(UiSpace.S), context.dp(UiSpace.M), context.dp(UiSpace.S))
         if (tone == Tone.KEYBOARD) {
             setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_type_question, 0, 0, 0)
             compoundDrawablePadding = context.dp(8)
@@ -366,7 +399,7 @@ fun LinearLayout.action(text: String, tone: Tone = Tone.SECONDARY, onClick: () -
         }
         setOnClickListener { onClick() }
         val params = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        params.topMargin = context.dp(8)
+        params.topMargin = context.dp(UiSpace.S)
         addView(this, params)
     }
 }
@@ -375,14 +408,24 @@ fun LinearLayout.field(
     label: String, hint: String = "", initial: String = "", lines: Int = 1,
     inputType: Int = InputType.TYPE_CLASS_TEXT,
 ): EditText {
-    gap(11)
+    gap(UiSpace.M)
     val fieldId = View.generateViewId()
-    typeLine(label, 16f, true).labelFor = fieldId
+    typeLine(label, UiType.SUPPORT, true).apply {
+        labelFor = fieldId
+        val optional = label.lastIndexOf(" (Optional)").takeIf { label.endsWith(" (Optional)") }
+        if (optional != null) themed {
+            setTextColor(Palette.ink.color)
+            text = SpannableString(label).apply {
+                setSpan(ForegroundColorSpan(Palette.support.color), optional, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                setSpan(TypefaceSpan("sans-serif"), optional, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+        }
+    }
     return EditText(context).apply {
         id = fieldId
         this.hint = hint
         setText(initial)
-        textSize = 17f
+        textSize = UiType.BODY
         val flags = if (lines > 1) InputType.TYPE_TEXT_FLAG_MULTI_LINE else 0
         if (lines > 1) {
             minLines = lines
@@ -391,14 +434,15 @@ fun LinearLayout.field(
             setSingleLine(true)
         }
         this.inputType = inputType or flags
-        minHeight = context.dp(48)
-        setPadding(context.dp(11), context.dp(8), context.dp(11), context.dp(8))
+        minHeight = context.dp(UiSpace.TARGET)
+        setPadding(context.dp(UiSpace.M), context.dp(UiSpace.S), context.dp(UiSpace.M), context.dp(UiSpace.S))
         fun fieldBackground(focused: Boolean) =
             context.surface(Palette.surface.color, if (focused) Palette.focus.color else Palette.border.color)
         themed {
             setTextColor(Palette.ink.color)
             setHintTextColor(Palette.quiet.color)
             highlightColor = Palette.focus.color and 0x00FFFFFF or 0x50000000
+            if (backgroundTintList != null) backgroundTintList = null
             background = fieldBackground(hasFocus())
             if (Build.VERSION.SDK_INT >= 29) {
                 textCursorDrawable = GradientDrawable().apply {
@@ -409,7 +453,36 @@ fun LinearLayout.field(
         }
         setOnFocusChangeListener { _, focused -> background = fieldBackground(focused) }
         val params = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        params.topMargin = context.dp(5)
+        params.topMargin = context.dp(UiSpace.XS)
         addView(this, params)
     }
 }
+
+internal fun LinearLayout.accessoryRow(anchor: View): LinearLayout {
+    val index = indexOfChild(anchor)
+    val previous = anchor.layoutParams as LinearLayout.LayoutParams
+    removeView(anchor)
+    previous.width = ViewGroup.LayoutParams.MATCH_PARENT
+    return LinearLayout(context).apply {
+        gravity = if (anchor is Button) Gravity.CENTER_VERTICAL else Gravity.TOP
+        isBaselineAligned = false
+        this@accessoryRow.addView(this, index, previous)
+        addView(anchor, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+    }
+}
+
+internal fun Button.accessoryIcon(resource: Int) {
+    val size = context.dp(UiSpace.XL)
+    val icon = context.getDrawable(resource)?.mutate()?.apply { setBounds(0, 0, size, size) }
+    setCompoundDrawablesRelative(icon, null, null, null)
+    setPaddingRelative((context.dp(UiSpace.TARGET) - size) / 2, 0, 0, 0)
+    layoutParams = LinearLayout.LayoutParams(context.dp(UiSpace.TARGET), context.dp(UiSpace.TARGET)).apply {
+        marginStart = context.dp(UiSpace.S)
+    }
+}
+
+internal fun LinearLayout.iconAction(label: String, icon: Int, onClick: () -> Unit): Button =
+    action("", Tone.SECONDARY, onClick).apply {
+        contentDescription = label
+        accessoryIcon(icon)
+    }

@@ -136,7 +136,9 @@ class VisualCheckpointTest {
             scenario.onActivity { it.navigate(Screen.HOME) }
             device.findObject(UiSelector().className("android.widget.EditText")).setText("Where is my bag?")
             tap("Ask")
-            assertTrue(device.findObject(UiSelector().text("Share question")).waitForExists(5_000))
+            val share = device.findObject(UiSelector().text("Share question"))
+            if (!share.waitForExists(500)) UiScrollable(UiSelector().scrollable(true)).scrollIntoView(share)
+            assertTrue(share.waitForExists(5_000))
             capture("29-sharing-consent")
             tap("Keep this private")
             scenario.onActivity { assertTrue(it.store.questions().isEmpty()) }
@@ -159,6 +161,7 @@ class VisualCheckpointTest {
                 assertFalse(device.findObject(UiSelector().text("Publishable key")).exists())
                 capture("36-create-account")
                 tap("Back to Family sharing")
+                tap("Join a family")
                 tap("Enter an invitation code")
                 assertTrue(device.findObject(UiSelector().text("Review invitation")).exists())
                 scenario.onActivity { it.activePanel?.cancel() }
@@ -176,7 +179,9 @@ class VisualCheckpointTest {
             tap("Plans & Subscription")
             assertTrue(device.findObject(UiSelector().text("LifeAnchor Free")).exists())
             capture("37-plans")
-            val future = device.findObject(UiSelector().text("Planned. Family Plus is unavailable for purchase."))
+            val planned = device.findObject(UiSelector().text("Planned"))
+            assertTrue(planned.exists() || UiScrollable(UiSelector().scrollable(true)).scrollIntoView(planned))
+            val future = device.findObject(UiSelector().text("Family Plus is unavailable for purchase."))
             assertTrue(future.exists() || UiScrollable(UiSelector().scrollable(true)).scrollIntoView(future))
             assertFalse(device.findObject(UiSelector().textMatches("Buy|Subscribe")).exists())
             capture("38-plans-family-plus")
@@ -251,7 +256,7 @@ class VisualCheckpointTest {
         try {
             device.executeShellCommand("wm density 160")
             device.executeShellCommand("settings put system accelerometer_rotation 0")
-            device.executeShellCommand("wm user-rotation lock 0")
+            device.setOrientationNatural()
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 scenario.onActivity {
                     it.store.finishSetup()
@@ -270,12 +275,14 @@ class VisualCheckpointTest {
                 }
                 device.executeShellCommand("settings put system font_scale 1.5")
                 device.executeShellCommand("wm size 393x820")
-                device.executeShellCommand("wm user-rotation lock 1")
+                device.setOrientationLeft()
                 awaitViewport(scenario, 820, 393, 1.5f)
                 verifyHomeControls()
                 capture("32-landscape-150percent")
             }
         } finally {
+            device.setOrientationNatural()
+            device.unfreezeRotation()
             device.executeShellCommand("wm user-rotation lock 0")
             device.executeShellCommand("wm size reset")
             device.executeShellCommand("wm density reset")
@@ -327,17 +334,21 @@ class VisualCheckpointTest {
     }
 
     private fun awaitViewport(scenario: ActivityScenario<MainActivity>, width: Int, height: Int, scale: Float) {
-        repeat(20) {
+        var observed = ""
+        repeat(45) {
             device.waitForIdle(300)
             var ready = false
             scenario.onActivity {
-                ready = it.resources.configuration.fontScale == scale && device.displayWidth == width &&
-                    device.displayHeight == height
+                val actualScale = it.resources.configuration.fontScale
+                val actualWidth = device.displayWidth
+                val actualHeight = device.displayHeight
+                observed = "${actualWidth}x$actualHeight at font scale $actualScale"
+                ready = actualScale == scale && actualWidth == width && actualHeight == height
             }
             if (ready) return
             Thread.sleep(100)
         }
-        throw AssertionError("The emulator did not apply ${width}x$height at font scale $scale")
+        throw AssertionError("The emulator did not apply ${width}x$height at font scale $scale. Observed $observed")
     }
 
     private fun verifyHomeControls() {

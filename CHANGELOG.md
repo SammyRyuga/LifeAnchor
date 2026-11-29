@@ -1,5 +1,12 @@
 # LifeAnchor changelog
 
+## 1.3.2 UI QA.3 · Approved development baseline
+
+- Retain the original solid offset shadows, outlines, mint selections, and light and dark palettes alongside improved typography, spacing, large-text layouts, onboarding and tutorial controls.
+- Place compact microphones beside the controls they apply to, and matching calendar and clock buttons beside date and time fields. Keep the existing pickers and the transcript review flow.
+- Organize Profile and Settings for easier navigation. Make the invitation dialog easier to scan and scroll, with the QR, send-code instructions, and a reachable Close button.
+- The owner approved the separately installed QA APK (13013). The latest public stable release is v1.3.0. [Verification and remaining physical checks](docs/ANDROID_VISUAL_IDENTITY.md)
+
 ## 1.3.0 · Stable
 
 - Use Home and Remember to save or update personal memories by voice or typing. Record activities and appointments, and create routines with familiar-voice instructions and daily reminders. Everyday assistance works without an account or Family space.

@@ -40,6 +40,7 @@ enum class Palette(private val light: Int, private val night: Int, val accent: B
     surface(0xFFFFFDF4.toInt(), 0xFF29332B.toInt()),
     ink(0xFF21271F.toInt(), 0xFFF6F2E5.toInt()),
     quiet(0xFF414F40.toInt(), 0xFFBAC7B8.toInt()),
+    support(0xFF4D574B.toInt(), 0xFFBCC7BA.toInt()),
     mint(0xFFB9E9A2.toInt(), 0xFFB9E9A2.toInt(), true),
     yellow(0xFFFFDB75.toInt(), 0xFFFFDB75.toInt(), true),
     lavender(0xFFE9E0F9.toInt(), 0xFFCBBBE3.toInt(), true),
