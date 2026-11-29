@@ -9,4 +9,13 @@
         <item name="android:windowActionModeOverlay">true</item>
     </style>
     <style name="Theme.LifeAnchor" parent="Theme.LifeAnchor.Base" />
+    <style name="Theme.LifeAnchor.Dark" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorAccent">#B9E9A2</item>
+        <item name="android:colorControlNormal">#BAC7B8</item>
+        <item name="android:textColorPrimary">#F6F2E5</item>
+        <item name="android:textColorSecondary">#BAC7B8</item>
+        <item name="android:windowBackground">#29332B</item>
+    </style>
+    <item name="apply_palette" type="id" />
 </resources>

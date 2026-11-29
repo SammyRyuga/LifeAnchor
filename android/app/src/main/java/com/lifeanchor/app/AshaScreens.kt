@@ -55,7 +55,7 @@ private fun connectedPending(language: Language): Answer =
 private fun LinearLayout.recordNote(label: String, detail: String) {
     val note = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
-        background = context.surface(Palette.mint, thickness = 1)
+        themed { background = context.surface(Palette.mint.cardColor, thickness = 1) }
         setPadding(context.dp(12), context.dp(8), context.dp(12), context.dp(8))
         eyebrow(label)
         copy(detail)

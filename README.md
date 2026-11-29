@@ -46,6 +46,8 @@ The Docker demo needs **no environment variables, `.env` file, or Supabase crede
 
 Set up your answer language, regional preferences, and optional name. Try the tutorial or skip it and start using the app. English and Hindi speech availability depends on the Android device and its installed offline models and voices.
 
+In the RC 4 development build, open **Profile → Settings → Appearance** and choose **Light**, **Dark**, or **Use device settings**. The setting applies immediately and is saved on the device. The website and browser demo offer the same choices through **Appearance** in the header.
+
 ### Android screens
 
 <p>
@@ -60,6 +62,11 @@ Set up your answer language, regional preferences, and optional name. Try the tu
 </p>
 
 The gallery uses genuine Android captures with fictional data. The invitation example comes from the earlier disposable connected-account walkthrough. [Spoken appointment draft from the OnePlus test](site/screenshots/rc4-phone-appointment.webp)
+
+<p>
+  <a href="site/screenshots/rc4-dark-home.webp"><img src="site/screenshots/rc4-dark-home.webp" width="148" alt="Dark-mode Home with a yellow Ask aloud button and green navigation selection"></a>
+  <a href="site/screenshots/rc4-dark-routine.webp"><img src="site/screenshots/rc4-dark-routine.webp" width="148" alt="Dark-mode Guide retaining the paused second step of a fictional routine"></a>
+</p>
 
 ## Personal and caregiver assistance
 
@@ -95,7 +102,7 @@ Personal memories, activities, routines, and their audio stay in private applica
 | --- | --- |
 | Stable · v1.2.5 | [APK](https://github.com/SammyRyuga/LifeAnchor/releases/download/v1.2.5/LifeAnchor-1.2.5.apk) · [Release notes and checksum](https://github.com/SammyRyuga/LifeAnchor/releases/tag/v1.2.5) |
 | Public testing · v1.3.0 RC 3 | [QA APK](https://github.com/SammyRyuga/LifeAnchor/releases/download/v1.3.0-rc.3/LifeAnchor-1.3.0-rc.3-qa.apk) · [Testing notes and checksum](https://github.com/SammyRyuga/LifeAnchor/releases/tag/v1.3.0-rc.3) |
-| Development · v1.3.0 RC 4 revision 5 | Owner-approved consolidation candidate using the separate QA app. [Changelog](CHANGELOG.md) |
+| Development · v1.3.0 RC 4 revision 6 | Separate QA candidate with Android appearance settings, version code 13009. [Changelog](CHANGELOG.md) |
 
 For the public testing build, use fictional records. The QA package installs separately from the stable app. [Public product website](https://life-anchor.onrender.com/)
 

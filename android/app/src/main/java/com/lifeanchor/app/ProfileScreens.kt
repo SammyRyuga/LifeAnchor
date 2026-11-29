@@ -2,7 +2,6 @@ package com.lifeanchor.app
 
 import android.content.res.ColorStateList
 import android.graphics.Typeface
-import android.graphics.drawable.RippleDrawable
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
@@ -72,7 +71,8 @@ fun MainActivity.renderProfile() {
 }
 
 private fun LinearLayout.profileDivider() {
-    addView(View(context).apply { setBackgroundColor(0x3021271F) }, LinearLayout.LayoutParams(MATCH_PARENT, context.dp(1)))
+    addView(View(context).themed { setBackgroundColor(Palette.border.color and 0x00FFFFFF or 0x30000000) },
+        LinearLayout.LayoutParams(MATCH_PARENT, context.dp(1)))
 }
 
 private fun LinearLayout.profileLink(label: String, open: () -> Unit) {
@@ -80,14 +80,13 @@ private fun LinearLayout.profileLink(label: String, open: () -> Unit) {
         text = label
         isAllCaps = false
         textSize = 17f
-        setTextColor(Palette.ink)
         setTypeface(typeface, Typeface.BOLD)
         gravity = Gravity.CENTER_VERTICAL or Gravity.START
         minHeight = context.dp(52)
         setPadding(context.dp(4), context.dp(7), context.dp(4), context.dp(7))
         setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, R.drawable.ic_profile_arrow, 0)
         compoundDrawablePadding = context.dp(8)
-        background = RippleDrawable(ColorStateList.valueOf(0x261859A5), context.surface(Palette.surface, thickness = 0), null)
+        themeControl(Palette.surface, border = 0)
         stateListAnimator = null
         setOnClickListener { open() }
     }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
@@ -96,6 +95,13 @@ fun MainActivity.renderSettings() {
     content.apply {
         heading("Settings")
         action("Region and time") { openRegionalPreferences() }
+        card {
+            heading("Appearance")
+            options(Appearance.entries.map { it to it.label }, appearance()) { mode ->
+                saveAppearance(mode)
+                refreshAppearance()
+            }
+        }
         card {
             heading("Voice input")
             copy(when {
@@ -189,14 +195,20 @@ internal fun <T> LinearLayout.options(entries: List<Pair<T, String>>, current: T
             text = label
             textLocale = Locale.forLanguageTag(if (label == "हिन्दी") "hi-IN" else "en-IN")
             textSize = 17f
-            setTextColor(Palette.ink)
             minHeight = context.dp(52)
             setPaddingRelative(context.dp(12), context.dp(8), context.dp(12), context.dp(8))
             compoundDrawablePadding = context.dp(10)
-            buttonTintList = android.content.res.ColorStateList.valueOf(Palette.ink)
-            background = android.graphics.drawable.StateListDrawable().apply {
-                addState(intArrayOf(android.R.attr.state_checked), context.controlBackground(Palette.mint, border = 2))
-                addState(intArrayOf(), context.controlBackground(Palette.surface))
+            themed {
+                val labels = ColorStateList(
+                    arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+                    intArrayOf(Palette.onAccent.color, Palette.ink.color),
+                )
+                setTextColor(labels)
+                buttonTintList = labels
+                background = android.graphics.drawable.StateListDrawable().apply {
+                    addState(intArrayOf(android.R.attr.state_checked), context.controlBackground(Palette.mint, border = 2))
+                    addState(intArrayOf(), context.controlBackground(Palette.surface))
+                }
             }
             isChecked = value == current
             setOnClickListener { update(value) }

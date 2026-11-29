@@ -4,6 +4,10 @@
 
 ## RC 4 review
 
+- Revision 6 adds native Android radio choices and a keyboard-accessible website appearance menu. The web preference applies to the landing page, Plans, Ask and Reply. Android changes the existing views in place and keeps the open editor and text selection. True dark and light captures were inspected on the OnePlus.
+- Sampled dark contrast ratios are 15.11:1 for page text, 7.46:1 for secondary text on the card surface, 4.54:1 for a card boundary against the card surface, and 8.39:1 for the focus color against that surface. Dark ink on green and yellow controls measured 11.09:1 and 11.38:1. These checks cover the sampled pairs and do not establish overall conformance.
+- Both web themes fit at 320 CSS pixels and at native 200% zoom. Android dark-mode checks covered the width and font scale matrix, landscape, and the keyboard at 200% text. Physical TalkBack remains pending.
+
 - On OnePlus Android 16, the revision 2 Quick memory screen put a large empty status area and several disabled actions before typing. Revision 3 places typing and speaking first. Dictation feedback and interim text appear after its controls. The routine regression compares the Repeat button position across a recorded and an unrecorded step.
 - The Android palette contrast measured 13.64:1 for body text on paper, 7.76:1 for secondary text on paper, and 6.23:1 for the focus color on paper. Button text measured 12.73:1 on blue, 11.38:1 on yellow, and 11.09:1 on green. These samples do not establish full WCAG conformance.
 - Guide pairs pictorial controls with text and a 48 dp minimum target. The step instruction reserves space for two lines and expands if necessary. Dictation keeps fixed Finish, Cancel and Review actions and caps the interim preview to two lines. The reviewed transcript remains editable.

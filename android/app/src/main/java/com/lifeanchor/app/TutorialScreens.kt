@@ -37,7 +37,7 @@ internal fun MainActivity.renderTutorial(session: TutorialSession) = with(conten
     heading(practiceTitles[index])
     lateinit var advance: Button
     fun promoteNext() {
-        advance.background = controlBackground(Palette.mint, offset = 2)
+        advance.themeControl(Palette.mint, offset = 2)
     }
     card {
         when (index) {
@@ -59,7 +59,7 @@ private fun MainActivity.practiceQuestion(host: LinearLayout, session: TutorialS
     lateinit var question: Button
     question = action("Where are the example glasses?", if (PracticeAction.ANSWER in session.actions) Tone.SECONDARY else Tone.PRIMARY) {
         markPractice(PracticeAction.ANSWER)
-        question.background = controlBackground(Palette.surface)
+        question.themeControl(Palette.surface)
         reply.visibility = View.VISIBLE
         complete()
     }
@@ -124,7 +124,7 @@ private fun MainActivity.practiceHome(host: LinearLayout, session: TutorialSessi
     lateinit var home: Button
     home = action("Try Home", if (PracticeAction.HOME in session.actions) Tone.SECONDARY else Tone.PRIMARY) {
         markPractice(PracticeAction.HOME)
-        home.background = controlBackground(Palette.surface)
+        home.themeControl(Palette.surface)
         feedback.text = foundHome
         complete()
     }.apply {

@@ -18,7 +18,6 @@ import android.view.ViewOutlineProvider
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.WindowInsets
-import android.view.WindowInsetsController
 import android.view.animation.PathInterpolator
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -43,6 +42,7 @@ class FamilyInviteScannerActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        prepareAppearance()
         cameraRequested = savedInstanceState?.getBoolean("cameraRequested") ?: false
         val paper = PaperTexture(this)
         if (Build.VERSION.SDK_INT >= 30) {
@@ -75,9 +75,9 @@ class FamilyInviteScannerActivity : Activity() {
             }
             guide = InvitationCameraGuide(context) { scanner.framingRect }
             preview = FrameLayout(context).apply {
-                val rim = surface(Palette.ink)
+                val rim = surface(Palette.border.color)
                 val inset = dp(3)
-                background = rim
+                themed { background = surface(Palette.border.color) }
                 clipToOutline = true
                 setPadding(inset, inset, inset, inset)
                 addView(FrameLayout(context).apply {
@@ -105,10 +105,7 @@ class FamilyInviteScannerActivity : Activity() {
         page.addView(contentColumn(content), FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         setContentView(page)
         page.requestApplyInsets()
-        if (Build.VERSION.SDK_INT >= 30) {
-            val status = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
-            window.insetsController?.setSystemBarsAppearance(status, status or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS)
-        }
+        applyAppearance()
         scanner.addStateListener(object : CameraPreview.StateListener {
             override fun previewSized() { guide.invalidate() }
             override fun previewStarted() {
@@ -156,6 +153,11 @@ class FamilyInviteScannerActivity : Activity() {
             }
             else -> showCameraIssue("Camera access is unavailable. You can enter the invitation code instead.")
         }
+    }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        applyAppearance()
     }
 
     override fun onPause() {
@@ -241,10 +243,10 @@ private class InvitationCameraGuide(context: Context, private val framingRect: (
         ink.strokeJoin = Paint.Join.ROUND
         ink.strokeCap = Paint.Cap.ROUND
         ink.strokeWidth = context.dp(7).toFloat()
-        ink.color = Palette.ink
+        ink.color = Palette.onAccent.color
         canvas.drawPath(corners, ink)
         ink.strokeWidth = context.dp(3).toFloat()
-        ink.color = Palette.mint
+        ink.color = Palette.mint.color
         canvas.drawPath(corners, ink)
     }
 }

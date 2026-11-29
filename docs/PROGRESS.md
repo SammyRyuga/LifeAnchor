@@ -2,6 +2,8 @@
 
 ## RC 4 candidate
 
+- Revision 6 (13009) adds a saved appearance preference. The OnePlus passed in-place upgrade, appearance, data, voice, and reminder checks. Website and demo use a shared browser preference. Two-phone Family sharing and physical TalkBack remain pending.
+
 - Revision 5 (version code 13008) is installed in place on the OnePlus review phone. The owner confirmed that “Next” advances directly, “Next or pause” leaves progress alone, and the delivered reminder opens the correct routine. Reminder change, pause, resume and removal also passed. The owner approved consolidating revision 5 into `main`. [Physical QA](PHYSICAL_QA_RC4.md)
 - The approved development work starts from `3e669f8781955101135f3a0a2f2780a05e0de279`. Public downloads are v1.2.5 (stable) and RC 3 (pre-release). Two-phone Family sharing will be tested before public release.
 - Onboarding now goes from language and region through the tutorial to an optional name. Earlier phone profiles keep their setup and data.

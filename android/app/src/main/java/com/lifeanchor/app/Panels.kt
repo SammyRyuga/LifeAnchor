@@ -35,12 +35,12 @@ fun MainActivity.openPanel(
     content: LinearLayout.(Dialog) -> Unit,
 ) {
     activePanel?.dismiss()
-    val dialog = Dialog(this)
+    val dialog = Dialog(platformAppearance())
     dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
     dialog.setOnCancelListener { onCancel() }
     dialog.setOnDismissListener { if (activePanel === dialog) activePanel = null }
     val scroll = ScrollView(this).apply {
-        background = surface(Palette.surface)
+        themed { background = surface(Palette.surface.color) }
         isFillViewport = true
         isFocusable = false
         if (Build.VERSION.SDK_INT >= 28) accessibilityPaneTitle = title
@@ -68,6 +68,7 @@ fun MainActivity.openPanel(
     dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or keyboardState)
     activePanel = dialog
     dialog.show()
+    if (Build.VERSION.SDK_INT >= 29) dialog.window?.decorView?.isForceDarkAllowed = false
     dialog.window?.apply {
         setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
         addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
@@ -154,12 +155,11 @@ fun MainActivity.chooseDate(initial: LocalDate, language: Language = Language.EN
                             minimumWidth = 0
                             minHeight = dp(48)
                             setPadding(0, dp(4), 0, dp(4))
-                            setTextColor(Palette.ink)
                             isSelected = selected
                             contentDescription = date.format(dayFormat)
                             if (selected || date == currentDay) setTypeface(typeface, Typeface.BOLD)
                             stateListAnimator = null
-                            background = controlBackground(
+                            themeControl(
                                 if (selected) Palette.mint else Palette.surface,
                                 border = if (selected || date == currentDay) 2 else if (grid) 0 else 1,
                             )
@@ -208,7 +208,7 @@ fun MainActivity.chooseDate(initial: LocalDate, language: Language = Language.EN
                     text = day.getDisplayName(TextStyle.NARROW, locale)
                     contentDescription = day.getDisplayName(TextStyle.FULL, locale)
                     gravity = Gravity.CENTER
-                    setTextColor(Palette.quiet)
+                    themeText(Palette.quiet)
                 }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
             }
             gap(8)

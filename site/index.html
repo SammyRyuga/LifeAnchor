@@ -7,7 +7,9 @@
   <meta name="description" content="LifeAnchor is a voice-first Android companion for everyday memories, familiar routines, and questions for family.">
   <title>LifeAnchor — A voice for the little things</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <script src="/appearance.js"></script>
   <link rel="stylesheet" href="/product.css">
+  <link rel="stylesheet" href="/appearance.css">
   <script src="/demo-links.js" defer></script>
 </head>
 <body>
@@ -25,6 +27,15 @@
       <a href="#features">Features</a>
       <a href="#connected-sharing">Family</a>
       <a class="nav-cta" href="#get-started">Get Android</a>
+      <label class="appearance-control">
+        <span class="appearance-sun" aria-hidden="true">☀</span>
+        <span class="appearance-moon" aria-hidden="true">☾</span>
+        <select data-appearance aria-label="Appearance">
+          <option value="system">System</option>
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+        </select>
+      </label>
     </nav>
   </header>
 
@@ -45,11 +56,11 @@
           <svg class="preview-thread" viewBox="0 0 480 430" preserveAspectRatio="xMidYMid slice"
                fill="none" focusable="false">
             <path d="M-28 330c87 36 130 20 143-19 10-29-8-56-40-57-23-1-42 15-35 43 14 64 149 90 221 16 46-47 41-120 80-154 28-24 71-21 148-3"
-                  stroke="#52674c" stroke-width="2" stroke-dasharray="4 7" stroke-linecap="round"/>
+                  stroke="var(--thread)" stroke-width="2" stroke-dasharray="4 7" stroke-linecap="round"/>
             <path d="M344 78v-9m9 13 7-7m-2 16 9-1M77 97v-9m-9 13-7-7m2 16-9-1"
-                  stroke="#414f40" stroke-width="2.5" stroke-linecap="round"/>
-            <circle cx="389" cy="350" r="44" fill="#d2e5c7"/>
-            <circle cx="87" cy="55" r="15" fill="#fffdf4"/>
+                  stroke="var(--muted)" stroke-width="2.5" stroke-linecap="round"/>
+            <circle cx="389" cy="350" r="44" fill="var(--thread-fill)"/>
+            <circle cx="87" cy="55" r="15" fill="var(--surface)"/>
           </svg>
           <div class="phone">
             <div class="phone-shell">
@@ -87,6 +98,7 @@
           <p>Save a memory by speaking or typing, check a dictated appointment before saving it, and follow your routines with clearly labeled controls. Your everyday records stay on the phone.</p>
           <p><a class="text-link" href="/screenshots/rc4-phone-appointment.webp">See a spoken appointment draft</a></p>
           <p>RC 4 is an owner review candidate. Stable Android remains v1.2.5. RC 3 is the public testing build and installs separately.</p>
+          <p>Choose Light, Dark, or System in the website header. The new Android appearance setting is available in the RC 4 development build. <a class="text-link" href="/screenshots/rc4-dark-home.webp">See Android in dark mode</a></p>
           <p><a class="text-link" href="https://github.com/SammyRyuga/LifeAnchor/releases/download/v1.3.0-rc.3/LifeAnchor-1.3.0-rc.3-qa.apk">Download RC 3 testing APK</a> · <a class="text-link" href="https://github.com/SammyRyuga/LifeAnchor/releases/tag/v1.3.0-rc.3">RC 3 notes and checksum</a></p>
         </div>
         <div class="release-gallery">

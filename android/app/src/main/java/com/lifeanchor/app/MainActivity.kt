@@ -6,6 +6,7 @@ import android.app.Activity
 import android.app.Dialog
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Build
@@ -71,6 +72,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        prepareAppearance()
         cloud = CloudLunch.get(this)
         store = LifeStore(this)
         voice = VoiceController(this)
@@ -97,6 +99,13 @@ class MainActivity : Activity() {
         }
         LifeNotifications(this, store.space).rescheduleReminders()
     }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        refreshAppearance()
+    }
+
+    internal fun refreshAppearance() = applyAppearance(activePanel?.window?.decorView)
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -338,7 +347,7 @@ class MainActivity : Activity() {
             text = "LifeAnchor"
             textSize = 18f
             gravity = Gravity.CENTER_VERTICAL or Gravity.START
-            setTextColor(Palette.ink)
+            themeText()
             setTypeface(Typeface.DEFAULT, Typeface.BOLD)
             minHeight = dp(48)
             setPadding(0, dp(3), dp(8), dp(3))
@@ -354,7 +363,6 @@ class MainActivity : Activity() {
                 text = if (showHome) "Home" else "Profile"
                 textSize = 16f
                 isAllCaps = false
-                setTextColor(Palette.ink)
                 setTypeface(Typeface.DEFAULT, Typeface.BOLD)
                 minHeight = dp(48)
                 minWidth = dp(48)
@@ -366,7 +374,7 @@ class MainActivity : Activity() {
                 }
                 val horizontalPadding = dp(12)
                 setPadding(horizontalPadding, dp(6), horizontalPadding, dp(6))
-                background = controlBackground(Palette.paper, border = 0)
+                themeControl(Palette.paper, border = 0, tintIcon = showHome)
                 stateListAnimator = null
                 setOnClickListener { navigate(if (showHome) Screen.HOME else Screen.PROFILE) }
             }
@@ -376,10 +384,10 @@ class MainActivity : Activity() {
         val guided = current.isSetup || current == Screen.TUTORIAL
         val width = if (guided) SETUP_WIDTH_DP else SCREEN_WIDTH_DP
         root.addView(contentColumn(header, width).apply {
-            setBackgroundColor(Palette.paper)
+            themed { setBackgroundColor(Palette.paper.color) }
             setPadding(gutter, 0, gutter, 0)
         }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-        root.addView(View(this).apply { setBackgroundColor(Palette.quiet) }, LinearLayout.LayoutParams(MATCH_PARENT, dp(1)))
+        root.addView(View(this).themed { setBackgroundColor(Palette.quiet.color) }, LinearLayout.LayoutParams(MATCH_PARENT, dp(1)))
 
         val scroll = ScrollView(this).apply { isFillViewport = true }
         content = LinearLayout(this).apply {
@@ -393,23 +401,15 @@ class MainActivity : Activity() {
         if (!current.isFamily && !current.isEntry) navigation = addNavigation(root)
         setContentView(root)
         root.requestApplyInsets()
-        if (Build.VERSION.SDK_INT >= 30) {
-            root.post {
-                if (root.isAttachedToWindow) {
-                    val lightStatus = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
-                    val mask = lightStatus or android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
-                    window.insetsController?.setSystemBarsAppearance(lightStatus, mask)
-                }
-            }
-        }
+        applyAppearance()
     }
 
     private fun addNavigation(root: LinearLayout): View {
         val nav = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Palette.paper)
+            themed { setBackgroundColor(Palette.paper.color) }
         }
-        nav.addView(View(this).apply { setBackgroundColor(Palette.ink) }, LinearLayout.LayoutParams(MATCH_PARENT, dp(2)))
+        nav.addView(View(this).themed { setBackgroundColor(Palette.border.color) }, LinearLayout.LayoutParams(MATCH_PARENT, dp(2)))
         val config = resources.configuration
         val largeLabels = config.fontScale > 1.3f
         val columns = if (largeLabels && config.screenWidthDp < 430) 2 else 4
@@ -431,7 +431,6 @@ class MainActivity : Activity() {
                     textSize = 13f
                     isAllCaps = false
                     isSelected = target == active
-                    setTextColor(Palette.ink)
                     setTypeface(Typeface.DEFAULT, if (isSelected) Typeface.BOLD else Typeface.NORMAL)
                     minWidth = 0
                     minimumWidth = 0
@@ -439,7 +438,7 @@ class MainActivity : Activity() {
                     setSingleLine(false)
                     setPadding(dp(2), dp(5), dp(2), dp(5))
                     stateListAnimator = null
-                    background = controlBackground(if (isSelected) Palette.mint else Palette.paper,
+                    themeControl(if (isSelected) Palette.mint else Palette.paper,
                         border = if (isSelected) 2 else 0)
                     if (!largeLabels) {
                         val icon = NavigationIcon(target).apply { setBounds(0, 0, dp(24), dp(24)) }

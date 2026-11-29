@@ -9,7 +9,6 @@ import android.view.View
 
 class MicLevelMeter(context: Context) : View(context) {
     private val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Palette.ink
         strokeWidth = context.dp(4).toFloat()
         strokeCap = Paint.Cap.ROUND
     }
@@ -38,6 +37,7 @@ class MicLevelMeter(context: Context) : View(context) {
     }
 
     override fun onDraw(canvas: Canvas) {
+        ink.color = Palette.ink.color
         val center = height / 2f
         val spacing = context.dp(10).toFloat()
         weights.forEachIndexed { index, weight ->

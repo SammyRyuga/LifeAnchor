@@ -2,6 +2,13 @@
 
 ## RC 4
 
+### Revision 6 appearance
+
+- Android 16 emulator tests passed for immediate Light and Dark changes, preference persistence, preserved routine progress and unsaved editor text, and system appearance changes while an editor stayed open. Dark-mode runs also passed core flows, independent assistance, routine recording, local calendar and reminder panels, and the 200% keyboard and layout checks.
+- QA code 13009 installed in place over revision 5 on the OnePlus CPH2613 with the existing QA signer. Existing fictional memory and activity records and the paused routine survived theme changes. A dark-mode fictional reminder was scheduled and removed. The phone followed both system appearances and was restored to its original device dark setting.
+- The owner confirmed that “Where’s my wallet?” returned an audible reply in dark mode, “Next or pause” left the routine at step 1, and “Next” advanced directly to step 2.
+- Chrome passed keyboard access, theme persistence and live System changes for all four pages, in addition to the existing speech and sharing regression. Both themes fit at 320 CSS pixels and native 200% zoom. All 39 Android JVM tests, four Node tests and three isolated PostgreSQL assertion groups passed. QA lint reported zero errors and 88 warnings.
+
 ### Revision 5 and routine voice commands
 
 - The revision 3 physical run recognized Next, Repeat, Say it again, Pause and Resume. The owner reported a confirmation prompt on revision 4 after saying “Next.” Revision 5 accepts exact commands without competing hypotheses even when the engine score alone would request review. Less explicit phrases can ask for confirmation. Closely ranked competing commands prompt for review, and unsupported phrases leave progress in place. The app uses one foreground capture per tap and cancels playback before opening the microphone. [Android speech result fields](https://developer.android.com/reference/android/speech/SpeechRecognizer#CONFIDENCE_SCORES)

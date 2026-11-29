@@ -1,7 +1,5 @@
 package com.lifeanchor.app
 
-import android.content.res.ColorStateList
-import android.graphics.drawable.RippleDrawable
 import android.widget.Button
 import android.widget.LinearLayout
 import java.util.Locale
@@ -32,11 +30,7 @@ internal fun MainActivity.chooseProfilePicture() {
             tiles.forEach { (avatar, tile) ->
                 val active = avatar == selected
                 tile.isSelected = active
-                tile.background = RippleDrawable(
-                    ColorStateList.valueOf(0x261859A5),
-                    context.surface(if (active) Palette.mint else Palette.surface, thickness = if (active) 3 else 1),
-                    null,
-                )
+                tile.themeControl(if (active) Palette.mint else Palette.surface, border = if (active) 3 else 1, tintIcon = false)
             }
             feedback.text = "${selected.label} selected."
         }

@@ -112,10 +112,48 @@ async function checkNativeZoom() {
     await settings.locator('select#zoomLevel').selectOption({ label: '200%' });
     for (const page of [asha, priya, site, plans]) {
       await page.waitForFunction((initial) => devicePixelRatio === initial * 2, scale);
-      assert.ok(await fits(page), 'Page should reflow at Chrome’s native 200% zoom.');
+      for (const theme of ['light', 'dark']) {
+        await page.getByRole('combobox', { name: 'Appearance' }).selectOption(theme);
+        assert.ok(await fits(page), `Page should reflow in ${theme} at Chrome’s native 200% zoom.`);
+      }
     }
   } finally {
     await profile.close();
+  }
+}
+
+async function checkAppearance(browser) {
+  const context = await browser.newContext({ colorScheme: 'dark', reducedMotion: 'reduce' });
+  try {
+    const page = await context.newPage();
+    const control = page.getByRole('combobox', { name: 'Appearance' });
+    await page.goto(origin);
+    assert.equal(await control.inputValue(), 'system');
+    assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
+    await tabTo(page, '[data-appearance]');
+    await control.selectOption('light');
+    await page.emulateMedia({ colorScheme: 'dark' });
+    assert.equal(await page.locator('html').getAttribute('data-theme'), 'light');
+    for (const theme of ['light', 'dark']) {
+      await control.selectOption(theme);
+      for (const route of ['/', '/plans.html', '/demo', '/reply']) {
+        await page.goto(origin + route);
+        assert.equal(await control.inputValue(), theme);
+        assert.equal(await page.locator('html').getAttribute('data-theme'), theme);
+        assert.equal(await page.locator('html').evaluate(el => getComputedStyle(el).colorScheme), theme);
+        await checkReflow(page);
+      }
+      await page.reload();
+      assert.equal(await control.inputValue(), theme);
+    }
+    await control.selectOption('system');
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.waitForFunction(() => document.documentElement.dataset.theme === 'light');
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.waitForFunction(() => document.documentElement.dataset.theme === 'dark');
+    console.log('PASS  Appearance is keyboard accessible, persists across all four views, and follows live system changes.');
+  } finally {
+    await context.close();
   }
 }
 
@@ -227,6 +265,7 @@ try {
     args: ['--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${fixture}`],
   });
   await checkProductSite(browser);
+  await checkAppearance(browser);
   const context = await browser.newContext({ locale: 'en-US' });
   await context.grantPermissions(['microphone'], { origin });
   const asha = await context.newPage();

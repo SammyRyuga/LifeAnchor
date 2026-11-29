@@ -227,7 +227,8 @@ private fun MainActivity.routineReminder(routine: Routine, host: LinearLayout = 
         action(if (saved == null) "Set reminder time" else "Change reminder time") {
             openPanel("Daily reminder") { dialog ->
                 val initial = saved ?: LocalTime.of(9, 0)
-                val picker = layoutInflater.inflate(R.layout.reminder_time_picker, this, false) as TimePicker
+                val picker = (layoutInflater.cloneInContext(platformAppearance())
+                    .inflate(R.layout.reminder_time_picker, this, false) as TimePicker).themePicker()
                 picker.setIs24HourView(use24Hour)
                 picker.hour = initial.hour
                 picker.minute = initial.minute
@@ -350,6 +351,10 @@ private class GuideEditor(
         }
         val consent = CheckBox(activity).apply {
             text = "Keep new recordings in this routine"
+            themed {
+                setTextColor(Palette.ink.color)
+                buttonTintList = android.content.res.ColorStateList.valueOf(Palette.ink.color)
+            }
             minimumHeight = (48 * resources.displayMetrics.density).toInt()
         }
         val rows = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }

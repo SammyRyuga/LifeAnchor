@@ -2,6 +2,8 @@
 
 ## 1.3.0 RC 4 · Local review candidate
 
+- Revision 6 adds Light, Dark, and device-controlled appearance on Android. The website and browser demo share a persistent Light, Dark, or System preference.
+
 - Revision 5 applies exact routine commands after a single microphone tap when no competing command was recognized. Competing commands and uncertain interpretations still prompt for review. Manual controls are always available.
 - Revision 3 puts dictation controls ahead of the transcript and keeps the typing option visible at the top of Quick memory. Routine action placement no longer depends on a step having a recording.
 - Use the LifeAnchor name across Android and the candidate site.

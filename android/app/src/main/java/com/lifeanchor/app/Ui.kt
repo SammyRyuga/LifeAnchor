@@ -29,18 +29,6 @@ import android.widget.LinearLayout
 import android.widget.Switch
 import android.widget.TextView
 
-object Palette {
-    val paper = Color.rgb(246, 242, 229)
-    val surface = Color.rgb(255, 253, 244)
-    val ink = Color.rgb(33, 39, 31)
-    val quiet = Color.rgb(65, 79, 64)
-    val mint = Color.rgb(185, 233, 162)
-    val yellow = Color.rgb(255, 219, 117)
-    val lavender = Color.rgb(233, 224, 249)
-    val blue = Color.rgb(217, 238, 245)
-    val focus = Color.rgb(24, 89, 165)
-}
-
 enum class Tone { MIC, KEYBOARD, PRIMARY, SECONDARY, TEXT, LAVENDER, BLUE }
 
 fun Context.dp(value: Int): Int = (value * resources.displayMetrics.density + .5f).toInt()
@@ -60,15 +48,15 @@ internal fun Context.contentColumn(child: View, widthDp: Int = SCREEN_WIDTH_DP, 
         addView(child, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, alignment))
     }
 
-fun Context.surface(fill: Int, border: Int = Palette.ink, thickness: Int = 2): GradientDrawable =
+fun Context.surface(fill: Int, border: Int = Palette.border.color, thickness: Int = 2): GradientDrawable =
     GradientDrawable().apply {
         setColor(fill)
         cornerRadius = dp(11).toFloat()
         setStroke(dp(thickness), border)
     }
 
-private fun Context.stampedSurface(fill: Int, offset: Int, border: Int = Palette.ink): Drawable = LayerDrawable(arrayOf(
-    surface(border),
+private fun Context.stampedSurface(fill: Int, offset: Int, border: Int = Palette.border.color): Drawable = LayerDrawable(arrayOf(
+    surface(Palette.shadow.color, thickness = 0),
     surface(fill, border),
 )).apply {
     val depth = dp(offset)
@@ -76,18 +64,32 @@ private fun Context.stampedSurface(fill: Int, offset: Int, border: Int = Palette
     setLayerInset(1, 0, 0, depth, depth)
 }
 
-internal fun Context.controlBackground(fill: Int, offset: Int = 0, border: Int = 1): Drawable {
+internal fun Context.controlBackground(fill: Palette, offset: Int = 0, border: Int = 1): Drawable {
+    val edge = if (fill.accent) Palette.onAccent.color else Palette.border.color
+    val focus = if (fill.accent && Palette.dark) Palette.onAccent.color else Palette.focus.color
     val states = StateListDrawable().apply {
-        addState(intArrayOf(-android.R.attr.state_enabled), surface(Palette.paper, Palette.quiet, border))
-        addState(intArrayOf(android.R.attr.state_focused), surface(fill, Palette.focus, 3))
-        addState(intArrayOf(), if (offset == 0) surface(fill, thickness = border) else stampedSurface(fill, offset))
+        addState(intArrayOf(-android.R.attr.state_enabled), surface(Palette.paper.color, Palette.quiet.color, border))
+        addState(intArrayOf(android.R.attr.state_focused), surface(fill.color, focus, 3))
+        addState(intArrayOf(), if (offset == 0) surface(fill.color, edge, border) else stampedSurface(fill.color, offset, edge))
     }
-    return RippleDrawable(ColorStateList.valueOf(0x261859A5), states, surface(Color.WHITE, thickness = 0))
+    return RippleDrawable(ColorStateList.valueOf(if (Palette.dark) 0x36BAC7B8 else 0x261859A5),
+        states, surface(Color.WHITE, thickness = 0))
 }
+
+internal fun Button.themeControl(fill: Palette, offset: Int = 0, border: Int = 1, tintIcon: Boolean = true) =
+    themed {
+        val colors = ColorStateList(
+            arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf()),
+            intArrayOf(Palette.quiet.color, if (fill.accent) Palette.onAccent.color else Palette.ink.color),
+        )
+        background = context.controlBackground(fill, offset, border)
+        setTextColor(colors)
+        compoundDrawableTintList = if (tintIcon) colors else null
+    }
 
 class PaperTexture(private val context: Context) : Drawable() {
     private val grain = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(22, 33, 39, 31) }
-    private val barPaint = Paint().apply { color = Palette.ink }
+    private val barPaint = Paint()
     private var navLeft = 0
     private var navRight = 0
     private var navBottom = 0
@@ -100,7 +102,9 @@ class PaperTexture(private val context: Context) : Drawable() {
     }
 
     override fun draw(canvas: Canvas) {
-        canvas.drawColor(Palette.paper)
+        canvas.drawColor(Palette.paper.color)
+        grain.color = Color.argb(22, Color.red(Palette.ink.color), Color.green(Palette.ink.color), Color.blue(Palette.ink.color))
+        barPaint.color = Palette.navBar.color
         val step = context.dp(17)
         for (y in bounds.top + step / 2 until bounds.bottom step step) {
             for (x in bounds.left + step / 2 until bounds.right step step) {
@@ -124,14 +128,16 @@ class PaperTexture(private val context: Context) : Drawable() {
 
 class NavigationIcon(private val target: Screen) : Drawable() {
     private val pen = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Palette.ink
+        color = Palette.ink.color
         style = Paint.Style.STROKE
         strokeWidth = 1.8f
         strokeCap = Paint.Cap.ROUND
         strokeJoin = Paint.Join.ROUND
     }
+    private var tint: ColorStateList? = null
 
     override fun draw(canvas: Canvas) {
+        pen.color = tint?.getColorForState(state, tint?.defaultColor ?: Palette.ink.color) ?: Palette.ink.color
         canvas.save()
         canvas.translate(bounds.left.toFloat(), bounds.top.toFloat())
         canvas.scale(bounds.width() / 24f, bounds.height() / 24f)
@@ -197,16 +203,27 @@ class NavigationIcon(private val target: Screen) : Drawable() {
     }
 
     override fun setAlpha(alpha: Int) { pen.alpha = alpha }
+    override fun isStateful(): Boolean = tint?.isStateful == true
+    override fun onStateChange(state: IntArray): Boolean {
+        invalidateSelf()
+        return true
+    }
+    override fun setTintList(tint: ColorStateList?) {
+        this.tint = tint
+        invalidateSelf()
+    }
     override fun setColorFilter(colorFilter: ColorFilter?) { pen.colorFilter = colorFilter }
     @Deprecated("Drawable pixel format remains required for platform compatibility.")
     override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
 }
 
-private fun LinearLayout.typeLine(text: String, size: Float, bold: Boolean = false, color: Int = Palette.ink): TextView =
+internal fun TextView.themeText(color: Palette = Palette.ink) = themed { setTextColor(color.color) }
+
+private fun LinearLayout.typeLine(text: String, size: Float, bold: Boolean = false, color: Palette = Palette.ink): TextView =
     TextView(context).apply {
         this.text = text
         textSize = size
-        setTextColor(color)
+        themeText(color)
         if (bold) setTypeface(Typeface.create("sans-serif", Typeface.BOLD))
         setLineSpacing(context.dp(2).toFloat(), 1f)
         addView(this, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
@@ -282,18 +299,9 @@ fun LinearLayout.gap(dp: Int = 12) {
 }
 
 fun LinearLayout.toggle(label: String, active: Boolean, onChange: (Boolean) -> Unit): Switch {
-    val track = StateListDrawable().apply {
-        addState(intArrayOf(android.R.attr.state_checked), context.surface(Palette.mint).apply {
-            setSize(context.dp(52), context.dp(26))
-        })
-        addState(intArrayOf(), context.surface(Palette.paper).apply {
-            setSize(context.dp(52), context.dp(26))
-        })
-    }
     return Switch(context).apply {
         text = label
         textSize = 17f
-        setTextColor(Palette.ink)
         minHeight = context.dp(54)
         switchMinWidth = context.dp(56)
         switchPadding = context.dp(12)
@@ -301,9 +309,15 @@ fun LinearLayout.toggle(label: String, active: Boolean, onChange: (Boolean) -> U
         showText = false
         trackTintList = null
         thumbTintList = null
-        trackDrawable = track
-        thumbDrawable = context.surface(Palette.surface).apply {
-            setSize(context.dp(24), context.dp(24))
+        themed {
+            setTextColor(Palette.ink.color)
+            trackDrawable = StateListDrawable().apply {
+                for ((state, fill) in listOf(android.R.attr.state_checked to Palette.mint, 0 to Palette.paper)) {
+                    addState(if (state == 0) intArrayOf() else intArrayOf(state),
+                        context.surface(fill.color).apply { setSize(context.dp(52), context.dp(26)) })
+                }
+            }
+            thumbDrawable = context.surface(Palette.surface.color).apply { setSize(context.dp(24), context.dp(24)) }
         }
         isChecked = active
         setOnClickListener { onChange(isChecked) }
@@ -311,10 +325,10 @@ fun LinearLayout.toggle(label: String, active: Boolean, onChange: (Boolean) -> U
     }
 }
 
-fun LinearLayout.card(fill: Int = Palette.surface, block: LinearLayout.() -> Unit): LinearLayout = LinearLayout(context).apply {
+fun LinearLayout.card(fill: Palette = Palette.surface, block: LinearLayout.() -> Unit): LinearLayout = LinearLayout(context).apply {
     orientation = LinearLayout.VERTICAL
     tag = "card"
-    background = context.stampedSurface(fill, 2)
+    themed { background = context.stampedSurface(fill.cardColor, 2) }
     setPadding(context.dp(15), context.dp(13), context.dp(15), context.dp(15))
     val params = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
     params.topMargin = context.dp(12)
@@ -336,13 +350,12 @@ fun LinearLayout.action(text: String, tone: Tone = Tone.SECONDARY, onClick: () -
         isAllCaps = false
         textSize = if (tone == Tone.MIC) 20f else 16f
         setTypeface(Typeface.create("sans-serif", Typeface.BOLD))
-        setTextColor(Palette.ink)
         gravity = Gravity.CENTER
         minHeight = context.dp(if (tone == Tone.MIC) 60 else 48)
         minWidth = context.dp(48)
         minimumHeight = minHeight
         stateListAnimator = null
-        background = context.controlBackground(fill, offset = if (tone == Tone.PRIMARY || tone == Tone.MIC) 2 else 0,
+        themeControl(fill, offset = if (tone == Tone.PRIMARY || tone == Tone.MIC) 2 else 0,
             border = if (tone == Tone.TEXT) 0 else 1)
         setPadding(context.dp(12), context.dp(7), context.dp(12), context.dp(7))
         if (tone == Tone.KEYBOARD) {
@@ -369,8 +382,6 @@ fun LinearLayout.field(
         id = fieldId
         this.hint = hint
         setText(initial)
-        setTextColor(Palette.ink)
-        setHintTextColor(Palette.quiet)
         textSize = 17f
         val flags = if (lines > 1) InputType.TYPE_TEXT_FLAG_MULTI_LINE else 0
         if (lines > 1) {
@@ -381,9 +392,22 @@ fun LinearLayout.field(
         }
         this.inputType = inputType or flags
         minHeight = context.dp(48)
-        background = context.surface(Palette.surface)
         setPadding(context.dp(11), context.dp(8), context.dp(11), context.dp(8))
-        setOnFocusChangeListener { _, focused -> background = context.surface(Palette.surface, if (focused) Palette.focus else Palette.ink) }
+        fun fieldBackground(focused: Boolean) =
+            context.surface(Palette.surface.color, if (focused) Palette.focus.color else Palette.border.color)
+        themed {
+            setTextColor(Palette.ink.color)
+            setHintTextColor(Palette.quiet.color)
+            highlightColor = Palette.focus.color and 0x00FFFFFF or 0x50000000
+            background = fieldBackground(hasFocus())
+            if (Build.VERSION.SDK_INT >= 29) {
+                textCursorDrawable = GradientDrawable().apply {
+                    setColor(Palette.focus.color)
+                    setSize(context.dp(2), context.dp(24))
+                }
+            }
+        }
+        setOnFocusChangeListener { _, focused -> background = fieldBackground(focused) }
         val params = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         params.topMargin = context.dp(5)
         addView(this, params)

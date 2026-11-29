@@ -80,7 +80,7 @@ function showMeter(stream) {
     const measured = Math.min(1, 5 * Math.sqrt(total / samples.length));
     level = reducedMotion ? .35 : .5 * level + .5 * measured;
     sketch.clearRect(0, 0, micMeter.width, micMeter.height);
-    sketch.strokeStyle = '#21271f';
+    sketch.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue('--ink').trim();
     sketch.lineWidth = 4;
     sketch.lineCap = 'round';
     weights.forEach((weight, index) => {
