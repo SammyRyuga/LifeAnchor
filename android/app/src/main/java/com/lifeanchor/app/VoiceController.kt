@@ -29,10 +29,13 @@ internal fun needsTranscriptReview(confidence: Float?): Boolean =
 class VoiceController(private val activity: MainActivity) {
     private var permissionAction: (() -> Unit)? = null
     private var permissionDenied: (() -> Unit)? = null
+    private var permissionCancelled: (() -> Unit)? = null
+    private var systemPermissionPending = false
     private var recognizer: SpeechRecognizer? = null
     private var modelDownloader: SpeechRecognizer? = null
     private var micLevel: ((Float?) -> Unit)? = null
     private var micPhase: ((VoiceInputPhase?) -> Unit)? = null
+    private var listenCancelled: (() -> Unit)? = null
     private var recorder: MediaRecorder? = null
     private var recordingFile: File? = null
     private var recordingResult: ((File?) -> Unit)? = null
@@ -43,6 +46,7 @@ class VoiceController(private val activity: MainActivity) {
 
     val recording: Boolean get() = recorder != null
     val listening: Boolean get() = recognizer != null
+    val captureBusy: Boolean get() = permissionAction != null || systemPermissionPending || listening || recording
     val canRecognize: Boolean get() =
         Build.VERSION.SDK_INT >= 31 &&
             runCatching { SpeechRecognizer.isOnDeviceRecognitionAvailable(activity) }.getOrDefault(false)
@@ -85,33 +89,45 @@ class VoiceController(private val activity: MainActivity) {
         language: Language, explanation: String, allowed: () -> Unit, denied: () -> Unit,
         skipped: () -> Unit = {},
     ) {
+        stopPlayback()
         if (activity.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
             allowed()
         } else {
+            permissionAction = allowed
+            permissionDenied = denied
+            permissionCancelled = skipped
             val hindi = language == Language.HINDI
             activity.confirmAction(
                 title = if (hindi) "माइक्रोफ़ोन का उपयोग करें?" else "Use the microphone?",
                 message = explanation,
                 accept = if (hindi) "आगे बढ़ें" else "Continue",
                 cancel = if (hindi) "अभी नहीं" else "Not now",
-                onCancel = skipped,
+                onCancel = { if (permissionAction === allowed) cancelPendingPermission() },
             ) {
-                permissionAction = allowed
-                permissionDenied = denied
+                if (permissionAction !== allowed) return@confirmAction
+                systemPermissionPending = true
                 activity.requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), PERMISSION)
             }
         }
     }
 
     fun permissionResult(granted: Boolean) {
+        systemPermissionPending = false
         val action = if (granted) permissionAction else permissionDenied
-        cancelPendingPermission()
+        clearPermissionCallbacks()
         action?.invoke()
     }
 
     fun cancelPendingPermission() {
+        val cancelled = permissionCancelled
+        clearPermissionCallbacks()
+        cancelled?.invoke()
+    }
+
+    private fun clearPermissionCallbacks() {
         permissionAction = null
         permissionDenied = null
+        permissionCancelled = null
     }
 
     fun listen(
@@ -123,6 +139,10 @@ class VoiceController(private val activity: MainActivity) {
         result: (String, Language) -> Unit,
     ) {
         val fallback = if (commandMode) "You can use the routine buttons." else "You can type instead."
+        if (captureBusy) {
+            status("Finish the current microphone action first.")
+            return
+        }
         val notHeard = if (commandMode) "I didn’t hear a command. Try again." else "I didn’t hear a question. Please try again."
         val reportNoSpeech = onNoSpeech ?: { status(notHeard) }
         if (Build.VERSION.SDK_INT < 31 || !canRecognize) {
@@ -138,35 +158,34 @@ class VoiceController(private val activity: MainActivity) {
         } else {
             "Android will ask for microphone access. Life Anchor understands your words on this phone. $fallback"
         }
+        onPhase?.invoke(VoiceInputPhase.PREPARING)
+        status("Preparing microphone…")
         microphone(language, explanation, {
-            stopPlayback()
-            tts.stop()
-            cancelListening()
             try {
                 val engine = SpeechRecognizer.createOnDeviceSpeechRecognizer(activity)
                 recognizer = engine
                 micLevel = onLevel
                 micPhase = onPhase
-                onPhase?.invoke(VoiceInputPhase.PREPARING)
+                listenCancelled = { status("Cancelled.") }
                 engine.setRecognitionListener(object : RecognitionListener {
                     private var detectedTag: String? = null
-                    private var hasAudio = false
+                    private var phase = VoiceInputPhase.PREPARING
 
                     override fun onReadyForSpeech(params: Bundle?) {
-                        if (recognizer !== engine) return
-                        hasAudio = true
+                        if (recognizer !== engine || phase != VoiceInputPhase.PREPARING) return
+                        phase = VoiceInputPhase.LISTENING
                         micLevel?.invoke(0f)
                         onPhase?.invoke(VoiceInputPhase.LISTENING)
                         status("Listening…")
                     }
                     override fun onBeginningOfSpeech() = Unit
                     override fun onRmsChanged(rmsdB: Float) {
-                        if (recognizer === engine && hasAudio) micLevel?.invoke(rmsdB)
+                        if (recognizer === engine && phase == VoiceInputPhase.LISTENING) micLevel?.invoke(rmsdB)
                     }
                     override fun onBufferReceived(buffer: ByteArray?) = Unit
                     override fun onEndOfSpeech() {
-                        if (recognizer !== engine) return
-                        hasAudio = false
+                        if (recognizer !== engine || phase != VoiceInputPhase.LISTENING) return
+                        phase = VoiceInputPhase.PROCESSING
                         micLevel?.invoke(null)
                         onPhase?.invoke(VoiceInputPhase.PROCESSING)
                         status("Checking your words…")
@@ -182,7 +201,7 @@ class VoiceController(private val activity: MainActivity) {
                     }
                     override fun onError(error: Int) {
                         if (recognizer !== engine) return
-                        cancelListening()
+                        finishListening()
                         if (error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) {
                             reportNoSpeech()
                             return
@@ -200,7 +219,7 @@ class VoiceController(private val activity: MainActivity) {
                         if (recognizer !== engine) return
                         val words = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
                         val confidence = results?.getFloatArray(SpeechRecognizer.CONFIDENCE_SCORES)?.firstOrNull()
-                        cancelListening()
+                        finishListening()
                         if (words.isBlank()) {
                             reportNoSpeech()
                         } else {
@@ -229,16 +248,14 @@ class VoiceController(private val activity: MainActivity) {
                             .putStringArrayListExtra(RecognizerIntent.EXTRA_LANGUAGE_DETECTION_ALLOWED_LANGUAGES, languages)
                             .putStringArrayListExtra(RecognizerIntent.EXTRA_LANGUAGE_SWITCH_ALLOWED_LANGUAGES, languages)
                     }
-                    status("Opening the microphone…")
                     try {
                         engine.startListening(intent)
                     } catch (_: RuntimeException) {
-                        cancelListening()
+                        finishListening()
                         status("On-device speech couldn’t open. $fallback")
                     }
                 }
                 if (Build.VERSION.SDK_INT >= 33) {
-                    status("Checking offline speech models…")
                     Handler(Looper.getMainLooper()).postDelayed({ start(null) }, 1200)
                     engine.checkRecognitionSupport(Intent(intent), activity.mainExecutor, object : RecognitionSupportCallback {
                         override fun onSupportResult(support: RecognitionSupport) = start(support.installedOnDeviceLanguages)
@@ -248,15 +265,28 @@ class VoiceController(private val activity: MainActivity) {
                     start(null)
                 }
             } catch (_: RuntimeException) {
-                cancelListening()
+                if (recognizer != null) finishListening() else onPhase?.invoke(null)
                 status("On-device speech couldn’t open. $fallback")
             }
-        }, { status("Microphone access was denied. $fallback") })
+        }, {
+            onPhase?.invoke(null)
+            status("Microphone access was denied. $fallback")
+        }, {
+            onPhase?.invoke(null)
+            status("Cancelled.")
+        })
     }
 
     fun cancelListening() {
+        val cancelled = listenCancelled
+        finishListening()
+        cancelled?.invoke()
+    }
+
+    private fun finishListening() {
         val engine = recognizer
         recognizer = null
+        listenCancelled = null
         micLevel?.invoke(null)
         micLevel = null
         val phase = micPhase
@@ -269,6 +299,7 @@ class VoiceController(private val activity: MainActivity) {
     }
 
     fun speak(text: String, language: Language, status: (String) -> Unit) {
+        if (captureBusy) return
         stopPlayback()
         if (!ttsReady) {
             status("The local voice isn’t ready. The text is still available.")
@@ -311,6 +342,10 @@ class VoiceController(private val activity: MainActivity) {
     }
 
     fun play(file: File, status: (String) -> Unit) {
+        if (captureBusy) {
+            status("Finish the current microphone action before playing a recording.")
+            return
+        }
         stopPlayback()
         val media = MediaPlayer()
         player = media
@@ -318,9 +353,11 @@ class VoiceController(private val activity: MainActivity) {
             media.setDataSource(file.absolutePath)
             media.setOnPreparedListener { if (player === it) it.start() }
             media.setOnCompletionListener { if (player === it) stopPlayback() }
-            media.setOnErrorListener { _, _, _ ->
-                stopPlayback()
-                status("This recording couldn’t be played.")
+            media.setOnErrorListener { engine, _, _ ->
+                if (player === engine) {
+                    stopPlayback()
+                    status("This recording couldn’t be played.")
+                }
                 true
             }
             media.prepareAsync()
@@ -331,21 +368,27 @@ class VoiceController(private val activity: MainActivity) {
     }
 
     fun record(status: (String) -> Unit, result: (File?) -> Unit) {
-        if (recording) return
+        if (captureBusy) {
+            status("Finish the current microphone action first.")
+            result(null)
+            return
+        }
+        status("Preparing microphone…")
         microphone(Language.ENGLISH, "Android will ask for microphone access. This recording will stay on this phone.", {
-            stopPlayback()
-            cancelListening()
-            val file = File.createTempFile("step-", ".m4a", activity.cacheDir)
-            @Suppress("DEPRECATION")
-            val engine = if (Build.VERSION.SDK_INT >= 31) MediaRecorder(activity) else MediaRecorder()
+            var draft: File? = null
+            var startingRecorder: MediaRecorder? = null
             try {
+                val file = File.createTempFile("step-", ".m4a", activity.cacheDir).also { draft = it }
+                @Suppress("DEPRECATION")
+                val engine = (if (Build.VERSION.SDK_INT >= 31) MediaRecorder(activity) else MediaRecorder())
+                    .also { startingRecorder = it }
                 engine.setAudioSource(MediaRecorder.AudioSource.MIC)
                 engine.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
                 engine.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
                 engine.setMaxDuration(20_000)
                 engine.setOutputFile(file.absolutePath)
-                engine.setOnInfoListener { _, code, _ ->
-                    if (code == MediaRecorder.MEDIA_RECORDER_INFO_MAX_DURATION_REACHED) finishRecording()
+                engine.setOnInfoListener { source, code, _ ->
+                    if (recorder === source && code == MediaRecorder.MEDIA_RECORDER_INFO_MAX_DURATION_REACHED) finishRecording()
                 }
                 engine.prepare()
                 engine.start()
@@ -354,8 +397,8 @@ class VoiceController(private val activity: MainActivity) {
                 recordingResult = result
                 status("Recording this step…")
             } catch (_: Exception) {
-                engine.release()
-                file.delete()
+                startingRecorder?.release()
+                draft?.delete()
                 status("Couldn’t start the recording. Check the microphone permission.")
                 result(null)
             }
@@ -363,7 +406,7 @@ class VoiceController(private val activity: MainActivity) {
             status("Microphone access was denied.")
             result(null)
         }, {
-            status("Recording canceled.")
+            status("Cancelled.")
             result(null)
         })
     }

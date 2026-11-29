@@ -1,7 +1,10 @@
 package com.lifeanchor.app
 
 import android.content.ComponentName
-import android.view.inputmethod.InputMethodManager
+import android.graphics.Rect
+import android.widget.Button
+import android.widget.EditText
+import android.widget.TextView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -87,15 +90,20 @@ class StabilizationTest {
             tap("Remember")
             tap("Add a memory")
             val fields = UiSelector().className("android.widget.EditText")
-            device.findObject(fields.instance(0)).setText("Practice keys")
-            device.findObject(fields.instance(1)).setText("On the hall shelf")
             scenario.onActivity { activity ->
-                val input = activity.currentFocus ?: return@onActivity
-                activity.getSystemService(InputMethodManager::class.java)
-                    .hideSoftInputFromWindow(input.windowToken, 0)
+                val editor = activity.content
+                val controls = (0 until editor.childCount).map(editor::getChildAt)
+                val labels = controls.filterIsInstance<TextView>()
+                fun labelledField(label: String): EditText =
+                    editor.findViewById<EditText>(labels.single { it.text == label }.labelFor)
+                labelledField("Name").setText("Practice keys")
+                labelledField("Answer to read aloud").setText("On the hall shelf")
+                val save = controls.filterIsInstance<Button>().single { it.text == "Save memory" }
+                save.requestRectangleOnScreen(Rect(0, 0, save.width, save.height), true)
+                val visible = Rect()
+                assertTrue(save.getGlobalVisibleRect(visible) && visible.height() >= activity.dp(48))
+                assertTrue(save.performAccessibilityAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK, null))
             }
-            device.waitForIdle()
-            tap("Save memory")
             assertTrue("Expected to return to Remember after saving",
                 device.findObject(UiSelector().text("Add a memory").clickable(true)).waitForExists(5_000))
             scenario.onActivity { assertTrue(it.store.memories().single().recordedByYou) }
@@ -141,11 +149,11 @@ class StabilizationTest {
     @Test fun planPreviewIsReadableWithoutPurchaseControls() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity { it.navigate(Screen.PLANS_PREVIEW) }
-            verify("Plan preview")
+            verify("Plans & Subscription")
             capture("plans")
             verify("₹0")
             verify("Proposed price ₹149/month")
-            verify("Planned offering. There is no purchase option yet.")
+            verify("Planned. Family Plus is unavailable for purchase.")
             assertTrue(!device.findObject(UiSelector().textMatches("Buy|Subscribe")).exists())
         }
     }

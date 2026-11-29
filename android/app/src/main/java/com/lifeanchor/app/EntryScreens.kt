@@ -83,10 +83,10 @@ private data class AccountFields(
 }
 
 private fun LinearLayout.accountFields(creating: Boolean = false): AccountFields {
-    val hasPreset = BuildConfig.LIFE_ANCHOR_URL.isNotBlank() && BuildConfig.LIFE_ANCHOR_PUBLISHABLE_KEY.isNotBlank()
-    val project = if (hasPreset) null else field("Supabase project URL", "https://project.supabase.co",
+    val editableBackend = BuildConfig.LIFE_ANCHOR_INTERNAL_BACKEND && BuildConfig.LIFE_ANCHOR_URL.isBlank()
+    val project = if (!editableBackend) null else field("Supabase project URL", "https://project.supabase.co",
         inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
-    val key = if (hasPreset) null else field("Publishable key", "sb_publishable_…",
+    val key = if (!editableBackend) null else field("Publishable key", "sb_publishable_…",
         inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS)
     project?.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
     key?.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
@@ -103,6 +103,7 @@ private fun LinearLayout.accountFields(creating: Boolean = false): AccountFields
 fun MainActivity.renderSignUp(fromWelcome: Boolean, fromInvitation: Boolean) {
     val source = if (fromInvitation) FAMILY_INVITE_SIGN_IN else if (fromWelcome) "welcome" else null
     content.heading("Create an account")
+    if (showUnavailableAccountEntry(fromWelcome)) return
     content.copy(if (fromInvitation) "Create an account to review your family invitation."
         else "Family sharing uses an account. Records saved in your phone profile stay there.")
     content.card {
@@ -162,12 +163,15 @@ fun MainActivity.renderSignUp(fromWelcome: Boolean, fromInvitation: Boolean) {
     content.action("Back to Log in", Tone.TEXT) { navigate(Screen.SIGN_IN, source) }
     if (fromWelcome) {
         content.action("Back to welcome", Tone.TEXT) { openWelcomeSetup() }
+    } else if (!fromInvitation) {
+        content.action("Back to Family sharing", Tone.TEXT) { navigate(Screen.CONNECTED) }
     }
 }
 
 fun MainActivity.renderSignIn(fromWelcome: Boolean, fromInvitation: Boolean) {
     val host = content
     host.heading("Log in")
+    if (showUnavailableAccountEntry(fromWelcome)) return
     host.copy("Log in with your Life Anchor email and password.")
     if (fromInvitation) {
         host.card(Palette.blue) {
@@ -218,12 +222,21 @@ fun MainActivity.renderSignIn(fromWelcome: Boolean, fromInvitation: Boolean) {
             action("Forgot password?", Tone.TEXT) { openPasswordRecovery(email.text.toString().trim()) }
         }
     }
-    host.action("Sign up", Tone.TEXT) {
+    host.action("Create account", Tone.TEXT) {
         navigate(Screen.SIGN_UP, if (fromInvitation) FAMILY_INVITE_SIGN_IN else if (fromWelcome) "welcome" else null)
     }
     host.action(if (fromWelcome) "Back to welcome" else "Back to Family sharing", Tone.TEXT) {
         if (fromWelcome) openWelcomeSetup() else navigate(Screen.CONNECTED)
     }
+}
+
+private fun MainActivity.showUnavailableAccountEntry(fromWelcome: Boolean): Boolean {
+    if (familyConnectionAvailable) return false
+    content.card { copy(FAMILY_CONNECTION_UNAVAILABLE) }
+    content.action(if (fromWelcome) "Back to welcome" else "Back to Family sharing", Tone.TEXT) {
+        if (fromWelcome) openWelcomeSetup() else navigate(Screen.CONNECTED)
+    }
+    return true
 }
 
 private fun MainActivity.finishAccountEntry(fromInvitation: Boolean) {

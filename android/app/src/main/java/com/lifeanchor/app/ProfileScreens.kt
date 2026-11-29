@@ -49,11 +49,7 @@ fun MainActivity.renderProfile() {
             addView(identity)
             action("Choose profile picture", Tone.TEXT) { chooseProfilePicture() }
             action("Family sharing") { navigate(Screen.CONNECTED) }
-            if (!cloud.signedIn) {
-                action(if (cloud.reconnectRequired) "Log in again" else "Log in to a connected account", Tone.TEXT) {
-                    navigate(Screen.SIGN_IN)
-                }
-            } else if (LifeStore.hasEarlierProfile(context)) {
+            if (cloud.signedIn && LifeStore.hasEarlierProfile(context)) {
                 copy("Records saved before profiles were separated are in the phone profile. Sign out from Family sharing to find them.")
             }
         }
@@ -63,6 +59,8 @@ fun MainActivity.renderProfile() {
         }
         card {
             profileLink("Settings") { navigate(Screen.SETTINGS) }
+            profileDivider()
+            profileLink("Plans & Subscription") { navigate(Screen.PLANS_PREVIEW) }
             if (!isTutorialVisible) {
                 profileDivider()
                 profileLink("How to use Life Anchor") { startTutorial(Screen.PROFILE) }
@@ -220,6 +218,15 @@ fun MainActivity.renderAbout() {
         }
         card(Palette.lavender) {
             heading("What’s new")
+            eyebrow("Connect with family")
+            copy("Create an account from Family sharing. Scan a QR code or enter an invitation code, then review who invited you before joining.")
+            gap(8)
+            eyebrow("Review what you dictated")
+            copy("Family space shows when the microphone is ready. Review an activity or routine draft before saving.")
+            gap(8)
+            eyebrow("See the plans")
+            copy("Plans & Subscription is in Profile. Essential help stays free. Family Plus is planned.")
+            gap(12)
             eyebrow("Easier to follow")
             copy("The setup screens have clearer steps. Practice remembers the example answer and routine step when you return.")
             gap(12)

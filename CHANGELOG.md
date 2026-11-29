@@ -1,5 +1,13 @@
 # Life Anchor changelog
 
+## 1.3.0 RC 3 · Family connection, dictation and plans
+
+- Create an account or log in directly from Family sharing. Scan an invitation or enter its code before signing in, then review who invited you, the role, and expiry before joining.
+- Public QA builds require the approved hosted client configuration. Android builds without it offer a phone profile and explain that connected Family sharing is unavailable.
+- Activity and routine dictation keep their controls in place and ask you to review the text. Routine recording has separate finish and cancel actions.
+- Open Plans & Subscription from Profile or Plans in the website footer. Life Anchor Free is ₹0. The proposed ₹149/month Family Plus is unavailable for purchase.
+- Life Anchor QA remains a separate installation. The stable APK remains v1.2.5.
+
 ## 1.3.0 RC 2 · Android layout and accessibility
 
 - Short setup screens share a compact header, readable content width, and a vertically balanced layout. Larger text can scroll through the same controls.

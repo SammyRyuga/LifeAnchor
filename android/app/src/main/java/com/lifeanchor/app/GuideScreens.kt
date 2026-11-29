@@ -294,24 +294,10 @@ private class GuideEditor(
 
         val phrase = field("Draft steps", "Type one step per line or dictate a draft", lines = 3)
         val announcement = status()
-        lateinit var dictate: Button
-        dictate = action("Dictate a draft", Tone.MIC) {
-            if (recordingStep != null) {
-                announcement.text = "Finish recording the step before dictating a draft."
-            } else if (voice.listening) {
-                voice.cancelListening()
-                announcement.text = "Dictation canceled."
-                dictate.text = "Dictate a draft"
-            } else {
-                voice.listen(store.language, store.speechMode, { message ->
-                    announcement.text = message
-                    dictate.text = if (voice.listening) "Cancel dictation" else "Dictate a draft"
-                }) { words, _ ->
-                    phrase.setText(guideSteps(words).joinToString("\n"))
-                    announcement.text = "Draft ready for review."
-                    dictate.text = "Dictate a draft"
-                }
-            }
+        activity.dictation(this, "Dictate a draft") { words ->
+            val draft = guideSteps(words).joinToString("\n")
+            phrase.setText(listOf(phrase.text.toString(), draft).filter(String::isNotBlank).joinToString("\n"))
+            announcement.text = "Review and edit the draft steps before applying them."
         }
         val consent = CheckBox(activity).apply {
             text = "Keep new recordings in this routine"
@@ -321,7 +307,7 @@ private class GuideEditor(
         action("Use these draft steps") {
             val steps = guideSteps(phrase.text.toString())
             when {
-                voice.recording || recordingStep != null -> announcement.text = "Finish recording the step first."
+                voice.captureBusy -> announcement.text = "Finish the current microphone action first."
                 steps.isEmpty() -> announcement.text = "Type or dictate at least one step first."
                 steps.size > MAX_STEPS -> announcement.text = "Keep the routine to $MAX_STEPS steps or fewer."
                 steps.any(::isMedication) -> announcement.text = "Use everyday, non-medical steps."
@@ -374,7 +360,10 @@ private class GuideEditor(
             }
         }
         consent.setOnCheckedChangeListener { _, _ ->
-            if (voice.recording) voice.finishRecording()
+            if (recordingStep != null) {
+                voice.cancelPendingPermission()
+                voice.cancelRecording()
+            }
             renderRows(rows, consent, announcement)
         }
         addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
@@ -426,35 +415,62 @@ private class GuideEditor(
                 }.contentDescription = "Remove recording for step ${index + 1}"
             }
             if (consent.isChecked) {
-                val recordAction = action(if (recordingStep == step) "Stop recording" else "Record this step") {
-                    if (recordingStep == step && voice.recording) {
-                        voice.finishRecording()
-                    } else if (recordingStep != null) {
-                        announcement.text = "Finish the current recording first."
+                val recordingStatus = status(if (step.draftFile == null) "Ready to record." else "Recording ready to preview.")
+                    .apply { minLines = 2 }
+                lateinit var recordAction: Button
+                lateinit var stop: Button
+                lateinit var cancel: Button
+                recordAction = action("Record this step") {
+                    if (voice.captureBusy) {
+                        recordingStatus.text = "Finish the current microphone action first."
                     } else if (step.words.isBlank() || isMedication(step.words)) {
-                        announcement.text = "Review the words for this step before recording."
+                        recordingStatus.text = "Review the words for this step before recording."
                     } else {
                         val approvedWords = step.words.trim()
                         recordingStep = step
-                        renderRows(rows, consent, announcement)
-                        voice.record({ announcement.text = it }) { recording ->
+                        recordAction.isEnabled = false
+                        stop.isEnabled = true
+                        cancel.isEnabled = true
+                        voice.record({ if (!disposed) recordingStatus.text = it }) { recording ->
                             recordingStep = null
                             if (disposed) {
                                 recording?.delete()
                             } else {
+                                recordAction.isEnabled = true
+                                stop.isEnabled = false
+                                cancel.isEnabled = false
                                 if (recording != null) {
                                     step.draftFile?.delete()
                                     step.draftFile = recording
                                     step.recordedWords = approvedWords
                                     announcement.text = "Recording ready to preview."
+                                    renderRows(rows, consent, announcement)
+                                } else if (recordingStatus.text == "Recording this step…" ||
+                                    recordingStatus.text == "Preparing your preview…") {
+                                    recordingStatus.text = "Recording cancelled or too short. Try again."
                                 }
-                                renderRows(rows, consent, announcement)
                             }
                         }
                     }
                 }
-                recordAction.isEnabled = recordingStep == null || recordingStep == step
-                recordAction.contentDescription = if (recordingStep == step) "Stop recording" else "Record step ${index + 1}"
+                recordAction.contentDescription = "Record step ${index + 1}"
+                stop = action("Finish recording") {
+                    if (voice.recording) {
+                        recordingStatus.text = "Preparing your preview…"
+                        voice.finishRecording()
+                    }
+                }.apply {
+                    isEnabled = false
+                    contentDescription = "Finish recording step ${index + 1}"
+                }
+                cancel = action("Cancel recording", Tone.TEXT) {
+                    voice.cancelPendingPermission()
+                    voice.cancelRecording()
+                    recordingStatus.text = "Cancelled."
+                }.apply {
+                    isEnabled = false
+                    contentDescription = "Cancel recording step ${index + 1}"
+                }
             }
             action("Remove step", Tone.TEXT) {
                 if (recordingStep != null) {
@@ -475,7 +491,7 @@ private class GuideEditor(
         val others = store.routines().filter { it.id != original?.id }
         val problem = when {
             !activity.familyUnlocked -> "Unlock the family space before saving."
-            voice.recording || recordingStep != null -> "Finish recording before saving."
+            voice.captureBusy -> "Finish the current microphone action before saving."
             normalized(name).isBlank() || name.length > 100 -> "Give the routine a name of 100 characters or fewer."
             isMedication(name) || aliases.any(::isMedication) || drafts.any { isMedication(it.words) } ->
                 "Use everyday, non-medical steps."

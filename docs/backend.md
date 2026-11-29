@@ -4,7 +4,7 @@ The connected Android flow shares everyday questions and replies between two acc
 
 ## Connect Android
 
-Android offers **Sign up** and **Log in** through Family sharing. A phone profile can reach Home, Remember, My day, Guide and Family space offline. Connected accounts select a separate local SQLite database, preferences, recordings and reminder settings. Sign-out returns to the phone profile. An expired session keeps its own local space if the installation has a stable account identity.
+Android offers **Create account** and **Log in** through Family sharing. A phone profile can reach Home, Remember, My day, Guide and Family space offline. Connected accounts select a separate local SQLite database, preferences, recordings and reminder settings. Sign-out returns to the phone profile. An expired session keeps its own local space if the installation has a stable account identity.
 
 The published release uses immediate registration with **Confirm email** off. This setting allows an account without proof that the registrant can receive email at the address. The stabilization branch supports the **Confirm email** flow. Android asks the person to follow the confirmation link and return to log in when Supabase creates the account without a session. [Supabase password auth](https://supabase.com/docs/guides/auth/passwords)
 
@@ -20,7 +20,7 @@ The Android review screen shows **Invited by** after checking the invitation for
 
 An unpaired account chooses **Family starter** to start a family or **Trusted person** to use an invitation. The starter opens **Invite someone you trust** to show a QR code. The trusted person scans it or enters the code, reviews the invitation, and confirms with **Join family**. Each invitation works once, expires after 24 hours, and replaces the previous invitation. **Profile** and **Family sharing** show the assigned role.
 
-The preview installed on the Samsung has the project URL and publishable key configured. Other Android builds can enter those values in the app or set `LIFEANCHOR_SUPABASE_URL` and `LIFEANCHOR_SUPABASE_PUBLISHABLE_KEY` when building. Those two values identify the project and are suitable for the app. The app stores its signed-in session encrypted with Android Keystore and never stores the account password. [Supabase API keys](https://supabase.com/docs/guides/api/api-keys)
+Public QA requires the approved project URL and its client `sb_publishable_` key through `LIFEANCHOR_SUPABASE_URL` and `LIFEANCHOR_SUPABASE_PUBLISHABLE_KEY` at build time. The existing client values were checked against the read-only Auth settings endpoint before building RC 3. Local-only builds show a friendly availability message. To run an isolated debug build, set `LIFEANCHOR_INTERNAL_BACKEND=true`. This explicit debug mode supports a loopback test server and exposes technical fields only if no preset is supplied. Keep privileged credentials out of build inputs. The app stores its signed-in session encrypted with Android Keystore and never stores the account password. [Supabase API keys](https://supabase.com/docs/guides/api/api-keys)
 
 ## Data flow
 

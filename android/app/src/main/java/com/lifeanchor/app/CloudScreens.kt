@@ -27,6 +27,11 @@ fun MainActivity.renderConnectedSharing() {
         copy("Connect with someone you trust and see the questions shared between you.")
         status("Only questions you choose to send and their replies are shared. Your saved records stay on this phone.")
 
+        if (!familyConnectionAvailable && !cloud.signedIn) {
+            card { copy(FAMILY_CONNECTION_UNAVAILABLE) }
+            if (!cloud.reconnectRequired) return@apply
+        }
+
         if (cloud.signedIn) {
             card {
                 heading(cloud.displayName?.let { "Signed in as $it" } ?: "Signed in")
@@ -61,8 +66,12 @@ fun MainActivity.renderConnectedSharing() {
                 if (cloud.reconnectRequired) {
                     copy("Your shared questions are available when you log in again.")
                 }
-                action(if (cloud.reconnectRequired) "Log in again" else "Log in", Tone.PRIMARY) { navigate(Screen.SIGN_IN) }
-                action("Scan a family invitation") { scanFamilyInvitation() }
+                if (familyConnectionAvailable) {
+                    action(if (cloud.reconnectRequired) "Log in again" else "Log in", Tone.PRIMARY) { navigate(Screen.SIGN_IN) }
+                    if (!cloud.reconnectRequired) action("Create account") { navigate(Screen.SIGN_UP) }
+                    action("Scan a family invitation") { scanFamilyInvitation() }
+                    action("Enter an invitation code", Tone.TEXT) { openInvitationEntry() }
+                }
                 val feedback = status()
                 if (cloud.reconnectRequired) action("Disconnect and use this phone", Tone.TEXT) {
                     feedback.text = "Disconnecting…"
@@ -116,19 +125,25 @@ private fun MainActivity.scanFamilyInvitation() {
 }
 
 internal fun MainActivity.reviewFamilyInvitation(code: String?) {
-    if (cloud.role != null) {
+    if (code == null) {
+        openInvitationEntry()
+    } else if (cloud.role != null) {
         showError("This account is already connected to a family.")
     } else if (!cloud.signedIn) {
-        openPanel(if (code == null) "Use an invitation code" else "Family invitation found", animateEntry = true) { dialog ->
-            invitationSummary("Review before joining", "Log in to review the invitation and join as the trusted person.")
+        openPanel("Family invitation found", animateEntry = true) { dialog ->
+            invitationSummary("Review before joining", "Log in or create an account, then review the invitation before you join as the trusted person.")
             action("Log in to continue", Tone.PRIMARY) {
                 pendingFamilyInvitation = code
                 navigate(Screen.SIGN_IN, FAMILY_INVITE_SIGN_IN)
             }
+            action("Create account") {
+                pendingFamilyInvitation = code
+                navigate(Screen.SIGN_UP, FAMILY_INVITE_SIGN_IN)
+            }
             action("Cancel", Tone.TEXT) { dialog.dismiss() }
         }
     } else {
-        if (code == null) openInvitationEntry() else openFamilySetup(code)
+        openFamilySetup(code)
     }
 }
 
@@ -146,7 +161,7 @@ private fun MainActivity.openInvitationEntry() {
                 feedback.text = "Enter the 32-character code you received."
                 input.requestFocus()
             } else {
-                openFamilySetup(code)
+                reviewFamilyInvitation(code)
             }
         }
         action("Cancel", Tone.TEXT) { dialog.dismiss() }
@@ -186,7 +201,13 @@ private fun MainActivity.openFamilySetup(code: String? = null) {
                 confirm.isEnabled = true
                 cancel.isEnabled = true
                 dialog.setCancelable(true)
-                result.onSuccess { navigate(if (cloud.role == CloudRole.PRIYA) Screen.SHARED_LUNCH else Screen.CONNECTED) }
+                result.onSuccess {
+                    navigate(if (joining) Screen.SHARED_LUNCH else Screen.CONNECTED)
+                    if (joining) openPanel("You joined the family", animateEntry = true) { confirmation ->
+                        copy("You’re connected as the trusted person. Shared questions will appear here.")
+                        action("See shared questions", Tone.PRIMARY) { confirmation.dismiss() }
+                    }
+                }
                     .onFailure { feedback.text = cloudFeedback(it) }
             }
         }
@@ -244,7 +265,7 @@ private fun MainActivity.openInvitation() {
                     addInviteQr(code)
                     copy("One use · Expires in 24 hours").gravity = Gravity.CENTER_HORIZONTAL
                 }
-                display.copy("On the other phone, choose Join a family, then Scan a family invitation.")
+                display.copy("On the other phone, open Family sharing and choose Scan a family invitation.")
                 display.card {
                     heading("Joining from another location?")
                     val codeLabel = copy(code).apply {

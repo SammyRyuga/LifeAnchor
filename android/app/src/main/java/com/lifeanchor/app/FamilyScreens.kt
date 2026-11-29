@@ -215,26 +215,7 @@ fun MainActivity.renderFamilyEvents() {
         gap()
         copy("Save completed activities and upcoming appointments.")
         action("Add an activity or appointment", Tone.PRIMARY) { renderEventEditor(null) }
-        lateinit var dictate: android.widget.Button
-        val feedback = status()
-        dictate = action("Dictate an activity") {
-            if (voice.listening) {
-                voice.cancelListening()
-                dictate.text = "Dictate an activity"
-                feedback.text = "Dictation cancelled."
-            } else {
-                voice.listen(
-                    store.language,
-                    store.speechMode,
-                    { message ->
-                        if (!dictate.isAttachedToWindow) return@listen
-                        feedback.text = message
-                        dictate.text = if (voice.listening) "Cancel dictation" else "Dictate an activity"
-                    },
-                    result = { words, _ -> if (dictate.isAttachedToWindow) renderActivityReview(words) },
-                )
-            }
-        }
+        dictation(this, "Dictate an activity", ::renderActivityReview)
         if (events.isEmpty()) {
             card {
                 heading("No activities yet")
@@ -258,6 +239,7 @@ private fun eventSummary(event: DayEvent): String =
     else "Activity time entered as ${timeLabel(event.time)} IST"
 
 private fun MainActivity.renderEventEditor(event: DayEvent?) {
+    voice.cancelPendingPermission()
     voice.cancelListening()
     content.removeAllViews()
     content.apply {

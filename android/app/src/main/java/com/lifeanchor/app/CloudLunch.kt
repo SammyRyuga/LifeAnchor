@@ -1,7 +1,6 @@
 package com.lifeanchor.app
 
 import android.content.Context
-import android.content.pm.ApplicationInfo
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
@@ -25,6 +24,12 @@ import javax.crypto.spec.GCMParameterSpec
 
 const val LUNCH_KEY = "meal:LUNCH"
 
+internal val familyConnectionAvailable: Boolean
+    get() = BuildConfig.LIFE_ANCHOR_INTERNAL_BACKEND || BuildConfig.LIFE_ANCHOR_URL.isNotBlank()
+
+internal const val FAMILY_CONNECTION_UNAVAILABLE =
+    "Family sharing is temporarily unavailable. You can still use your memories, day, and routines on this phone."
+
 enum class CloudRole(val title: String, val description: String) {
     ASHA("Family starter", "Find saved memories, check your day, and follow routines. Invite one person you trust to help."),
     PRIYA("Trusted person", "Reply when someone you support asks for help through Family sharing."),
@@ -40,7 +45,6 @@ private class CloudHttpError(val status: Int, val code: String) : IOException()
 class CloudLunch private constructor(private val context: Context) {
     internal val worker = Executors.newSingleThreadExecutor()
     private val prefs = context.getSharedPreferences("connected-lunch", Context.MODE_PRIVATE)
-    private val debug = (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
     @Volatile private var session: LunchSession? = restore()
     val role: CloudRole? get() = session?.role
     val displayName: String? get() = session?.displayName
@@ -59,7 +63,7 @@ class CloudLunch private constructor(private val context: Context) {
     private fun accountEndpoint(project: String, publishableKey: String): String {
         val endpoint = validateProject(project)
         if (!Regex("^sb_publishable_[A-Za-z0-9_-]+$").matches(publishableKey)) {
-            throw CloudProblem("Enter the Supabase publishable key.")
+            throw CloudProblem(connectionConfigurationMessage("Enter the Supabase publishable key."))
         }
         return endpoint
     }
@@ -413,16 +417,20 @@ class CloudLunch private constructor(private val context: Context) {
 
     private fun validateProject(value: String): String {
         val project = runCatching { URI(value.trim().removeSuffix("/")) }.getOrNull()
-            ?: throw CloudProblem("Enter the Supabase project URL.")
+            ?: throw CloudProblem(connectionConfigurationMessage("Enter the Supabase project URL."))
         val hosted = project.scheme == "https" && project.port == -1 &&
             project.host?.matches(Regex("[a-z0-9]+\\.supabase\\.co")) == true
-        val local = debug && project.scheme == "http" && project.host == "127.0.0.1" && project.port in 1..65535
+        val local = BuildConfig.LIFE_ANCHOR_INTERNAL_BACKEND &&
+            project.scheme == "http" && project.host == "127.0.0.1" && project.port in 1..65535
         if (!(hosted || local) || project.userInfo != null || project.path != "" ||
             project.query != null || project.fragment != null) {
-            throw CloudProblem("Enter the project URL from Supabase.")
+            throw CloudProblem(connectionConfigurationMessage("Enter the project URL from Supabase."))
         }
         return project.toString()
     }
+
+    private fun connectionConfigurationMessage(internal: String) =
+        if (BuildConfig.LIFE_ANCHOR_INTERNAL_BACKEND) internal else FAMILY_CONNECTION_UNAVAILABLE
 
     private fun key(create: Boolean): SecretKey {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }

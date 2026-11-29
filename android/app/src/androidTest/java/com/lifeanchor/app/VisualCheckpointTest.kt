@@ -12,6 +12,8 @@ import androidx.test.uiautomator.By
 import java.io.File
 import java.util.regex.Pattern
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertEquals
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
@@ -63,6 +65,10 @@ class VisualCheckpointTest {
                     "qa-image-memory", Category.OBJECT, "Glasses", "On the hallway shelf.", emptyList(),
                     null, 1_799_999_999_999,
                 ))
+                it.store.saveEvent(DayEvent("qa-image-event", EventType.ACTIVITY, "Morning walk",
+                    it.today().toString(), "07:30", System.currentTimeMillis()))
+                it.store.saveRoutine(Routine("qa-image-routine", "Get ready", emptyList(),
+                    listOf(RoutineStep("Choose your clothes."), RoutineStep("Put on your shoes.")), System.currentTimeMillis()))
             }
             val screens = listOf(
                 Screen.REMEMBER to "10-remember",
@@ -144,12 +150,115 @@ class VisualCheckpointTest {
         }
     }
 
+    @Test fun rc3AccountAndPlans() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            var configured = false
+            scenario.onActivity {
+                it.store.finishSetup("Alex")
+                it.navigate(Screen.PROFILE)
+                configured = familyConnectionAvailable
+            }
+            tap("Family sharing")
+            if (configured) {
+                tap("Create account")
+                assertTrue(device.findObject(UiSelector().text("Account email")).exists())
+                assertFalse(device.findObject(UiSelector().text("Supabase project URL")).exists())
+                assertFalse(device.findObject(UiSelector().text("Publishable key")).exists())
+                capture("36-create-account")
+                tap("Back to Family sharing")
+                tap("Enter an invitation code")
+                assertTrue(device.findObject(UiSelector().text("Review invitation")).exists())
+                scenario.onActivity { it.activePanel?.cancel() }
+            } else {
+                assertTrue(device.findObject(UiSelector().textContains("Family sharing is temporarily unavailable")).exists())
+                assertFalse(device.findObject(UiSelector().text("Create account")).exists())
+                capture("36-offline-family-sharing")
+                scenario.onActivity { it.navigate(Screen.SIGN_IN) }
+                assertFalse(device.findObject(UiSelector().text("Supabase project URL")).exists())
+                assertFalse(device.findObject(UiSelector().text("Publishable key")).exists())
+            }
+            scenario.onActivity { it.navigate(Screen.PROFILE) }
+            device.swipe(device.displayWidth / 2, device.displayHeight * 7 / 10,
+                device.displayWidth / 2, device.displayHeight * 4 / 10, 20)
+            tap("Plans & Subscription")
+            assertTrue(device.findObject(UiSelector().text("Life Anchor Free")).exists())
+            capture("37-plans")
+            val future = device.findObject(UiSelector().text("Planned. Family Plus is unavailable for purchase."))
+            assertTrue(future.exists() || UiScrollable(UiSelector().scrollable(true)).scrollIntoView(future))
+            assertFalse(device.findObject(UiSelector().textMatches("Buy|Subscribe")).exists())
+            capture("38-plans-family-plus")
+            tap("Back to Profile")
+            assertTrue(device.findObject(UiSelector().text("Family sharing")).exists())
+        }
+    }
+
+    @Test fun rc3MicrophoneCancellation() {
+        val permission = "android.permission.RECORD_AUDIO"
+        val pkg = instrumentation.targetContext.packageName
+        device.executeShellCommand("pm revoke $pkg $permission")
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            var cancelled = 0
+            var rejected = 0
+            scenario.onActivity {
+                it.store.finishSetup()
+                it.familyUnlocked = true
+                it.navigate(Screen.FAMILY_GUIDES)
+                it.voice.record({}) { file -> assertEquals(null, file); cancelled++ }
+                assertTrue(it.voice.captureBusy)
+                it.voice.record({}) { file -> assertEquals(null, file); rejected++ }
+                assertEquals(1, rejected)
+                assertTrue(it.voice.captureBusy)
+            }
+            capture("39-microphone-permission")
+            scenario.onActivity { it.activePanel?.cancel() }
+            scenario.onActivity {
+                assertEquals(1, cancelled)
+                assertFalse(it.voice.captureBusy)
+                it.voice.record({}) { file -> assertEquals(null, file); cancelled++ }
+                it.navigate(Screen.DAY)
+                it.voice.permissionResult(true)
+                assertEquals(2, cancelled)
+                assertFalse(it.voice.captureBusy)
+                assertFalse(it.voice.recording)
+            }
+        }
+    }
+
+    @Test fun rc3RoutineRecordingControls() {
+        val permission = "android.permission.RECORD_AUDIO"
+        val pkg = instrumentation.targetContext.packageName
+        device.executeShellCommand("pm grant $pkg $permission")
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity {
+                it.store.finishSetup()
+                it.familyUnlocked = true
+                it.store.saveRoutine(Routine("qa-mic-routine", "Fold a towel", emptyList(),
+                    listOf(RoutineStep("Fold it in half.")), System.currentTimeMillis()))
+                it.navigate(Screen.FAMILY_GUIDES)
+            }
+            tap("Edit Fold a towel")
+            tap("Keep new recordings in this routine")
+            tap("Record this step")
+            scenario.onActivity { assertTrue(it.voice.recording) }
+            val cancel = device.findObject(UiSelector().description("Cancel recording step 1"))
+            device.swipe(device.displayWidth / 2, device.displayHeight * 3 / 4,
+                device.displayWidth / 2, device.displayHeight * 3 / 5, 18)
+            assertTrue(cancel.waitForExists(2_000))
+            capture("43-routine-recording")
+            assertTrue(cancel.click())
+            scenario.onActivity {
+                assertFalse(it.voice.captureBusy)
+                assertTrue(it.store.routines().single { saved -> saved.id == "qa-mic-routine" }.steps.single().audio == null)
+            }
+        }
+    }
+
     @Test fun layoutMatrix() {
         val originalScale = device.executeShellCommand("settings get system font_scale").trim().toFloatOrNull() ?: 1f
         try {
             device.executeShellCommand("wm density 160")
             device.executeShellCommand("settings put system accelerometer_rotation 0")
-            device.executeShellCommand("settings put system user_rotation 0")
+            device.executeShellCommand("wm user-rotation lock 0")
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 scenario.onActivity {
                     it.store.finishSetup()
@@ -168,13 +277,13 @@ class VisualCheckpointTest {
                 }
                 device.executeShellCommand("settings put system font_scale 1.5")
                 device.executeShellCommand("wm size 393x820")
-                device.executeShellCommand("settings put system user_rotation 1")
+                device.executeShellCommand("wm user-rotation lock 1")
                 awaitViewport(scenario, 820, 393, 1.5f)
                 verifyHomeControls()
                 capture("32-landscape-150percent")
             }
         } finally {
-            device.executeShellCommand("settings put system user_rotation 0")
+            device.executeShellCommand("wm user-rotation lock 0")
             device.executeShellCommand("wm size reset")
             device.executeShellCommand("wm density reset")
             device.executeShellCommand("settings put system font_scale $originalScale")

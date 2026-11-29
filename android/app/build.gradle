@@ -3,6 +3,17 @@ plugins {
     id 'org.jetbrains.kotlin.android'
 }
 
+def backendUrl = providers.environmentVariable('LIFEANCHOR_SUPABASE_URL').orElse('').get().trim().replaceFirst('/$', '')
+def backendKey = providers.environmentVariable('LIFEANCHOR_SUPABASE_PUBLISHABLE_KEY').orElse('').get().trim()
+def internalBackend = providers.environmentVariable('LIFEANCHOR_INTERNAL_BACKEND')
+    .map { it.equalsIgnoreCase('true') }.orElse(false).get()
+def hostedBackend = backendUrl ==~ /https:\/\/[a-z0-9]+\.supabase\.co/
+def loopbackBackend = internalBackend && backendUrl ==~ /http:\/\/127\.0\.0\.1:[0-9]{1,5}/
+def validPublishableKey = backendKey ==~ /sb_publishable_[A-Za-z0-9_-]+/
+if ((backendUrl || backendKey) && (!(hostedBackend || loopbackBackend) || !validPublishableKey)) {
+    throw new GradleException('Provide a valid Life Anchor endpoint and its client publishable key together.')
+}
+
 android {
     namespace 'com.lifeanchor.app'
     compileSdk 36
@@ -15,10 +26,9 @@ android {
         versionName '1.2.5'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
         resValue 'string', 'launcher_name', 'Life Anchor'
-        buildConfigField 'String', 'LIFE_ANCHOR_URL', groovy.json.JsonOutput.toJson(
-            providers.environmentVariable('LIFEANCHOR_SUPABASE_URL').orElse('').get())
-        buildConfigField 'String', 'LIFE_ANCHOR_PUBLISHABLE_KEY', groovy.json.JsonOutput.toJson(
-            providers.environmentVariable('LIFEANCHOR_SUPABASE_PUBLISHABLE_KEY').orElse('').get())
+        buildConfigField 'String', 'LIFE_ANCHOR_URL', groovy.json.JsonOutput.toJson(hostedBackend ? backendUrl : '')
+        buildConfigField 'String', 'LIFE_ANCHOR_PUBLISHABLE_KEY', groovy.json.JsonOutput.toJson(hostedBackend ? backendKey : '')
+        buildConfigField 'boolean', 'LIFE_ANCHOR_INTERNAL_BACKEND', 'false'
         buildConfigField 'boolean', 'LIFE_ANCHOR_RECOVERY_CODES', providers.environmentVariable('LIFEANCHOR_RECOVERY_CODES')
             .map { it.equalsIgnoreCase('true').toString() }.orElse('false').get()
     }
@@ -27,6 +37,13 @@ android {
             initWith debug
             applicationIdSuffix '.qa'
             resValue 'string', 'launcher_name', 'Life Anchor QA'
+        }
+        debug {
+            buildConfigField 'boolean', 'LIFE_ANCHOR_INTERNAL_BACKEND', internalBackend.toString()
+            if (loopbackBackend) {
+                buildConfigField 'String', 'LIFE_ANCHOR_URL', groovy.json.JsonOutput.toJson(backendUrl)
+                buildConfigField 'String', 'LIFE_ANCHOR_PUBLISHABLE_KEY', groovy.json.JsonOutput.toJson(backendKey)
+            }
         }
     }
     testBuildType providers.gradleProperty('lifeAnchorTestBuildType').getOrElse('debug')
@@ -39,10 +56,21 @@ android {
 androidComponents {
     onVariants(selector().withBuildType('qa')) { variant ->
         variant.outputs.each { output ->
-            output.versionName.set('1.3.0-rc.2')
-            output.versionCode.set(13002)
+            output.versionName.set('1.3.0-rc.3')
+            output.versionCode.set(13003)
         }
     }
+}
+
+tasks.register('verifyPublicQaBackend') {
+    doLast {
+        if (!hostedBackend || !validPublishableKey || internalBackend) {
+            throw new GradleException('Public Life Anchor QA requires the approved hosted endpoint and its client publishable key.')
+        }
+    }
+}
+if (!providers.gradleProperty('lifeAnchorOfflineQa').map { it == 'true' }.orElse(false).get()) {
+    tasks.matching { it.name == 'preQaBuild' }.configureEach { dependsOn('verifyPublicQaBackend') }
 }
 
 kotlin {

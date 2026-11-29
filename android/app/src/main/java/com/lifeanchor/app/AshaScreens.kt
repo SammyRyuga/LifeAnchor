@@ -122,7 +122,7 @@ private fun MainActivity.homeQuestionControls(
             store.language, store.speechMode,
             status = { message ->
                 if (!host.isAttachedToWindow) voice.cancelListening()
-                else if (!voice.listening) feedback.text = message
+                else if (panel.visibility != View.VISIBLE) feedback.text = message
             },
             onLevel = meter::showLevel,
             onPhase = { phase -> if (host.isAttachedToWindow) showPhase(phase) },
@@ -158,9 +158,13 @@ private fun MainActivity.homeQuestionControls(
     }
     val speechAvailable = voice.canRecognize
     mic = host.action(askLabel, Tone.MIC) {
-        if (voice.listening) voice.cancelListening() else startListening()
+        if (panel.visibility == View.VISIBLE) {
+            voice.cancelPendingPermission()
+            voice.cancelListening()
+        } else startListening()
     }.apply { visibility = if (speechAvailable) View.VISIBLE else View.GONE }
     host.action(words("Type instead", "लिखकर पूछें"), if (speechAvailable) Tone.KEYBOARD else Tone.PRIMARY) {
+        voice.cancelPendingPermission()
         voice.cancelListening()
         feedback.text = ""
         openTypedQuestion { submit(it, store.language) }
