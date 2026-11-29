@@ -8,10 +8,11 @@
 - The public QA build passed with the existing hosted project's client publishable settings, verified with a read-only Auth request. Missing settings failed `:app:verifyPublicQaBackend`, and invalid inputs failed configuration. The explicit phone-only build compiled. Production auth settings and recovery were untouched.
 - The Windows Chrome integration suite passed eight viewport widths, the keyboard skip link, genuine screenshot loading, the footer Plans route, and 200% native zoom. Local speech, handling silence and denial, consent, reply attribution and persistence passed using synthetic English audio. A second clean volume preserved an attributed, unconfirmed reply after reload. All four Node domain tests and all three PostgreSQL assertion groups passed.
 - A disposable GoTrue, PostgREST and PostgreSQL stack verified two fictional accounts on a reset Android 16 emulator. The starter created the QR and explicitly shared one question. The recipient entered its code before creating an account, reviewed the sender and expiry, joined as the trusted person, and answered. The starter signed in again and saw the answer, name and timestamp. The question kept private never appeared to the recipient. Physical camera pairing remains in the [device test procedure](RELEASE_READINESS.md#physical-rc-3-checks).
+- On 29 November 2026, the live homepage, Plans page and 16 static assets matched the RC 3 source files byte for byte. The footer opened Plans, and both APKs and checksum files matched the published GitHub digests. GitHub still identified v1.2.5 as stable and RC 3 as the newest pre-release. [Live website](https://life-anchor.onrender.com/)
 
 ## Baseline and earlier checkpoints
 
-29 November 2026. Baseline `f401c76b6c057c976c130d2fc32d3679191d7c1e`. GitHub HEAD, `main` and tag `v1.2.5` matched that SHA at checkout. No other branch heads or open PRs were visible in the public repository. Changes are isolated on `release/lifeanchor-1.3.0-stabilization`.
+29 November 2026. Baseline `f401c76b6c057c976c130d2fc32d3679191d7c1e`. GitHub HEAD, `main` and tag `v1.2.5` matched that SHA at checkout. No other branch heads or open PRs were visible in the public repository at the time. The stabilization work was later fast-forwarded to `main`.
 
 ## Environment and evidence
 

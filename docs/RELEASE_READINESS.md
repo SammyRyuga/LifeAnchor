@@ -10,7 +10,7 @@
 | Android devices | RC 2 passed phone-only smoke tests on APIs 26, 31, 33 and 34 and the Android 16 screen matrix. See the RC 3 QA report for this checkpoint. Complete English, Hindi, Automatic, low-volume and hesitant speech, TalkBack, reduced motion, notifications and end-to-end camera QR pairing on physical test devices. |
 | Account security | Two synthetic users passed isolated Auth and sharing API tests. Android recovery uses a one-time email code when the approved project is configured. The public QA build leaves it off while the owner approves and stages the hosted reset template and mail settings. [Backend setup](backend.md) |
 | Plans | Profile and the website footer link to the plans. Life Anchor Free is ₹0. Family Plus is proposed at ₹149/month and is unavailable for purchase. |
-| Release and deployment | Public RC 3 uses versionCode 13003 and the QA application ID. Use v1.3.0 and versionCode 5 for the stable build after its signature and upgrade checks pass. Render auto-deploy is off. The workspace available to this session lists no Life Anchor service. The service owner can manually deploy the verified main commit from the existing service. |
+| Release and deployment | Public RC 3 uses versionCode 13003 and the QA application ID. The live website serves the RC 3 pages and assets, links to Plans, and offers separate v1.2.5 and QA downloads verified against their published checksums. Use v1.3.0 and versionCode 5 for the stable build after its signature and upgrade checks pass. |
 
 Use the [accessibility audit](ACCESSIBILITY_AUDIT.md) for the scope of device checks and a consent-based usability protocol.
 

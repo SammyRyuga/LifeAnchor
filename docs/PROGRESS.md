@@ -11,10 +11,10 @@
 - JDK 17 and Android SDK 36 built the release candidate. All 28 JVM tests and four Android 16 core tests passed. Lint reported zero errors and 80 warnings. Missing or invalid public backend settings failed the build. RC 3 installed over RC 2 with the same QA certificate and coexisted with v1.2.5.
 - The emulator verified offline assistance, public account surfaces, Plans, cancelled microphone actions and the attributed family reply. A disposable service isolated all test accounts from the hosted project.
 - Chrome on Node.js 24 and Docker Desktop passed the clean-volume voice, consent, reply, persistence, website reflow and 200% zoom checks. A second clean volume verified an unconfirmed reply. The four Node domain tests and all three disposable PostgreSQL assertion groups passed.
+- On 29 November 2026, the live site matched the RC 3 tag byte for byte across the homepage, Plans page, stylesheet, script, favicon and 13 screenshots. The stable and QA APK downloads matched their published SHA-256 checksums.
 - See the [QA report](QA_REPORT.md) for Android runtime coverage and historical RC 1 and RC 2 evidence.
 
 ## Remaining
 
-- The connected Render account has no access to the existing Life Anchor service. In the owning workspace, use **Manual Deploy → Deploy a specific commit** with the verified main SHA.
 - Verify English and Hindi speech, physical microphones, camera pairing, TalkBack and notifications using the [physical test procedure](RELEASE_READINESS.md#physical-rc-3-checks).
 - Verify the original signing identity and migration from v1.2.5 before updating the stable download. Keep hosted recovery disabled until its mail template and delivery are approved and verified.
