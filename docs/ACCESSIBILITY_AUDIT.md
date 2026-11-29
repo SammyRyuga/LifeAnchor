@@ -14,6 +14,7 @@
 | LA-012 | Recovery and predictable controls | The browser could open its text form while the microphone was still recording | Type instead cancels capture and focuses the question. A microphone permission response arriving after cancellation releases its tracks. |
 | LA-018 | Non-text contrast | API 36 screenshots showed white Android navigation controls over a near-paper system bar | The app draws a charcoal backdrop under the system navigation controls. The Android 16 comparison shows white icons over charcoal. |
 | LA-019 | Reflow and prominent primary actions | At 320 dp and 200%, explanatory text obscured the typing action below the fold | The question actions appear directly after the heading, with fallback details below. |
+| LA-021 | Clear information sources | A reply from a trusted person used the same heading as a personal record | The receipt identifies the trusted reply and leaves its author, timestamp and uncertainty visible. |
 
 ## Measured contrast
 
