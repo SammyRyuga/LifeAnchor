@@ -1,6 +1,8 @@
 # Life Anchor changelog
 
-## Unreleased · proposed 1.3.0
+## 1.3.0 RC 1 · testing checkpoint
+
+- The separate **Life Anchor QA** app can coexist with the stable installation and uses its own records. The testing APK uses a debug certificate.
 
 - Choose your answer language and try the interactive tutorial before setting up a phone profile. Tutorial examples stay inside practice, and you can resume onboarding after closing the app.
 - Use Home, Remember, My day and Guide on this phone. Phone profiles and connected accounts each have their own local records.

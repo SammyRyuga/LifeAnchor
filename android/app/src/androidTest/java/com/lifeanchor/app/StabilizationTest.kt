@@ -1,5 +1,7 @@
 package com.lifeanchor.app
 
+import android.content.ComponentName
+import android.view.inputmethod.InputMethodManager
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -8,6 +10,7 @@ import androidx.test.uiautomator.UiScrollable
 import androidx.test.uiautomator.UiSelector
 import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -16,6 +19,17 @@ import org.junit.runner.RunWith
 class StabilizationTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val device = UiDevice.getInstance(instrumentation)
+
+    @Test fun installedPackageHasItsOwnPrivateScanner() {
+        val context = instrumentation.targetContext
+        val expectedPackage = if (BuildConfig.BUILD_TYPE == "qa") "com.lifeanchor.app.qa" else "com.lifeanchor.app"
+        assertEquals(expectedPackage, context.packageName)
+        val scanner = ComponentName(context, FamilyInviteScannerActivity::class.java)
+        @Suppress("DEPRECATION")
+        val activity = context.packageManager.getActivityInfo(scanner, 0)
+        assertEquals(expectedPackage, activity.packageName)
+        assertFalse(activity.exported)
+    }
 
     @Test fun freshInstallReachesPracticeBeforeAccountAndCanResumeOffline() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
@@ -67,6 +81,12 @@ class StabilizationTest {
             val fields = UiSelector().className("android.widget.EditText")
             device.findObject(fields.instance(0)).setText("Practice keys")
             device.findObject(fields.instance(1)).setText("On the hall shelf")
+            scenario.onActivity { activity ->
+                val input = activity.currentFocus ?: return@onActivity
+                activity.getSystemService(InputMethodManager::class.java)
+                    .hideSoftInputFromWindow(input.windowToken, 0)
+            }
+            device.waitForIdle()
             tap("Save memory")
             verify("On the hall shelf")
             verify("Recorded by you")

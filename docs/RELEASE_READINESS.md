@@ -1,6 +1,6 @@
 # Proposed 1.3.0 release readiness
 
-**Hold publication.** The branch contains stabilization changes. The published download remains Android 1.2.5, package `com.lifeanchor.app`, versionCode 4.
+**Hold stable publication.** The stable download remains Android 1.2.5, package `com.lifeanchor.app`, versionCode 4. The release checkpoint uses the separately installed, debug-signed `com.lifeanchor.app.qa` package. Its app storage starts empty and stays separate from the stable app.
 
 | Release gate | Evidence or remaining work |
 | --- | --- |

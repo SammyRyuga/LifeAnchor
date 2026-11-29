@@ -12,6 +12,8 @@
 
 ## Commands and results
 
+The RC 1 packaging rerun built the debug and QA variants with Android API 36. The published 1.2.5 APK and QA installed together on one Android 16 emulator. In airplane mode, QA passed 4 instrumentation tests, including its private scanner component and phone-only setup. All 28 JVM tests passed, QA lint found zero errors and 79 warnings, the clean-volume Chrome suite passed, and disposable PostgreSQL 17 passed all three assertion groups.
+
 | Scope | Command | Observed result |
 | --- | --- | --- |
 | Baseline browser logic | `node --test test/lunch.test.mjs` | 4 passed on Node 24 |

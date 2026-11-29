@@ -27,6 +27,8 @@ adb shell am start -n com.lifeanchor.app/.MainActivity
 
 Run `:app:connectedDebugAndroidTest` with a disposable emulator. The suite changes a synthetic local profile and expects the welcome screen at the start of the onboarding test.
 
+The **Life Anchor QA** build has application ID `com.lifeanchor.app.qa` and its own Android app data. It can run alongside the published stable APK. Use fictional records in QA. Build with `./gradlew :app:assembleQa`. On a disposable emulator, use `./gradlew -PlifeAnchorTestBuildType=qa :app:connectedQaAndroidTest` to test that exact variant. The normal debug and release builds keep the stable application ID.
+
 ## Try the app
 
 - Follow **Welcome → Answer language → Tutorial → Role → Phone profile → Home**. Back and app restart preserve your place. Home and Profile both open **How to use Life Anchor** again.
