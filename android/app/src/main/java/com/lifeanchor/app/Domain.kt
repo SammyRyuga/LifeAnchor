@@ -79,17 +79,24 @@ fun guideCommand(text: String, paused: Boolean = true): GuideCommand? = when (no
     else -> null
 }
 
+private val directRoutinePhrases = setOf(
+    "next", "next step", "repeat", "repeat step", "say it again", "say that again",
+    "pause", "pause routine", "resume", "resume routine",
+    "अगला", "अगला कदम", "दोहराओ", "दोहराएँ", "रुको", "रुकें", "जारी रखो", "जारी रखें",
+)
+
 internal fun routineCommandNeedsReview(candidates: List<String>, scores: FloatArray?, paused: Boolean): Boolean {
-    val best = candidates.firstOrNull()?.let { guideCommand(it, paused) } ?: return true
+    val words = candidates.firstOrNull() ?: return true
+    val best = guideCommand(words, paused) ?: return true
     // Android can omit confidence scores or use -1 when the engine has no estimate.
-    val confidence = scores?.firstOrNull()?.takeUnless { it == -1f }
-    if (confidence != null && needsTranscriptReview(confidence)) return true
-    return candidates.drop(1).withIndex().any { (index, words) ->
-        val alternative = guideCommand(words, paused)
+    val confidence = scores?.firstOrNull()?.takeIf { it in 0f..1f }
+    val competing = candidates.drop(1).withIndex().any { (index, candidate) ->
+        val alternative = guideCommand(candidate, paused)
         val alternativeScore = scores?.getOrNull(index + 1)?.takeIf { it in 0f..1f }
         alternative != null && alternative != best &&
             (confidence == null || alternativeScore == null || confidence - alternativeScore <= .20f)
     }
+    return competing || normalized(words) !in directRoutinePhrases && needsTranscriptReview(confidence)
 }
 
 data class Question(

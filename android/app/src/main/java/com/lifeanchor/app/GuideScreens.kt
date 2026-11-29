@@ -3,6 +3,7 @@ package com.lifeanchor.app
 import android.text.Editable
 import android.text.TextWatcher
 import android.text.format.DateFormat
+import android.util.Log
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
@@ -180,7 +181,17 @@ private fun MainActivity.routineVoiceControls(
                 }
             },
             commandMode = true,
-            needsReview = { candidates, scores -> routineCommandNeedsReview(candidates, scores, paused) },
+            needsReview = { candidates, scores ->
+                val review = routineCommandNeedsReview(candidates, scores, paused)
+                if (BuildConfig.DEBUG) {
+                    val matched = candidates.take(3).mapIndexed { index, words ->
+                        val phrase = if (guideCommand(words, paused) != null) normalized(words) else "[unrecognized]"
+                        "$phrase:${scores?.getOrNull(index) ?: "unavailable"}"
+                    }
+                    Log.d("LifeAnchorGuideVoice", "candidates=$matched review=$review paused=$paused")
+                }
+                review
+            },
         ) { heard, _ ->
             if (card.isAttachedToWindow) {
                 val command = guideCommand(heard, paused)

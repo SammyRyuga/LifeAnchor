@@ -19,6 +19,7 @@ class VoiceReviewTest {
     @Test
     fun clearRoutineCommandsDoNotNeedConfirmationWhenAndroidOmitsConfidence() {
         assertFalse(routineCommandNeedsReview(listOf("Next", "Next step"), null, paused = false))
+        assertFalse(routineCommandNeedsReview(listOf("Next.", "text"), floatArrayOf(.2f, .15f), paused = false))
         assertFalse(routineCommandNeedsReview(listOf("Say it again"), floatArrayOf(-1f), paused = false))
         assertFalse(routineCommandNeedsReview(listOf("Resume"), null, paused = true))
         assertFalse(routineCommandNeedsReview(listOf("Next", "Pause"), floatArrayOf(.91f, .25f), paused = false))
@@ -26,7 +27,8 @@ class VoiceReviewTest {
 
     @Test
     fun uncertainOrConflictingRoutineCommandsKeepReview() {
-        assertTrue(routineCommandNeedsReview(listOf("Next"), floatArrayOf(.2f), paused = false))
+        assertTrue(routineCommandNeedsReview(listOf("Go ahead"), floatArrayOf(.2f), paused = false))
+        assertTrue(routineCommandNeedsReview(listOf("What’s next?"), null, paused = false))
         assertTrue(routineCommandNeedsReview(listOf("Next", "Pause"), null, paused = false))
         assertTrue(routineCommandNeedsReview(listOf("Next", "Pause"), floatArrayOf(.72f, .65f), paused = false))
         assertTrue(routineCommandNeedsReview(listOf("Next or pause"), floatArrayOf(.95f), paused = false))
