@@ -16,8 +16,10 @@ Use the [accessibility audit](ACCESSIBILITY_AUDIT.md) for the scope of device ch
 
 ## Physical RC 4 review
 
+Review the [current physical-device QA matrix](PHYSICAL_QA_RC4.md) before approving a merge.
+
 1. Enable USB debugging on the owner’s test phone and confirm it with `adb devices`. Check that it already has the `com.lifeanchor.app.qa` package if verifying the upgrade. Keep an export or note of the fictional records for comparison.
-2. Verify the candidate checksum and run `adb -s SERIAL install -r LifeAnchor-1.3.0-rc.4-qa-r2.apk`. Open About and confirm **Testing build 1.3.0-rc.4**. The revised QA APK uses version code 13005. Check the earlier memories, activities, recorded routine audio and paused progress.
+2. Verify the candidate checksum and run `adb -s SERIAL install -r LifeAnchor-1.3.0-rc.4-qa-r3.apk`. Open About and confirm **Testing build 1.3.0-rc.4**. The revised QA APK uses version code 13006. Check the earlier memories, activities, recorded routine audio and paused progress.
 3. Try “Maya who?”, “What do I need to do today?”, “Glasses where?”, and “Where did I put them?” with and without a recent object. Verify the named record and source. Say “I moved my glasses to the kitchen”, review and save. Check that the old location appears in history.
 4. On a fresh phone profile, skip the optional name, leave Family space unconfigured, and use **Home → Save a memory**, **Remember → Add a memory**, and **My day → Record an activity**. Dictate “I want to meet Sammy tomorrow at 1600”, correct the transcript or time, and save the appointment. Repeat with silence, a denied microphone, and navigation while recording. Try both installed English and Hindi offline models.
 5. In **Guide → Create routine**, record, preview, cancel and replace one step. Follow the saved steps using the manual controls and spoken commands. Set a near-term daily reminder from the routine and verify its delivery and deep link after restarting. Android alarms can arrive late.

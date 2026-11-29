@@ -2,6 +2,7 @@
 
 ## RC 4 candidate
 
+- Revision 3 (version code 13006) is installed in place on the OnePlus review phone. The owner confirmed real English recognition for a memory question and the dictated appointment on revision 2. Revision 3 prioritizes typing and speaking and stabilizes dictation and routine controls. The detailed physical-device record is in [Physical QA](PHYSICAL_QA_RC4.md).
 - Development branch `feature/rc4-natural-assistance` starts from `3e669f8781955101135f3a0a2f2780a05e0de279`. RC 4 is for local review. The deployed site and stable release still serve RC 3 and v1.2.5 respectively.
 - Onboarding now goes from language and region through the tutorial to an optional name. Earlier phone profiles keep their setup and data.
 - Home and Remember save personal memories, My day records activities and appointments, and Guide creates, records, plays and schedules routines without a passcode or account. Protected Family space manages caregiver-authored records and shared requests.

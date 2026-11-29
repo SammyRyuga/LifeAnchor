@@ -2,6 +2,12 @@
 
 ## RC 4
 
+### Revision 3 review
+
+- The OnePlus on Android 16 ran the baseline QA candidate. The owner confirmed a spoken question, audible reply, and the spoken appointment draft. Physical and owner observations are recorded separately from emulator and synthetic tests in the [physical QA matrix](PHYSICAL_QA_RC4.md).
+- The QA update uses version code 13006 and the existing QA signing certificate. The phone retained its profile and paused test routine after the in-place installation.
+- The routine alignment regression follows a recorded step with one without audio on a disposable Android 16 emulator. The Repeat action keeps the same position. Disposable PostgreSQL 17 passed all three consent, pairing, isolation, and attribution assertion groups.
+
 ### Personal assistance correction · QA version code 13005
 
 - Android 16 in airplane mode completed Welcome, language and region, tutorial, optional name and Home. Core checks covered onboarding resumption, storage scope, the private scanner and Plans. The phone-only test saved and updated typed and transcript-backed memories, looked up a personal memory, recorded and edited an activity, reviewed a dictated appointment, recorded a routine step, advanced the routine and saved a daily reminder.

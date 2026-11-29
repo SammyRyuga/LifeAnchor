@@ -2,6 +2,7 @@
 
 ## 1.3.0 RC 4 · Local review candidate
 
+- Revision 3 puts dictation controls ahead of the transcript and keeps the typing option visible at the top of Quick memory. Routine action placement no longer depends on a step having a recording.
 - Use the LifeAnchor name across Android and the candidate site.
 - Ask about people, objects, the agenda, or routines with more everyday phrases. An unclear name, spelling, or meal can prompt clarification.
 - Speak or type a quick memory, or use the detailed editor. Explicitly update an object’s last recorded location and retain history.

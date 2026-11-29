@@ -4,6 +4,8 @@
 
 ## RC 4 review
 
+- On OnePlus Android 16, the revision 2 Quick memory screen put a large empty status area and several disabled actions before typing. Revision 3 places typing and speaking first. Dictation feedback and interim text appear after its controls. The routine regression compares the Repeat button position across a recorded and an unrecorded step.
+- The Android palette contrast measured 13.64:1 for body text on paper, 7.76:1 for secondary text on paper, and 6.23:1 for the focus color on paper. Button text measured 12.73:1 on blue, 11.38:1 on yellow, and 11.09:1 on green. These samples do not establish full WCAG conformance.
 - Guide pairs pictorial controls with text and a 48 dp minimum target. The step instruction reserves space for two lines and expands if necessary. Dictation keeps fixed Finish, Cancel and Review actions and caps the interim preview to two lines. The reviewed transcript remains editable.
 - Android Home has a 20-combination width and font-scale matrix plus landscape. The browser checks keyboard focus and reflow through 200% native zoom. Verify the full Android surface inventory with TalkBack and the owner’s font and display settings before stable release.
 - Interim speech updates avoid a live region. Home automatic speech is suppressed when touch exploration is active. Verify speech focus and announcements with TalkBack on a physical phone.
