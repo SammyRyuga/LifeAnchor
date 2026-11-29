@@ -106,7 +106,7 @@ fun MainActivity.renderSettings() {
         heading("Settings")
         card {
             sectionTitle("Preferences")
-            profileLink("Time format") { openClockPreference() }
+            action("Time format") { openClockPreference() }
         }
         card {
             sectionTitle("Appearance")
@@ -159,7 +159,7 @@ fun MainActivity.renderSettings() {
         notificationSettings()
         card {
             sectionTitle("Help")
-            profileLink("How to use LifeAnchor") { startTutorial(Screen.HOME) }
+            action("How to use LifeAnchor") { startTutorial(Screen.HOME) }
         }
     }
 }
@@ -225,6 +225,7 @@ internal fun <T> LinearLayout.options(entries: List<Pair<T, String>>, current: T
                 )
                 setTextColor(colors)
                 buttonTintList = colors
+                if (backgroundTintList != null) backgroundTintList = null
                 background = android.graphics.drawable.StateListDrawable().apply {
                     addState(intArrayOf(android.R.attr.state_checked), context.controlBackground(Palette.mint, border = 2))
                     addState(intArrayOf(), context.controlBackground(Palette.surface))
@@ -254,7 +255,11 @@ fun MainActivity.renderAbout() {
             updateEntry("Ask from one place", "Type or speak on Home. Review a transcript before using dictated notes, activities, or routines.")
             updateEntry("Find your family", "Start or join a family. Review the invitation before connecting and choose which questions to send.")
             updateEntry("Make LifeAnchor easier to use", "Adjust appearance, voice, and time format in Settings. Replay the guided tour there whenever you need it.")
-            status(if (BuildConfig.BUILD_TYPE == "qa") "Testing build ${BuildConfig.VERSION_NAME}" else "Version ${BuildConfig.VERSION_NAME}")
+            status(if (BuildConfig.BUILD_TYPE == "qa") {
+                "Testing build ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
+            } else {
+                "Version ${BuildConfig.VERSION_NAME}"
+            })
         }
         card(Palette.blue) {
             illustratedHeading("Answers you can trace", R.drawable.illustration_listen)

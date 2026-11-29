@@ -2,7 +2,7 @@
 
 ## Android UI overhaul
 
-- `design/ui-overhaul` restores the v1.3.1 visual style while keeping the Android UI QA layouts. QA build `1.3.2-ui-qa.2` (13012) verifies with the existing QA certificate. [Restoration and verification](ANDROID_VISUAL_IDENTITY.md)
+- `design/ui-overhaul` restores the v1.3.1 visual style while keeping the Android UI QA layouts. The OnePlus report came from the flat 13011 APK. The signed replacement, `1.3.2-ui-qa.3` (13013), is verified on the OnePlus and adds a matching clock button beside time fields. [Root cause and verification](ANDROID_VISUAL_IDENTITY.md)
 - The initial UI overhaul covers the sixteen physical review screenshots using shared Android typography, spacing, inputs, actions, dialogs, and selection cards. [Initial QA review](ANDROID_UI_OVERHAUL.md)
 
 ## v1.3.1 physical QA candidate

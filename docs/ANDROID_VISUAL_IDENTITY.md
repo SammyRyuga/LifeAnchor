@@ -16,13 +16,21 @@ The baseline uses a native ripple for press feedback. It disables the platform e
 
 ## Restoration
 
-- The shared Android surfaces use the v1.3.1 palette, 11 dp corners, 2 dp field and card outlines, and solid 2 dp offset shadows on cards, primary buttons and microphones. The offset stays in place during keyboard focus, and the press ripple stays on the button face.
+- The shared Android surfaces use the v1.3.1 palette, 11 dp corners, 2 dp field and card outlines, and solid 2 dp offset shadows on cards, primary buttons and microphones. QA 13013 uses the original focused outline and press ripple.
 - Mint selection and profile accents, the lavender About card, the original paper dots and navigation rules are restored. Supporting copy and optional labels retain the UI QA grey text colours. The illustrations and compact controls keep their UI QA positioning and dimensions.
 
 ## Verification
 
-- QA build `1.3.2-ui-qa.2` (13012, `com.lifeanchor.app.qa`) installed over the prior UI QA build with the same QA certificate. The unsigned stable v1.3.1 APK still matches its recorded SHA-256.
-- The 39 Android JVM tests, four Node tests, both Compose browser suites and the disposable PostgreSQL sharing and rollback suites passed. QA lint reported zero errors and 94 warnings, matching the prior UI QA checkpoint.
+- The unsigned stable v1.3.1 APK still matches its recorded SHA-256.
+- The 39 Android JVM tests and four Node tests passed on the final QA build. QA lint reported zero errors and 94 warnings. Both Compose browser suites and the disposable PostgreSQL sharing and rollback suites passed at the previous visual QA checkpoint.
 - The Android viewport matrix verified Home navigation and Ask across 20 portrait viewport/text-scale combinations and a 150% landscape layout. The screenshot checks passed at 394 dp in light and dark, 320 dp with 200% text in dark, and 480 dp with 150% text in light. They checked 48 dp controls, a scannable fixture QR with a white quiet zone, and a reachable invitation Close button.
 - Device regressions covered first run, private memory and activity workflows, Family access controls, typed questions, account entry, QR dialogs, appearance switching, routine recording and cancellation, calendar navigation, and the large-text keyboard path. Two legacy-data fixture tests were skipped in this run.
-- Compact microphone screenshots use the real control with fixture states for ready, listening and processing. The emulator has no on-device speech recognizer, so the ordinary Home screenshot shows its typed fallback. Physical validation of this build, including speech recognition, TalkBack, camera-based pairing and reminder delivery after reboot, is pending.
+- Compact microphone screenshots use the real control with fixture states for ready, listening and processing. The emulator has no on-device speech recognizer, so the ordinary Home screenshot shows its typed fallback. Physical speech recognition, TalkBack, camera-based pairing and reminder delivery after reboot remain pending for this build.
+
+## Final QA correction
+
+- The OnePlus had version code 13011. Its installed APK SHA-256 matched the flat UI build (`6b43ba105166fdedbf470912f2591bedb7df97ec9e63145de16524b7af91250c`). An emulator install of 13012 matched the artifact from `46460a5cfef230c96c47361b689ebf268cd27506` and rendered the stamped Settings cards and original mint. This confirmed an older APK on the phone as the cause of the flat rendering.
+- Code 13013 uses the exact v1.3.1 surface, offset shadow and ripple implementation. Custom buttons, fields and radio rows clear any existing platform background tint. Each button prepares its drawable before attaching it so Android retains the drawable's enabled state. The dark activity editor test caught the selected navigation tab using the disabled fill and now checks its rendered mint. Settings keeps the current grouping and uses the shared outlined button treatment. The Settings test samples the original mint, card outline and offset shadow in both themes.
+- Date and time fields share the same 48 dp accessory button and 8 dp gap. The existing calendar and time pickers open from labeled icons. The instrumentation test checks alignment and confirms that selecting a time updates the form.
+- The QA launcher is labeled LifeAnchor QA, and About displays the QA version and code. The OnePlus and emulator reported version `1.3.2-ui-qa.3` (13013), and both installed APK hashes matched `501d1129dfcb49d5b8fbae5a2bfac84cec44cd88938527b916c38d31bdd1ea2d`. The APK uses the existing QA signing certificate.
+- The OnePlus rendered the original `#B9E9A2` selection fill with dark outlines and offset shadows. The activity editor displayed equally sized calendar and clock buttons in the same column. The clock opened the existing picker and it was dismissed without saving.

@@ -44,7 +44,6 @@ internal object UiSpace {
     const val XXL = 32
     const val TARGET = 48
     const val PRIMARY = 56
-    const val RADIUS = 11
 }
 
 internal object UiType {
@@ -80,16 +79,13 @@ internal fun Context.contentColumn(child: View, widthDp: Int = SCREEN_WIDTH_DP, 
 fun Context.surface(fill: Int, border: Int = Palette.border.color, thickness: Int = 2): GradientDrawable =
     GradientDrawable().apply {
         setColor(fill)
-        cornerRadius = dp(UiSpace.RADIUS).toFloat()
+        cornerRadius = dp(11).toFloat()
         setStroke(dp(thickness), border)
     }
 
-// Keep both layers inside the view so the shadow needs no external layout space.
-private fun Context.stampedSurface(
-    fill: Int, offset: Int, border: Int = Palette.border.color, thickness: Int = 2,
-): Drawable = LayerDrawable(arrayOf(
+private fun Context.stampedSurface(fill: Int, offset: Int, border: Int = Palette.border.color): Drawable = LayerDrawable(arrayOf(
     surface(Palette.shadow.color, thickness = 0),
-    surface(fill, border, thickness),
+    surface(fill, border),
 )).apply {
     val depth = dp(offset)
     setLayerInset(0, depth, depth, 0, 0)
@@ -101,14 +97,11 @@ internal fun Context.controlBackground(fill: Palette, offset: Int = 0, border: I
     val focus = if (fill.accent && Palette.dark) Palette.onAccent.color else Palette.focus.color
     val states = StateListDrawable().apply {
         addState(intArrayOf(-android.R.attr.state_enabled), surface(Palette.paper.color, Palette.quiet.color, border))
-        addState(intArrayOf(android.R.attr.state_focused),
-            if (offset == 0) surface(fill.color, focus, 3) else stampedSurface(fill.color, offset, focus, 3))
+        addState(intArrayOf(android.R.attr.state_focused), surface(fill.color, focus, 3))
         addState(intArrayOf(), if (offset == 0) surface(fill.color, edge, border) else stampedSurface(fill.color, offset, edge))
     }
     return RippleDrawable(ColorStateList.valueOf(if (Palette.dark) 0x36BAC7B8 else 0x261859A5),
-        states, surface(Color.WHITE, thickness = 0)).apply {
-        if (offset > 0) setLayerInset(findIndexByLayerId(android.R.id.mask), 0, 0, dp(offset), dp(offset))
-    }
+        states, surface(Color.WHITE, thickness = 0))
 }
 
 internal fun Button.themeControl(fill: Palette, offset: Int = 0, border: Int = 1, tintIcon: Boolean = true) =
@@ -117,7 +110,8 @@ internal fun Button.themeControl(fill: Palette, offset: Int = 0, border: Int = 1
             arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf()),
             intArrayOf(Palette.quiet.color, if (fill.accent) Palette.onAccent.color else Palette.ink.color),
         )
-        background = context.controlBackground(fill, offset, border)
+        if (backgroundTintList != null) backgroundTintList = null
+        background = context.controlBackground(fill, offset, border).mutate()
         setTextColor(colors)
         compoundDrawableTintList = if (tintIcon) colors else null
     }
@@ -448,6 +442,7 @@ fun LinearLayout.field(
             setTextColor(Palette.ink.color)
             setHintTextColor(Palette.quiet.color)
             highlightColor = Palette.focus.color and 0x00FFFFFF or 0x50000000
+            if (backgroundTintList != null) backgroundTintList = null
             background = fieldBackground(hasFocus())
             if (Build.VERSION.SDK_INT >= 29) {
                 textCursorDrawable = GradientDrawable().apply {

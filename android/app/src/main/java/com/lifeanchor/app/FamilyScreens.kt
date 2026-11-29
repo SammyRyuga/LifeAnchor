@@ -546,7 +546,7 @@ private fun LinearLayout.timeField(label: String, initial: String): EditText {
     val activity = context as MainActivity
     val value = field(label, activity.displayTime("16:00"), activity.displayTime(initial),
         inputType = InputType.TYPE_CLASS_TEXT)
-    action("Choose time", Tone.TEXT) {
+    accessoryRow(value).iconAction("Choose time", R.drawable.ic_context_time) {
         val time = activity.readTime(value.text.toString()) ?: activity.now()
         activity.chooseTime(time) { value.setText(activity.displayTime(it.toString())) }
     }
