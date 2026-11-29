@@ -1,5 +1,16 @@
 # Life Anchor stabilization QA
 
+## RC 3
+
+- Android QA uses `com.lifeanchor.app.qa`, versionName `1.3.0-rc.3`, and versionCode 13003. APK signature verification found the same QA certificate as RC 2. The stable v1.2.5 certificate is different.
+- The JDK 17 and SDK 36 build passed all 28 Android JVM tests. QA lint reported zero errors and 80 warnings, mostly hardcoded UI strings.
+- Android 16 installed RC 2 and accepted RC 3 as an update. The stable APK installed alongside QA. Four core instrumentation tests passed in airplane mode. Further checks passed for the configured account form, the unconfigured family fallback, Plans navigation, microphone request cancellation, recording a routine step and cancelling without saving it, 20 Home width/font combinations, and submitting a typed question with the keyboard at 320 dp and 200% text.
+- The public QA build passed with the existing hosted project's client publishable settings, verified with a read-only Auth request. Missing settings failed `:app:verifyPublicQaBackend`, and invalid inputs failed configuration. The explicit phone-only build compiled. Production auth settings and recovery were untouched.
+- The Windows Chrome integration suite passed eight viewport widths, the keyboard skip link, genuine screenshot loading, the footer Plans route, and 200% native zoom. Local speech, handling silence and denial, consent, reply attribution and persistence passed using synthetic English audio. A second clean volume preserved an attributed, unconfirmed reply after reload. All four Node domain tests and all three PostgreSQL assertion groups passed.
+- A disposable GoTrue, PostgREST and PostgreSQL stack verified two fictional accounts on a reset Android 16 emulator. The starter created the QR and explicitly shared one question. The recipient entered its code before creating an account, reviewed the sender and expiry, joined as the trusted person, and answered. The starter signed in again and saw the answer, name and timestamp. The question kept private never appeared to the recipient. Physical camera pairing remains in the [device test procedure](RELEASE_READINESS.md#physical-rc-3-checks).
+
+## Baseline and earlier checkpoints
+
 29 November 2026. Baseline `f401c76b6c057c976c130d2fc32d3679191d7c1e`. GitHub HEAD, `main` and tag `v1.2.5` matched that SHA at checkout. No other branch heads or open PRs were visible in the public repository. Changes are isolated on `release/lifeanchor-1.3.0-stabilization`.
 
 ## Environment and evidence
