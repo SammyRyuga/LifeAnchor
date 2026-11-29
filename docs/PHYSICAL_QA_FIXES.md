@@ -24,7 +24,7 @@ Review [family-recovery.sql](../supabase/family-recovery.sql) against the existi
 
 The [rollback SQL](../supabase/family-recovery-rollback.sql) restores the prior RPCs and removes the new ones and their locking triggers. It preserves transitions users already confirmed. If rollback is needed, coordinate replacing the connected QA APK with a client that supports the prior RPCs. Do not restore old household rows or memberships by hand.
 
-Disposable PostgreSQL 18 with synthetic Auth claims passed the existing sharing assertions and the new invitation, consent, RLS, old-history, role, expiry and rollback cases in [family-recovery.sql](../test/family-recovery.sql). Separate concurrent sessions confirmed that only one helper can consume an invitation and that an in-flight question insert prevents household abandonment. The migration has not been applied to the hosted project.
+Disposable PostgreSQL 18 with synthetic Auth claims passed the existing sharing assertions and the new invitation, consent, RLS, old-history, role, expiry and rollback cases in [family-recovery.sql](../test/family-recovery.sql). Separate concurrent sessions confirmed that only one helper can consume an invitation and that an in-flight question insert prevents household abandonment. The reviewed migration was applied to the hosted project as `20261129202101_family_recovery`. Post-deployment inspection confirmed all three new public RPCs, both membership-locking triggers, and RLS on all six public tables. The owner subsequently reported successful physical use with Supabase; a read-only live database check independently confirmed one household containing a starter and a trusted helper. No live question/reply rows were present at that checkpoint, so consent, reply delivery and attribution after restart are not claimed as independently verified. No existing accounts were manually changed.
 
 ## Local Android evidence
 
@@ -35,6 +35,6 @@ Disposable PostgreSQL 18 with synthetic Auth claims passed the existing sharing 
 
 ## Physical review still required
 
-Use the separately installed `com.lifeanchor.app.qa` candidate on both phones with fictional records. After migration approval, have one account start and the other join. Also test switching from a previously started empty family, rejecting a switch from a family with a helper or history, declining consent, sharing a separate question, replying, and reopening both apps to check attribution and timestamp.
+The separately installed `com.lifeanchor.app.qa` candidate was approved by the owner after physical use. One connected household is independently confirmed in the hosted database. Detailed physical evidence for switching from a previously started empty family, rejecting a switch from a family with a helper or history, declining consent, sharing a separate question, replying, and reopening both apps to check attribution and timestamp has not yet been recorded. The public stable APK remains v1.3.0 until the original signer produces and verifies v1.3.1.
 
 Verify live recognition and playback in English and extended Hindi, actual QR camera scanning, TalkBack, phone credential and biometric prompts, rotation during authentication, and reminders after reboot. The original signed stable upgrade and live-account migration remain independent physical checks.
