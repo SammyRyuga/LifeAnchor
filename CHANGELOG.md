@@ -1,8 +1,17 @@
 # LifeAnchor changelog
 
+## 1.3.0 · Unreleased
+
+- Use Home and Remember to save or update personal memories by voice or typing. Record activities and appointments, and create routines with familiar-voice instructions and daily reminders. Everyday assistance works without an account or Family space.
+- Get started with language and regional settings, an interactive tutorial, and an optional name. Existing profiles keep their records and settings.
+- Ask everyday questions in more natural language, review dictated appointments, and listen to saved answers. Exact routine commands such as “Next” act directly when the recognizer finds no competing command.
+- Connect with a trusted helper using a QR invitation or code. Family space protects caregiver-authored records. Sharing a question requires consent, and replies identify who answered.
+- Choose Light, Dark, or device appearance on Android. The website and browser demo follow the system initially and remember a manual theme choice.
+- Two-phone physical pairing, extended Hindi recognition, physical TalkBack, and reminder behavior after a device reboot remain pending. Stable publication also requires the original signing identity and a verified upgrade over v1.2.5.
+
 ## 1.3.0 RC 4 · Local review candidate
 
-- Revision 6 adds Light, Dark, and device-controlled appearance on Android. The website and browser demo share a persistent Light, Dark, or System preference.
+- Revision 6 adds Light, Dark, and device-controlled appearance on Android.
 
 - Revision 5 applies exact routine commands after a single microphone tap when no competing command was recognized. Competing commands and uncertain interpretations still prompt for review. Manual controls are always available.
 - Revision 3 puts dictation controls ahead of the transcript and keeps the typing option visible at the top of Quick memory. Routine action placement no longer depends on a step having a recording.
