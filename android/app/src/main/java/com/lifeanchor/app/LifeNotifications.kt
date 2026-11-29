@@ -155,8 +155,11 @@ internal class LifeNotifications(
         alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextReminder(time, ZonedDateTime.now(zone)).toInstant().toEpochMilli(), pending)
     }
 
+    fun savedReminderZone(id: String): java.time.ZoneId? =
+        routinePrefs.getString("zone:$id", null)?.let(java.time.ZoneId::of)
+
     private fun reminderZone(id: String): java.time.ZoneId =
-        routinePrefs.getString("zone:$id", null)?.let(java.time.ZoneId::of) ?: java.time.ZoneId.systemDefault()
+        savedReminderZone(id) ?: java.time.ZoneId.systemDefault()
 
     fun deliverReminder(id: String, scheduledTime: String?) {
         if (!routineReminders || reminderPaused(id) || space != LocalSpace.current(context)) return

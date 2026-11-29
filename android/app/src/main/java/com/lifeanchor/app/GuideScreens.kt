@@ -10,7 +10,6 @@ import android.widget.Button
 import android.widget.CheckBox
 import android.widget.LinearLayout
 import android.widget.TextView
-import android.widget.TimePicker
 import java.io.File
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
@@ -18,7 +17,11 @@ import java.time.format.FormatStyle
 
 fun MainActivity.renderGuideList() {
     content.eyebrow("Guide")
-    content.heading("Your routines")
+    content.illustratedHeading("Your routines", R.drawable.illustration_routine)
+    if (isTutorialVisible) {
+        content.action("Open example routine", Tone.PRIMARY, ::practiceRoutine).practiceHighlight()
+        return
+    }
     content.action("Create routine", Tone.PRIMARY) { navigate(Screen.LOCAL_ROUTINE) }
     val routines = store.routines()
     if (routines.isEmpty()) {
@@ -146,20 +149,18 @@ private fun MainActivity.routineVoiceControls(
     val allowed = if (paused) setOf(GuideCommand.RESUME) else setOf(GuideCommand.REPEAT, GuideCommand.NEXT, GuideCommand.PAUSE)
     val prompt = "Say a command"
     val meter = MicLevelMeter(this).apply { visibility = View.INVISIBLE }
-    lateinit var mic: Button
+    lateinit var mic: MicrophoneControl
     lateinit var feedback: TextView
     lateinit var cancel: Button
-    lateinit var finish: Button
-    mic = card.guideAction(prompt, R.drawable.ic_step_voice, Tone.MIC) {
+    mic = MicrophoneControl(card, voice, prompt) {
         voice.listen(
             store.language, store.speechMode,
             status = { message -> if (card.isAttachedToWindow && !voice.listening) feedback.text = message },
             onLevel = meter::showLevel,
             onPhase = { phase ->
                 if (card.isAttachedToWindow) {
-                    mic.isEnabled = phase == null
-                    finish.isEnabled = phase == VoiceInputPhase.LISTENING
-                    cancel.isEnabled = phase != null
+                    mic.update(phase)
+                    cancel.visibility = if (phase == null) View.INVISIBLE else View.VISIBLE
                     feedback.text = when (phase) {
                         null -> ""
                         VoiceInputPhase.PREPARING -> "Getting ready…"
@@ -200,11 +201,9 @@ private fun MainActivity.routineVoiceControls(
             }
         }
     }
-    finish = card.action("Finish listening") { voice.stopListening() }.apply { isEnabled = false }
     cancel = card.action("Cancel listening", Tone.TEXT) {
-        voice.cancelPendingPermission()
-        voice.cancelListening()
-    }.apply { isEnabled = false }
+        mic.cancel()
+    }.apply { visibility = View.INVISIBLE }
     card.copy(hint)
     card.addView(meter, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(32)))
     feedback = card.status().apply { minLines = 2 }
@@ -225,33 +224,19 @@ private fun MainActivity.routineReminder(routine: Routine, host: LinearLayout = 
             else -> "Every day around ${reminderLabel(saved)}"
         })
         action(if (saved == null) "Set reminder time" else "Change reminder time") {
-            openPanel("Daily reminder") { dialog ->
-                val initial = saved ?: LocalTime.of(9, 0)
-                val picker = (layoutInflater.cloneInContext(platformAppearance())
-                    .inflate(R.layout.reminder_time_picker, this, false) as TimePicker).themePicker()
-                picker.setIs24HourView(use24Hour)
-                picker.hour = initial.hour
-                picker.minute = initial.minute
-                addView(picker)
-                val feedback = status()
-                val saveLabel = if (notifications.routineReminders) "Save reminder" else "Save and turn on reminders"
-                action(saveLabel, Tone.PRIMARY) {
-                    picker.clearFocus()
-                    val time = LocalTime.of(picker.hour, picker.minute)
-                    requestNotifications { allowed ->
-                        if (allowed && store.routines().any { it.id == routine.id }) {
-                            if (activePanel !== dialog) return@requestNotifications
-                            notifications.saveReminder(routine.id, time, localZone)
-                            if (!notifications.routineReminders) notifications.setRoutineReminders(true)
-                            dialog.dismiss()
-                            refresh()
-                        } else {
-                            feedback.text = if (allowed) "This routine is no longer available."
-                            else "Allow LifeAnchor notifications in Android Settings to set a reminder."
-                        }
+            val saveLabel = if (notifications.routineReminders) "Save reminder" else "Save and turn on reminders"
+            chooseTime(saved ?: LocalTime.of(9, 0), "Daily reminder", saveLabel) { time ->
+                requestNotifications { allowed ->
+                    if (!host.isAttachedToWindow) return@requestNotifications
+                    if (allowed && store.routines().any { it.id == routine.id }) {
+                        notifications.saveReminder(routine.id, time, notifications.savedReminderZone(routine.id))
+                        if (!notifications.routineReminders) notifications.setRoutineReminders(true)
+                        refresh()
+                    } else {
+                        showError(if (allowed) "This routine is no longer available."
+                            else "Allow LifeAnchor notifications in Android Settings to set a reminder.")
                     }
                 }
-                action("Cancel", Tone.TEXT) { dialog.cancel() }
             }
         }
         if (saved != null) action(if (paused) "Resume this reminder" else "Pause this reminder") {

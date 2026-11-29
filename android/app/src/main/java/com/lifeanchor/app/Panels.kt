@@ -6,8 +6,6 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.os.Build
-import android.text.InputFilter
-import android.text.InputType
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
@@ -18,13 +16,14 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import java.time.DayOfWeek
+import android.widget.TimePicker
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.time.format.TextStyle
+import java.time.temporal.WeekFields
 import java.util.Locale
 
 fun MainActivity.openPanel(
@@ -32,6 +31,7 @@ fun MainActivity.openPanel(
     onCancel: () -> Unit = {},
     animateEntry: Boolean = false,
     showKeyboard: Boolean = false,
+    wide: Boolean = false,
     content: LinearLayout.(Dialog) -> Unit,
 ) {
     activePanel?.dismiss()
@@ -48,7 +48,8 @@ fun MainActivity.openPanel(
     val panel = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         tag = "card"
-        setPadding(dp(15), dp(15), dp(15), dp(15))
+        val side = dp(if (wide) 8 else 15)
+        setPadding(side, dp(15), side, dp(15))
         heading(title).apply {
             isFocusableInTouchMode = true
             requestFocus()
@@ -73,7 +74,7 @@ fun MainActivity.openPanel(
         setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
         addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
         setDimAmount(0.36f)
-        setLayout(dp((resources.configuration.screenWidthDp - 32).coerceIn(1, 540)), WRAP_CONTENT)
+        setLayout(dp((resources.configuration.screenWidthDp - if (wide) 8 else 32).coerceIn(1, 540)), WRAP_CONTENT)
         setTitle(title)
     }
     if (reveal) {
@@ -103,26 +104,37 @@ fun MainActivity.confirmAction(
 
 fun MainActivity.chooseDate(initial: LocalDate, language: Language = Language.ENGLISH, onSelect: (LocalDate) -> Unit) {
     val hindi = language == Language.HINDI
-    val locale = Locale.forLanguageTag(language.tag)
+    val locale = Locale.getDefault()
     val monthFormat = DateTimeFormatter.ofPattern("MMMM uuuu", locale)
     val dayFormat = DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale)
-    val compactDayFormat = DateTimeFormatter.ofPattern("EEE d", locale)
     val currentDay = today()
     val minMonth = YearMonth.of(1, 1)
     val maxMonth = YearMonth.of(9999, 12)
     var month = YearMonth.from(initial).coerceIn(minMonth, maxMonth)
     val configuration = resources.configuration
-    val grid = configuration.screenWidthDp >= 400 && configuration.fontScale <= 1.3f
-    val columns = when {
-        grid -> 7
-        configuration.fontScale > 1.3f -> 1
-        else -> 2
-    }
+    val grid = configuration.screenWidthDp >= 360 && configuration.fontScale <= 1.3f
+    val firstWeekday = WeekFields.of(locale).firstDayOfWeek
+    var selected = initial
 
-    openPanel(if (hindi) "तारीख चुनें" else "Choose a date") { dialog ->
+    openPanel(if (hindi) "तारीख चुनें" else "Choose a date", wide = grid) { dialog ->
         fun select(day: LocalDate) {
             dialog.dismiss()
             onSelect(day)
+        }
+        if (!grid) {
+            val date = field(if (hindi) "तारीख" else "Date", initial = displayDate(initial))
+            val feedback = status()
+            action(if (hindi) "आज" else "Today", Tone.BLUE) { date.setText(displayDate(currentDay)) }
+            action(if (hindi) "यह तारीख चुनें" else "Use this date", Tone.PRIMARY) {
+                val entered = readDate(date.text.toString())
+                if (entered != null && entered.year in 1..9999) select(entered)
+                else {
+                    feedback.text = "Enter a date like ${displayDate(currentDay)}."
+                    date.requestFocus()
+                }
+            }
+            action(if (hindi) "रद्द करें" else "Cancel", Tone.TEXT) { dialog.cancel() }
+            return@openPanel
         }
         val monthLabel = heading(month.format(monthFormat)).apply {
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
@@ -137,38 +149,42 @@ fun MainActivity.chooseDate(initial: LocalDate, language: Language = Language.EN
             previous.isEnabled = month > minMonth
             next.isEnabled = month < maxMonth
             weeks.removeAllViews()
-            val offset = if (grid) month.atDay(1).dayOfWeek.value - 1 else 0
+            val offset = Math.floorMod(month.atDay(1).dayOfWeek.value - firstWeekday.value, 7)
             val dayCount = month.lengthOfMonth()
-            for (start in 0 until offset + dayCount step columns) {
+            for (start in 0 until offset + dayCount step 7) {
                 val week = LinearLayout(context)
                 weeks.addView(week)
-                for (column in 0 until columns) {
+                for (column in 0 until 7) {
                     val number = start + column + 1 - offset
                     val cell = if (number in 1..dayCount) {
                         val date = month.atDay(number)
-                        val selected = date == initial
+                        val isChosen = date == selected
                         Button(context).apply {
-                            text = if (grid) number.toString() else date.format(compactDayFormat)
+                            text = String.format(locale, "%d", number)
                             textSize = 15f
                             isAllCaps = false
                             minWidth = 0
                             minimumWidth = 0
                             minHeight = dp(48)
                             setPadding(0, dp(4), 0, dp(4))
-                            isSelected = selected
-                            contentDescription = date.format(dayFormat)
-                            if (selected || date == currentDay) setTypeface(typeface, Typeface.BOLD)
+                            isSelected = isChosen
+                            contentDescription = date.format(dayFormat) + if (date == currentDay) {
+                                if (hindi) ", आज" else ", Today"
+                            } else ""
+                            if (isChosen || date == currentDay) setTypeface(typeface, Typeface.BOLD)
                             stateListAnimator = null
                             themeControl(
-                                if (selected) Palette.mint else Palette.surface,
-                                border = if (selected || date == currentDay) 2 else if (grid) 0 else 1,
+                                if (isChosen) Palette.mint else Palette.surface,
+                                border = if (isChosen || date == currentDay) 2 else 0,
                             )
-                            setOnClickListener { select(date) }
+                            setOnClickListener {
+                                selected = date
+                                updateCalendar()
+                                (weeks.getChildAt(start / 7) as? LinearLayout)?.getChildAt(column)?.requestFocus()
+                            }
                         }
                     } else View(context)
-                    week.addView(cell, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply {
-                        if (!grid) setMargins(dp(3), dp(3), dp(3), dp(3))
-                    })
+                    week.addView(cell, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
                 }
             }
         }
@@ -190,20 +206,21 @@ fun MainActivity.chooseDate(initial: LocalDate, language: Language = Language.EN
         next.contentDescription = if (hindi) "अगला महीना" else "Next month"
         val shortcuts = LinearLayout(context)
         addView(shortcuts)
-        val today = shortcuts.action(if (hindi) "आज" else "Today", Tone.BLUE) { select(currentDay) }
+        val today = shortcuts.action(if (hindi) "आज" else "Today", Tone.BLUE) {
+            selected = currentDay
+            month = YearMonth.from(currentDay)
+            updateCalendar()
+        }
         val cancel = shortcuts.action(if (hindi) "रद्द करें" else "Cancel", Tone.TEXT) { dialog.cancel() }
         for (button in listOf(today, cancel)) {
             button.layoutParams = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply {
                 setMargins(dp(4), dp(4), dp(4), dp(4))
             }
         }
-        if (!grid) {
-            val selectedDate = initial.format(dayFormat)
-            status(if (hindi) "चुनी हुई तारीख · $selectedDate" else "Selected date · $selectedDate")
-        }
-        if (grid) {
+        run {
             val weekdays = LinearLayout(context)
-            for (day in DayOfWeek.entries) {
+            for (offset in 0L..6L) {
+                val day = firstWeekday.plus(offset)
                 weekdays.addView(TextView(context).apply {
                     text = day.getDisplayName(TextStyle.NARROW, locale)
                     contentDescription = day.getDisplayName(TextStyle.FULL, locale)
@@ -215,37 +232,30 @@ fun MainActivity.chooseDate(initial: LocalDate, language: Language = Language.EN
             addView(weekdays)
         }
         addView(weeks)
+        action(if (hindi) "यह तारीख चुनें" else "Use this date", Tone.PRIMARY) { select(selected) }
         updateCalendar()
     }
 }
 
-fun MainActivity.chooseTime(initial: LocalTime, onSelect: (LocalTime) -> Unit) {
-    openPanel("Choose a time") { dialog ->
-        copy(if (use24Hour) "Choose a time in 24-hour format." else "Choose a time and check AM or PM.")
-        val use24 = use24Hour
-        var period = if (initial.hour < 12) "AM" else "PM"
-        val hour = field(if (use24) "Hour (00–23)" else "Hour (1–12)",
-            initial = if (use24) "%02d".format(Locale.ROOT, initial.hour) else ((initial.hour + 11) % 12 + 1).toString(),
-            inputType = InputType.TYPE_CLASS_NUMBER)
-        val minute = field("Minute (00–59)", initial = "%02d".format(Locale.ROOT, initial.minute),
-            inputType = InputType.TYPE_CLASS_NUMBER)
-        for (input in listOf(hour, minute)) input.filters = arrayOf(InputFilter.LengthFilter(2))
-        if (!use24) options(listOf("AM" to "AM", "PM" to "PM"), period) { period = it }
-        val feedback = status()
-        action("Use this time", Tone.PRIMARY) {
-            val hours = hour.text.toString().toIntOrNull()
-            val minutes = minute.text.toString().toIntOrNull()
-            if (hours == null || hours !in (if (use24) 0..23 else 1..12)) {
-                feedback.text = if (use24) "Enter an hour from 00 to 23." else "Enter an hour from 1 to 12."
-                hour.requestFocus()
-            } else if (minutes == null || minutes !in 0..59) {
-                feedback.text = "Enter minutes from 00 to 59."
-                minute.requestFocus()
-            } else {
-                dialog.dismiss()
-                onSelect(LocalTime.of(if (use24) hours else hours % 12 + if (period == "PM") 12 else 0, minutes))
-            }
+fun MainActivity.chooseTime(
+    initial: LocalTime,
+    title: String = "Choose a time",
+    accept: String = "Use this time",
+    onSelect: (LocalTime) -> Unit,
+) {
+    openPanel(title) { dialog ->
+        val picker = (layoutInflater.cloneInContext(platformAppearance())
+            .inflate(R.layout.reminder_time_picker, this, false) as TimePicker).themePicker()
+        picker.setIs24HourView(use24Hour)
+        picker.hour = initial.hour
+        picker.minute = initial.minute
+        addView(picker)
+        action(accept, Tone.PRIMARY) {
+            picker.clearFocus()
+            val time = LocalTime.of(picker.hour, picker.minute)
+            dialog.dismiss()
+            onSelect(time)
         }
-        action("Cancel") { dialog.cancel() }
+        action("Cancel", Tone.TEXT) { dialog.cancel() }
     }
 }

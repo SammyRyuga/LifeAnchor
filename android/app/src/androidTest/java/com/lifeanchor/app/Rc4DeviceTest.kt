@@ -105,7 +105,7 @@ class Rc4DeviceTest {
                 assertTrue(bounds.height() >= it.dp(48))
                 assertNotNull(next.compoundDrawablesRelative[0])
                 it.navigate(Screen.SETTINGS)
-                it.button("Region and time").performClick()
+                it.button("Time format").performClick()
             }
             capture("regional-settings")
         }
@@ -115,17 +115,19 @@ class Rc4DeviceTest {
         val context = instrumentation.targetContext
         val space = LocalSpace("rc4-access-${newId()}", false)
         LifeStore(context, space).use { store ->
-            store.setPin("635217", "Alex")
+            store.setFamilyPassword("Fixture91", "Alex")
             assertFalse(store.allowsDeviceUnlock)
-            assertFalse(store.changeFamilyAccess("111111", "Fixture91", true, true))
+            assertFalse(store.enrollDeviceUnlock("Alex"))
+            assertFalse(store.changeFamilyAccess("111111", "635217", false, true))
             assertFalse(store.allowsDeviceUnlock)
-            assertTrue(store.changeFamilyAccess("635217", "Fixture91", true, false))
-            assertTrue(store.usesPassword)
-            assertFalse(store.checkPin("635217"))
-            assertTrue(store.checkPin("Fixture91"))
+            assertTrue(store.changeFamilyAccess("Fixture91", "635217", false, true))
+            assertTrue(store.allowsDeviceUnlock)
+            assertFalse(store.usesPassword)
+            assertFalse(store.checkPin("Fixture91"))
+            assertTrue(store.checkPin("635217"))
             assertEquals("Alex", store.helperName)
         }
-        LifeStore(context, space).use { store -> assertTrue(store.checkPin("Fixture91")) }
+        LifeStore(context, space).use { store -> assertTrue(store.checkPin("635217")) }
     }
 
     @Test fun categoryHintsChangeWithoutClearingText() {
@@ -207,10 +209,8 @@ class Rc4DeviceTest {
             capture("personal-remember")
             scenario.onActivity {
                 it.navigate(Screen.HOME)
-                it.button("Type instead").performClick()
-                val question = checkNotNull(it.activePanel?.window?.decorView)
-                question.allViews().filterIsInstance<EditText>().single().setText("Where is my umbrella?")
-                question.allViews().filterIsInstance<Button>().single { button -> button.text.toString() == "Ask" }.performClick()
+                it.enter("Your question", "Where is my umbrella?")
+                it.button("Ask").performClick()
                 assertTrue(it.lastAnswer?.message.orEmpty().contains("Beside the front door."))
                 assertEquals(SourceKind.PERSONAL_RECORD, it.lastAnswer?.source?.kind)
                 val words = "My keys are on the hook."

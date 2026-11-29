@@ -10,11 +10,11 @@ import org.junit.Test
 class RegionalAndMemoryTest {
     @Test fun datesAndTimesRoundTripAndRejectInvalidInput() {
         val leapDay = LocalDate.of(2028, 2, 29)
-        assertEquals("29/02/2028", DatePreference.INDIA.display(leapDay, Locale.ENGLISH))
-        assertEquals("02/29/2028", DatePreference.US.display(leapDay, Locale.US))
-        assertEquals(leapDay, DatePreference.INDIA.read("29/02/2028", Locale.ENGLISH))
-        assertNull(DatePreference.INDIA.read("29/02/2027", Locale.ENGLISH))
-        assertNull(DatePreference.PHONE.read("2/30/28", Locale.US))
+        val british = phoneDateFormat(Locale.UK)
+        val american = phoneDateFormat(Locale.US)
+        assertEquals(leapDay, LocalDate.parse("29/02/2028", british))
+        assertEquals(leapDay, LocalDate.parse("2/29/28", american))
+        assertThrows(java.time.format.DateTimeParseException::class.java) { LocalDate.parse("2/30/28", american) }
         assertEquals(LocalTime.of(16, 0), readClock("4:00 PM"))
         assertEquals(readClock("4:00 PM"), readClock("16:00"))
         assertEquals(LocalTime.MIDNIGHT, readClock("12:00 AM"))

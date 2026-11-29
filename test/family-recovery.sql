@@ -62,6 +62,21 @@ begin
     exception when unique_violation then null; end;
 end $$;
 
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000011';
+insert into public.lifeanchor_shared_questions(household_id, household_day, question_key, question_text, sharing_confirmed)
+values (:'recipient_home', (statement_timestamp() at time zone 'Asia/Kolkata')::date, 'memory:glasses', 'Where are my glasses?', true);
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000012';
+insert into public.lifeanchor_shared_replies(question_id, answer_text)
+select id, 'On the table.' from public.lifeanchor_shared_questions where question_key = 'memory:glasses';
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000011';
+do $$
+begin
+    if not exists (select from public.lifeanchor_shared_replies where source_name = 'Helper'
+        and answer_text = 'On the table.' and reported_at is not null) then
+        raise exception 'The recovered helper reply did not retain its attribution';
+    end if;
+end $$;
+
 reset role;
 do $$
 begin

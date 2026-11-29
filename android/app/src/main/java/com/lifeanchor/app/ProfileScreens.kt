@@ -46,12 +46,15 @@ fun MainActivity.renderProfile() {
                 marginStart = context.dp(12)
             })
             addView(identity)
-            action("Choose profile picture", Tone.TEXT) { chooseProfilePicture() }
-            action("Family sharing") { navigate(Screen.CONNECTED) }
+            if (!isTutorialVisible) action("Choose profile picture", Tone.TEXT) { chooseProfilePicture() }
+            action("Family sharing") {
+                if (isTutorialVisible) practiceFamilySharing() else navigate(Screen.CONNECTED)
+            }.apply { if (isTutorialVisible) practiceHighlight() }
             if (cloud.signedIn && LifeStore.hasEarlierProfile(context)) {
                 copy("Records saved before profiles were separated are in the phone profile. Sign out from Family sharing to find them.")
             }
         }
+        if (isTutorialVisible) return@apply
         card(Palette.blue) {
             copy("Manage caregiver records and shared requests on this phone.")
             action("Family space on this phone") { navigate(Screen.FAMILY) }
@@ -60,10 +63,6 @@ fun MainActivity.renderProfile() {
             profileLink("Settings") { navigate(Screen.SETTINGS) }
             profileDivider()
             profileLink("Plans & Subscription") { navigate(Screen.PLANS_PREVIEW) }
-            if (!isTutorialVisible) {
-                profileDivider()
-                profileLink("How to use LifeAnchor") { startTutorial(Screen.PROFILE) }
-            }
             profileDivider()
             profileLink("About LifeAnchor") { navigate(Screen.ABOUT) }
         }
@@ -94,7 +93,8 @@ private fun LinearLayout.profileLink(label: String, open: () -> Unit) {
 fun MainActivity.renderSettings() {
     content.apply {
         heading("Settings")
-        action("Region and time") { openRegionalPreferences() }
+        action("How to use LifeAnchor") { startTutorial(Screen.HOME) }
+        action("Time format") { openClockPreference() }
         card {
             heading("Appearance")
             options(Appearance.entries.map { it to it.label }, appearance()) { mode ->

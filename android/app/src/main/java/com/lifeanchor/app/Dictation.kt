@@ -14,17 +14,15 @@ internal fun MainActivity.dictation(
     var active = false
     lateinit var feedback: TextView
     lateinit var interim: TextView
-    lateinit var start: Button
-    lateinit var finish: Button
+    lateinit var mic: MicrophoneControl
     lateinit var cancel: Button
     lateinit var inspect: Button
     fun updateControls(capturing: Boolean) {
         active = capturing
-        start.isEnabled = !capturing
-        cancel.isEnabled = capturing
+        cancel.visibility = if (capturing) View.VISIBLE else View.INVISIBLE
         inspect.isEnabled = !capturing && transcript != null
     }
-    start = action(label, Tone.MIC) {
+    mic = MicrophoneControl(this, voice, label) {
         voice.listen(
             store.language, store.speechMode,
             status = { if (isAttachedToWindow) feedback.text = it },
@@ -35,7 +33,7 @@ internal fun MainActivity.dictation(
                         interim.text = ""
                         interim.visibility = View.GONE
                     }
-                    finish.isEnabled = phase == VoiceInputPhase.LISTENING
+                    mic.update(phase)
                     updateControls(phase != null)
                 }
             },
@@ -45,7 +43,7 @@ internal fun MainActivity.dictation(
             } },
             onNoSpeech = { if (isAttachedToWindow) feedback.text = "Couldn’t hear you. Try again or type instead." },
         ) { words, _ ->
-            if (isAttachedToWindow && start.isAttachedToWindow) {
+            if (isAttachedToWindow && mic.button.isAttachedToWindow) {
                 transcript = words
                 interim.text = words
                 interim.visibility = View.VISIBLE
@@ -54,12 +52,10 @@ internal fun MainActivity.dictation(
             }
         }
     }
-    finish = action("Finish listening") { voice.stopListening() }.apply { isEnabled = false }
     cancel = action("Cancel dictation", Tone.TEXT) {
-        voice.cancelPendingPermission()
-        voice.cancelListening()
+        mic.cancel()
         feedback.text = "Cancelled."
-    }.apply { isEnabled = false }
+    }.apply { visibility = View.INVISIBLE }
     inspect = action("Review transcript") {
         transcript?.let { words ->
             transcript = null
@@ -75,7 +71,7 @@ internal fun MainActivity.dictation(
         ellipsize = android.text.TextUtils.TruncateAt.END
         accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_NONE
     }
-    start.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+    mic.button.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
         override fun onViewAttachedToWindow(v: View) = Unit
         override fun onViewDetachedFromWindow(v: View) {
             if (active) {

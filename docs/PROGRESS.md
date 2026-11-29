@@ -1,5 +1,10 @@
 # LifeAnchor stabilization progress
 
+## v1.3.1 physical QA candidate
+
+- Family sharing now has separate Start and Join paths. The proposed database migration allows a confirmed move from an unused starter household and leaves household history protected. The migration and rollback passed in disposable PostgreSQL. Production migration review and two-phone testing are pending. [QA findings and SQL review](PHYSICAL_QA_FIXES.md)
+- Android combines the capture controls, follows the phone locale and timezone, restores the month grid, shares a native time picker, offers device unlock before an optional PIN, and provides a guided tour on the real app screens. The public v1.3.0 release remains the stable download.
+
 ## Stable v1.3.0
 
 - GitHub has published v1.3.0. The downloaded APK matches the published SHA-256 and the original v1.2.5 signing certificate. Ryan reported an in-place emulator upgrade with records retained. Physical upgrade, live-account migration, two-phone pairing, extended Hindi recognition, physical TalkBack and reminders after reboot remain pending. [Release verification](RELEASE_READINESS.md)

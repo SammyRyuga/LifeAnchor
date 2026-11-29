@@ -205,10 +205,14 @@ class LifeStore internal constructor(
 
     val helperName: String get() = prefs.getString("helper-name", null) ?: "Trusted person"
 
-    fun setPin(pin: String, name: String) {
+    @Synchronized fun setPin(pin: String, name: String) {
         require(!hasPin)
-        saveFamilySecret(pin, name, password = false)
+        saveFamilySecret(pin, name, password = false, enableDevice = allowsDeviceUnlock)
     }
+
+    @Synchronized internal fun enrollDeviceUnlock(name: String): Boolean =
+        !hasPin && name.length in 1..40 &&
+            prefs.edit().putBoolean("family-device-unlock", true).putString("helper-name", name).commit()
 
     internal fun setFamilyPassword(password: String, name: String) {
         require(!hasPin)
@@ -265,21 +269,12 @@ class LifeStore internal constructor(
         get() = prefs.getBoolean("auto-speak", true)
         set(value) { prefs.edit().putBoolean("auto-speak", value).apply() }
 
-    internal var datePreference: DatePreference
-        get() = prefs.getString("date-preference", null)?.let(DatePreference::valueOf)
-            ?: if (zonePreference == "Asia/Kolkata" || java.util.Locale.getDefault().country == "IN") DatePreference.INDIA else DatePreference.PHONE
-        set(value) { prefs.edit().putString("date-preference", value.name).apply() }
-
     internal var clockPreference: ClockPreference
         get() = prefs.getString("clock-preference", null)?.let(ClockPreference::valueOf) ?: ClockPreference.PHONE
         set(value) { prefs.edit().putString("clock-preference", value.name).apply() }
 
-    internal var zonePreference: String
-        get() = prefs.getString("zone-preference", null) ?: if (setupStage == SetupStage.COMPLETE) "Asia/Kolkata" else "phone"
-        set(value) { prefs.edit().putString("zone-preference", value).apply() }
-
     internal val regionalZone: java.time.ZoneId
-        get() = if (zonePreference == "phone") java.time.ZoneId.systemDefault() else java.time.ZoneId.of(zonePreference)
+        get() = java.time.ZoneId.systemDefault()
 
     internal var setupStage: SetupStage
         get() = prefs.getString("setup-stage", null)?.let { if (it == "ROLE") SetupStage.PROFILE else SetupStage.valueOf(it) }
@@ -292,17 +287,6 @@ class LifeStore internal constructor(
         get() = ProfileAvatar.fromKey(prefs.getString("profile-avatar", null))
         set(value) { prefs.edit().putString("profile-avatar", value.key).apply() }
 
-    internal var setupPractice: Int
-        get() = prefs.getInt("setup-practice", -1)
-        set(value) { prefs.edit().putInt("setup-practice", value).apply() }
-
-    internal var setupPracticeActions: Set<PracticeAction>
-        get() {
-            val saved = prefs.getStringSet("setup-practice-actions", emptySet()).orEmpty()
-            return PracticeAction.entries.filterTo(mutableSetOf()) { it.name in saved }
-        }
-        set(value) { prefs.edit().putStringSet("setup-practice-actions", value.mapTo(mutableSetOf()) { it.name }).apply() }
-
     internal var setupName: String
         get() = prefs.getString("setup-name", "").orEmpty()
         set(value) { prefs.edit().putString("setup-name", value).apply() }
@@ -310,7 +294,6 @@ class LifeStore internal constructor(
     internal fun finishSetup(name: String? = null) {
         val edit = prefs.edit().putString("setup-stage", SetupStage.COMPLETE.name)
             .remove("setup-practice").remove("setup-practice-actions").remove("setup-name")
-        if (!prefs.contains("zone-preference")) edit.putString("zone-preference", zonePreference)
         if (!name.isNullOrBlank()) edit.putString("profile-name", name)
         edit.apply()
     }

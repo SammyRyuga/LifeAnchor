@@ -34,7 +34,78 @@ class StabilizationTest {
         assertFalse(activity.exported)
     }
 
-    @Test fun freshInstallReachesPracticeBeforeAccountAndCanResumeOffline() {
+    @Test fun singleMicrophoneKeepsOneButtonAcrossPhases() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                val host = android.widget.LinearLayout(activity)
+                var starts = 0
+                lateinit var mic: MicrophoneControl
+                mic = MicrophoneControl(host, activity.voice, "Ask aloud") {
+                    starts++
+                    mic.update(VoiceInputPhase.PREPARING)
+                }
+                val button = mic.button
+                button.performClick()
+                assertFalse(button.isEnabled)
+                mic.update(VoiceInputPhase.LISTENING)
+                assertTrue(button.isEnabled)
+                assertEquals("Finish listening", button.contentDescription)
+                mic.update(VoiceInputPhase.PROCESSING)
+                assertFalse(button.isEnabled)
+                mic.update(null)
+                assertEquals("Ask aloud", button.contentDescription)
+                assertEquals(1, host.childCount)
+                assertTrue(host.getChildAt(0) === button)
+                assertEquals(1, starts)
+            }
+        }
+    }
+
+    @Test fun settingsCanReplayAndSkipWithoutTouchingRecords() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            val memory = Memory(newId(), Category.OBJECT, "Example umbrella", "In the hall",
+                emptyList(), null, System.currentTimeMillis())
+            scenario.onActivity {
+                it.store.finishSetup()
+                it.store.saveMemory(memory)
+                it.navigate(Screen.SETTINGS)
+            }
+            tap("How to use LifeAnchor")
+            verify("Practice 1 of 5")
+            tap("Skip tutorial")
+            scenario.onActivity {
+                assertFalse(it.isTutorialVisible)
+                assertEquals(memory, it.store.memories().single { saved -> saved.id == memory.id })
+            }
+        }
+    }
+
+    @Test fun familyEntryRetainsTheInvitationAcrossActivityRecreation() {
+        org.junit.Assume.assumeTrue(familyConnectionAvailable)
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity {
+                it.store.finishSetup()
+                it.navigate(Screen.CONNECTED)
+            }
+            verify("Start a family")
+            verify("Join a family")
+            tap("Start a family")
+            tap("Log in to continue")
+            scenario.recreate()
+            verify("Log in to continue starting your family.")
+            scenario.onActivity { it.navigate(Screen.CONNECTED) }
+            tap("Join a family")
+            verify("Scan a family invitation")
+            val code = "d".repeat(32)
+            scenario.onActivity { it.reviewFamilyInvitation(code) }
+            tap("Log in to continue")
+            scenario.recreate()
+            verify("Review the invitation after signing in.")
+            scenario.onActivity { assertEquals(code, it.pendingFamilyInvitation) }
+        }
+    }
+
+    @Test fun freshInstallOpensTheGuidedTourAndKeepsPracticePrivate() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             verify("Welcome to LifeAnchor")
             capture("welcome")
@@ -44,40 +115,38 @@ class StabilizationTest {
             verify("Welcome to LifeAnchor")
             tap("Get started")
             tap("Next")
-            tap("Start tutorial")
-            tap("Where are the example glasses?")
-            verify("From the example memory")
-            scenario.recreate()
-            verify("From the example memory")
-            tap("Listen")
-            verify("The glasses are on the table.")
-            capture("practice-answer")
-            tap("Next practice")
-            verify("When there’s no saved answer")
-            scenario.recreate()
-            verify("When there’s no saved answer")
-            tap("Keep this private")
-            verify("The example question stayed private.")
-            capture("practice-private")
-        }
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            verify("When there’s no saved answer")
-            verify("The example question stayed private.")
-            tap("Next practice")
-            tap("Next routine step")
-            verify("Step 2 of 2. Put on your shoes.")
-            scenario.recreate()
-            verify("Step 2 of 2. Put on your shoes.")
-            tap("Next practice")
-            tap("Try Home")
-            tap("Finish tutorial")
             verify("Add your name")
             tap("Open LifeAnchor")
-            verify("Ask a question")
+            verify("Practice 1 of 5")
+            val fields = UiSelector().className("android.widget.EditText")
+            device.findObject(fields.instance(0)).setText("Where are the example glasses?")
+            tap("Ask")
+            verify("From an example memory")
+            capture("practice-answer")
+            device.pressBack()
+            tap("Next")
+            verify("Practice 2 of 5")
+            scenario.recreate()
+            verify("Practice 2 of 5")
+            tap("Quick memory")
+            tap("Save practice memory")
+            verify("Practice complete. Your own memories haven’t changed.")
+            capture("practice-memory")
+            device.pressBack()
+            tap("Next")
+            verify("Practice 3 of 5")
+            tap("Next")
+            tap("Open example routine")
+            tap("Next routine step")
+            verify("Step 2 of 2. Put on your shoes.")
+            device.pressBack()
+            tap("Next")
+            tap("Family sharing")
+            verify("Practice Family sharing")
+            device.pressBack()
+            tap("Finish tutorial")
+            scenario.onActivity { assertFalse(it.isTutorialVisible) }
             capture("home")
-            tap("Type instead")
-            verify("Type your question")
-            capture("type-question")
             scenario.onActivity {
                 assertEquals(SetupStage.COMPLETE, it.store.setupStage)
                 assertTrue(it.store.memories().isEmpty())
@@ -85,11 +154,8 @@ class StabilizationTest {
                 assertTrue(it.store.questions().isEmpty())
                 assertTrue(it.store.routines().isEmpty())
             }
-            device.pressBack()
-            if (find("Type your question").exists()) device.pressBack()
             tap("Remember")
             tap("Add a memory")
-            val fields = UiSelector().className("android.widget.EditText")
             scenario.onActivity { activity ->
                 val editor = activity.content
                 val controls = (0 until editor.childCount).map(editor::getChildAt)
@@ -117,7 +183,6 @@ class StabilizationTest {
                 ))
             }
             tap("Home")
-            tap("Type instead")
             device.findObject(fields.instance(0)).setText("Did I have lunch today?")
             tap("Ask")
             verify("Trusted person’s reply")
