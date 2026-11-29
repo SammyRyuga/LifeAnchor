@@ -13,7 +13,7 @@ const staticFiles = new Map([
   ...['home', 'guide', 'account', 'rc4-home', 'rc4-guide', 'rc4-region', 'rc4-welcome', 'rc4-quick-memory',
     'rc4-voice-memory-draft', 'rc4-update-location', 'rc4-detailed-memory', 'rc4-agenda', 'rc4-natural-query',
     'rc4-answer-language', 'rc4-tutorial', 'rc4-optional-name', 'rc4-remember', 'rc4-phone-quick-memory',
-    'rc4-phone-routine'].map((name) => [
+    'rc4-phone-routine', 'rc4-phone-appointment'].map((name) => [
     `/screenshots/${name}.webp`, [`../site/screenshots/${name}.webp`, 'image/webp'],
   ]),
   ['/demo', ['public/index.html', 'text/html; charset=utf-8']],

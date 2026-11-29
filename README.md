@@ -47,7 +47,7 @@ Set up your answer language, regional preferences, and optional name. Try the tu
   <a href="site/screenshots/family-invitation-review.webp"><img src="site/screenshots/family-invitation-review.webp" width="148" alt="A trusted person reviews an invitation, its sender and expiry"></a>
 </p>
 
-The gallery uses genuine Android captures with fictional data. The invitation example comes from the earlier disposable connected-account walkthrough.
+The gallery uses genuine Android captures with fictional data. The invitation example comes from the earlier disposable connected-account walkthrough. [Spoken appointment draft from the OnePlus test](site/screenshots/rc4-phone-appointment.webp)
 
 ## Personal and caregiver assistance
 
