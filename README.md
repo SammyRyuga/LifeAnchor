@@ -29,7 +29,7 @@ Open [Ask](http://localhost:3000/demo) and [Reply](http://localhost:3000/reply) 
 | Find your glasses or check who Maya is | Ask aloud or type a familiar phrase, such as “Glasses where?” or “Maya who?” |
 | Remember where you left something | Open **Save a memory** on Home, speak or type the detail, and review it before saving. Remember also offers a detailed editor and previous locations. |
 | Check lunch or an appointment | Open **My day** or ask “What do I need to do today?” You can record activities and appointments directly from My day. |
-| Follow a familiar routine | Create steps in **Guide**, optionally record them in a familiar voice, and choose a daily reminder. Pause and return to the saved step. |
+| Follow a familiar routine | Create steps in **Guide**, optionally record them in a familiar voice, and choose a daily reminder. Say a clear command or use the pictured controls. Pause and return to the saved step. |
 | Ask someone for help | Explicitly share an unanswered question and look for their attributed reply. |
 
 Set up your answer language, regional preferences, and optional name. Try the tutorial or skip it and start using the app. English and Hindi speech availability depends on the Android device and its installed offline models and voices.

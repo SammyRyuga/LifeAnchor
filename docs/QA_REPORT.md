@@ -2,6 +2,14 @@
 
 ## RC 4
 
+### Revision 5 and routine voice commands
+
+- The revision 3 physical run recognized Next, Repeat, Say it again, Pause and Resume. The owner reported a confirmation prompt on revision 4 after saying “Next.” Revision 5 accepts exact commands without competing hypotheses even when the engine score alone would request review. Less explicit phrases and closely ranked competing commands still prompt for confirmation. The app uses one foreground capture per tap and cancels playback before opening the microphone. [Android speech result fields](https://developer.android.com/reference/android/speech/SpeechRecognizer#CONFIDENCE_SCORES)
+- All 39 JVM tests passed, including the new coverage for missing confidence, low-scored exact commands, same-command alternatives, competing commands and ambiguous phrases. QA lint reported zero errors and 88 warnings. The QA build package is `com.lifeanchor.app.qa`, version code 13008, with the existing QA certificate.
+- Android 16 passed the core and independent-assistance suites, both legacy profile fixtures, protected routine recording, the in-place migration fixture, and the visual checkpoints. The rendered review included ordinary editors, calendar and reminder panels, Family sharing and Plans. Home passed 20 width and font-scale combinations plus landscape. The 320 dp keyboard test passed at 200% with its own clean agenda fixture.
+- The revision 5 OnePlus retest accepted an exact “Next” at provider confidence 0.0. The owner confirmed that “Next or pause” left the routine on its original step. The phone posted the 18:30 IST test reminder at about 18:31:17 IST; its link opened the intended routine. ADB verified time changes, pausing, resuming and removing the test alarm.
+- The judge instructions ran from a fresh clone using isolated Compose volumes with an alternate localhost port. Chrome verified Plans, gallery, keyboard access, native 200% zoom, typed fallback, synthetic speech, explicit sharing, attribution and reply persistence. The four Node domain checks passed.
+
 ### Revision 3 review
 
 - The OnePlus on Android 16 ran the baseline QA candidate. The owner confirmed a spoken question, audible reply, and the spoken appointment draft. Physical and owner observations are recorded separately from emulator and synthetic tests in the [physical QA matrix](PHYSICAL_QA_RC4.md).
@@ -41,7 +49,7 @@
 
 ## Environment and evidence
 
-- Windows, Corretto 17.0.21.1, Android SDK Platform 36 and Android Build Tools 35.0.0 and 36.0.0. The Android wrapper selected Gradle 8.14.3. The project uses AGP 8.13.2 and Kotlin 2.3.0. Android runtime tests used isolated x86_64 emulator profiles with WSL KVM because Windows WHPX was disabled. No physical device appeared in ADB.
+- Windows, Corretto 17.0.21.1, Android SDK Platform 36 and Android Build Tools 35.0.0 and 36.0.0. The Android wrapper selected Gradle 8.14.3. The project uses AGP 8.13.2 and Kotlin 2.3.0. The earlier Android runtime tests used isolated x86_64 emulator profiles with WSL KVM because Windows WHPX was disabled. RC 4 also used the connected OnePlus described above.
 - Node.js 24.19.0, Chrome 158.0.8127.38, Docker Desktop Engine 29.8.2 and PostgreSQL 17. Chrome used synthetic English WAV audio and a fake microphone interface. The spoken audio was processed by the real Compose speech and playback services.
 - The published Android package passed `apksigner verify --verbose --print-certs` with signing schemes v2 and v3. It reports `com.lifeanchor.app`, versionName 1.2.5, versionCode 4, minSdk 26 and targetSdk 36. The SHA-256 matches GitHub’s release digest, `813d6b340ad56ad5bdf722295b801484cb0604518f32971e9d8db3aa3ef09f3b`. [Published 1.2.5 artifacts](https://github.com/SammyRyuga/LifeAnchor/releases/tag/v1.2.5)
 - The public product site returned HTTP 200. The local site screenshots use synthetic test data. The companion handoff includes before and after views at 390 px and 1440 px.
