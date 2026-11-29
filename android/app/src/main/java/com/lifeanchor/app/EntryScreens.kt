@@ -36,27 +36,13 @@ internal fun MainActivity.renderSetupLanguage() = with(content) {
     }
     action("Region and time", Tone.TEXT) { openRegionalPreferences() }
     gap(8)
-    action("Next", Tone.PRIMARY) { startTutorial(Screen.LOCAL_ROLE) }
-    backAndSkip(::navigateBack)
-}
-
-internal fun MainActivity.renderLocalRole() = with(content) {
-    setupHeading("Who is this for?", "Choose how you’ll use LifeAnchor on this phone.")
-    gap(12)
-    fun choose(role: ProfileRole) {
-        store.profileRole = role
-        store.setupStage = SetupStage.PROFILE
-        resumeLocalSpace()
-    }
-    action("For myself") { choose(ProfileRole.PERSONAL) }
-    action("I’m helping someone") { choose(ProfileRole.HELPER) }
+    action("Next", Tone.PRIMARY) { startTutorial(Screen.LOCAL_PROFILE) }
     backAndSkip(::navigateBack)
 }
 
 internal fun MainActivity.renderLocalProfile() = with(content) {
-    setupHeading("Set up this phone", "Your memories, day, and routines can stay on this phone.")
-    val label = if (store.profileRole == ProfileRole.HELPER) "Name of the person you help (optional)" else "Your name (optional)"
-    val name = field(label, initial = store.setupName)
+    setupHeading("Add your name", "You can leave this blank. Your memories, day, and routines stay on this phone.")
+    val name = field("Your name (optional)", initial = store.setupName)
     name.filters = arrayOf(InputFilter.LengthFilter(40))
     name.addTextChangedListener(object : TextWatcher {
         override fun beforeTextChanged(text: CharSequence?, start: Int, count: Int, after: Int) = Unit

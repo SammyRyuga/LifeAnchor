@@ -18,13 +18,13 @@ import java.time.format.FormatStyle
 fun MainActivity.renderGuideList() {
     content.eyebrow("Guide")
     content.heading("Your routines")
+    content.action("Create routine", Tone.PRIMARY) { navigate(Screen.LOCAL_ROUTINE) }
     val routines = store.routines()
     if (routines.isEmpty()) {
         content.card {
             illustration(R.drawable.illustration_routine, 70)
             copy("No routines have been saved yet.")
-            copy("Create a routine in Family space to use it here.")
-            action("Open Family space", Tone.TEXT) { navigate(Screen.FAMILY) }
+            copy("Create a routine to use it here.")
         }
         return
     }
@@ -44,6 +44,7 @@ fun MainActivity.renderGuideList() {
                 progress.paused || progress.index > 0 -> "Continue routine"
                 else -> "Open routine"
             }, Tone.PRIMARY) { navigate(Screen.GUIDE_DETAIL, routine.id) }
+            if (routine.recordedByYou) action("Edit ${routine.name}", Tone.TEXT) { navigate(Screen.LOCAL_ROUTINE, routine.id) }
         }
     }
 }
@@ -96,7 +97,7 @@ fun MainActivity.renderGuideDetail(id: String?, speakStep: Boolean = false) {
                 eyebrow("Step ${progress.index + 1} of $total")
                 heading(step.words).minLines = 2
                 val audio = store.audio(step.audio)
-                if (audio != null) copy("Recording from ${routine.author}")
+                if (audio != null) copy(if (routine.recordedByYou) "Your recording" else "Recording from ${routine.author}")
                 val announcement = status()
                 fun readStep() {
                     voice.cancelPendingPermission()
@@ -118,7 +119,7 @@ fun MainActivity.renderGuideDetail(id: String?, speakStep: Boolean = false) {
             }
         }
     }
-    content.copy("Saved by ${routine.author} · ${regionalTimestamp(routine.recordedAt)}")
+    content.copy("${if (routine.recordedByYou) "Saved by you" else "Saved by ${routine.author}"} · ${regionalTimestamp(routine.recordedAt)}")
     routineReminder(routine)
 }
 
@@ -272,25 +273,31 @@ fun MainActivity.renderFamilyGuides() {
     content.eyebrow("Family space")
     content.heading("Teach a routine")
     content.copy("Save short steps someone can follow at their own pace.")
-    content.action("Create routine", Tone.PRIMARY) { showGuideEditor(null) }
-    val routines = store.routines()
+    content.action("Create routine", Tone.PRIMARY) { showGuideEditor(null, Screen.FAMILY_GUIDES) }
+    val routines = store.routines().filterNot { it.recordedByYou }
     if (routines.isEmpty()) content.copy("Your saved routines will appear here.")
     for (routine in routines) {
         content.card {
             heading(routine.name)
             copy("${routine.steps.size} steps · saved by ${routine.author} · ${regionalTimestamp(routine.recordedAt)}")
-            action("Edit ${routine.name}") { showGuideEditor(routine) }
+            action("Edit ${routine.name}") { showGuideEditor(routine, Screen.FAMILY_GUIDES) }
             routineReminder(routine, this, family = true)
         }
     }
 }
 
-private fun MainActivity.showGuideEditor(routine: Routine?) {
+internal fun MainActivity.renderPersonalRoutine(id: String?) {
+    val routine = id?.let { key -> store.routines().singleOrNull { it.id == key && it.recordedByYou } }
+    if (id != null && routine == null) navigate(Screen.GUIDE_LIST) else showGuideEditor(routine, Screen.GUIDE_LIST)
+}
+
+private fun MainActivity.showGuideEditor(routine: Routine?, destination: Screen) {
+    if (!canEditRecord(destination, routine?.recordedByYou)) return
     val host = content
     host.removeAllViews()
     val editor = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
     host.addView(editor, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-    GuideEditor(this, editor, routine).render()
+    GuideEditor(this, editor, routine, destination).render()
 }
 
 private class StepDraft(
@@ -304,6 +311,7 @@ private class GuideEditor(
     private val activity: MainActivity,
     private val view: LinearLayout,
     private val original: Routine?,
+    private val destination: Screen,
 ) {
     private val store = activity.store
     private val voice = activity.voice
@@ -312,7 +320,7 @@ private class GuideEditor(
     private var disposed = false
 
     fun render() = with(view) {
-        eyebrow("Family space")
+        eyebrow(if (destination.isFamily) "Family space" else "Guide")
         heading(if (original == null) "Create a routine" else "Edit routine")
         copy("Review each step before saving. Each step is shown separately.")
         val name = field("Routine name", "For example, Get ready", original?.name.orEmpty())
@@ -370,16 +378,18 @@ private class GuideEditor(
         action("Save routine", Tone.PRIMARY) {
             save(name.text.toString().trim(), aliases.text.toString(), consent.isChecked, announcement)
         }
-        action("Cancel editing", Tone.TEXT) { activity.navigate(Screen.FAMILY_GUIDES) }
+        action("Cancel editing", Tone.TEXT) { activity.navigate(destination) }
         if (original != null) action("Delete routine", Tone.TEXT) {
             activity.confirmAction(
                 "Delete this routine?", "The steps and saved recordings will be removed from this phone.",
                 "Delete routine", "Keep routine",
             ) {
+                if (disposed || activity.store !== store ||
+                    !activity.canEditRecord(destination, original.recordedByYou)) return@confirmAction
                 try {
                     store.delete("routine", original.id)
                     original.steps.forEach { store.removeAudio(it.audio) }
-                    activity.navigate(Screen.FAMILY_GUIDES)
+                    activity.navigate(destination)
                 } catch (_: Exception) {
                     activity.showError("Couldn’t delete the routine.")
                 }
@@ -516,7 +526,7 @@ private class GuideEditor(
         val names = (aliases + name).map(::normalized)
         val others = store.routines().filter { it.id != original?.id }
         val problem = when {
-            !activity.familyUnlocked -> "Unlock the family space before saving."
+            !activity.canEditRecord(destination, original?.recordedByYou) -> "This routine can’t be edited here."
             voice.captureBusy -> "Finish the current microphone action before saving."
             normalized(name).isBlank() || name.length > 100 -> "Give the routine a name of 100 characters or fewer."
             isMedication(name) || aliases.any(::isMedication) || drafts.any { isMedication(it.words) } ->
@@ -549,6 +559,7 @@ private class GuideEditor(
     }
 
     private fun persist(name: String, aliases: List<String>, previousProgress: Progress?, announcement: TextView) {
+        if (disposed || activity.store !== store || !activity.canEditRecord(destination, original?.recordedByYou)) return
         val createdAudio = mutableListOf<String>()
         val id = original?.id ?: newId()
         val routine: Routine
@@ -558,7 +569,7 @@ private class GuideEditor(
                 val audio = step.draftFile?.let { store.saveAudio(it).also(createdAudio::add) } ?: step.originalAudio
                 RoutineStep(step.words.trim(), audio)
             }
-            routine = Routine(id, name, aliases, steps, System.currentTimeMillis())
+            routine = Routine(id, name, aliases, steps, System.currentTimeMillis(), recordedByYou = !destination.isFamily)
             if (previousProgress != null) {
                 store.saveProgress(Progress(id, 0, false))
                 progressReset = true
@@ -574,7 +585,7 @@ private class GuideEditor(
         for (oldAudio in original?.steps.orEmpty().mapNotNull { it.audio }) {
             if (oldAudio !in savedAudio) store.removeAudio(oldAudio)
         }
-        activity.navigate(Screen.FAMILY_GUIDES)
+        activity.navigate(if (destination.isFamily) destination else Screen.GUIDE_DETAIL, routine.id)
     }
 
     companion object { private const val MAX_STEPS = 12 }

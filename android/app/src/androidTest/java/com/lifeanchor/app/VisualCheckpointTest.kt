@@ -49,8 +49,8 @@ class VisualCheckpointTest {
             capture("07-find-home")
             tap("Home", "Try Home")
             tap("Finish tutorial")
-            capture("08-personal-helper-role")
-            tap("I use LifeAnchor", "For myself")
+            assertTrue(device.findObject(UiSelector().text("Add your name")).waitForExists(5_000))
+            capture("08-optional-name")
             tap("Open LifeAnchor")
             capture("09-home")
         }

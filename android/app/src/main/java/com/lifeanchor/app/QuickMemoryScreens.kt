@@ -1,6 +1,7 @@
 package com.lifeanchor.app
 
 internal fun MainActivity.renderQuickMemory(destination: Screen = Screen.REMEMBER, preferVoice: Boolean = false) {
+    if (!canEditRecord(destination)) return
     content.removeAllViews()
     with(content) {
         heading("Remember something")
@@ -18,6 +19,7 @@ internal fun MainActivity.renderQuickMemory(destination: Screen = Screen.REMEMBE
 }
 
 internal fun MainActivity.reviewQuickMemory(draft: MemoryDraft, destination: Screen, transcript: String? = null) {
+    if (!canEditRecord(destination)) return
     content.removeAllViews()
     with(content) {
         heading(if (transcript == null) "Add a quick memory" else "Check your memory")
@@ -31,9 +33,9 @@ internal fun MainActivity.reviewQuickMemory(draft: MemoryDraft, destination: Scr
             val answer = detail.text.toString().trim()
             if (title.isBlank() || answer.isBlank() || isMedication("$title $answer")) {
                 feedback.text = "Enter a name and an everyday answer."
-            } else saveFamilyChange(feedback, destination) {
+            } else saveLocalChange(feedback, destination) {
                 store.saveMemory(Memory(newId(), draft.category ?: Category.OBJECT, title, answer, emptyList(),
-                    null, System.currentTimeMillis(), recordedByYou = destination == Screen.REMEMBER,
+                    null, System.currentTimeMillis(), recordedByYou = !destination.isFamily,
                     locationKnown = draft.category == Category.OBJECT && answer == draft.detail))
             }
         }
@@ -45,6 +47,7 @@ internal fun MainActivity.reviewQuickMemory(draft: MemoryDraft, destination: Scr
 }
 
 internal fun MainActivity.renderLocationUpdate(previous: Memory, proposal: String, destination: Screen) {
+    if (!canEditRecord(destination, previous.recordedByYou)) return
     content.removeAllViews()
     with(content) {
         heading("Update location")
@@ -64,12 +67,14 @@ internal fun MainActivity.renderLocationUpdate(previous: Memory, proposal: Strin
         action("Save location", Tone.PRIMARY) {
             val words = location.text.toString().trim()
             if (words.isBlank() || isMedication(words)) feedback.text = "Enter an everyday location."
-            else saveFamilyChange(feedback, destination) { store.updateLocation(previous, words, !destination.isFamily) }
+            else saveLocalChange(feedback, destination, previous.recordedByYou) {
+                store.updateLocation(previous, words, previous.recordedByYou)
+            }
         }
         if (!previous.locationOutdated) action("Mark location outdated", Tone.TEXT) {
             confirmAction("Mark this location outdated?", "The old location stays in this record until you have a new one.",
                 "Mark outdated", "Keep location") {
-                saveFamilyChange(feedback, destination) { store.markLocationOutdated(previous) }
+                saveLocalChange(feedback, destination, previous.recordedByYou) { store.markLocationOutdated(previous) }
             }
         }
         action("Cancel", Tone.TEXT) { navigate(destination) }

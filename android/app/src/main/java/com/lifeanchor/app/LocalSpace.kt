@@ -4,8 +4,7 @@ import android.content.Context
 import java.security.MessageDigest
 import java.util.UUID
 
-internal enum class SetupStage { WELCOME, LANGUAGE, TUTORIAL, ROLE, PROFILE, COMPLETE }
-internal enum class ProfileRole { PERSONAL, HELPER }
+internal enum class SetupStage { WELCOME, LANGUAGE, TUTORIAL, PROFILE, COMPLETE }
 
 internal fun accountSpace(endpoint: String, userId: String): String {
     val uuid = UUID.fromString(userId).toString()

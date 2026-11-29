@@ -7,8 +7,8 @@ import android.widget.TextView
 internal fun MainActivity.spokenAnswer(answer: Answer): String {
     val source = answer.source ?: return answer.message
     val attribution = if (speechLanguage(null, answer.message, store.language) == Language.HINDI) {
-        "${source.name} ने ${regionalTimestamp(source.at)} को दर्ज किया।"
-    } else if (source.name == "You") {
+        "${if (source.kind == SourceKind.PERSONAL_RECORD) "आपने" else "${source.name} ने"} ${regionalTimestamp(source.at)} को दर्ज किया।"
+    } else if (source.kind == SourceKind.PERSONAL_RECORD) {
         "You recorded this on ${regionalTimestamp(source.at)}."
     } else {
         "Recorded by ${source.name} on ${regionalTimestamp(source.at)}."

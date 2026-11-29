@@ -249,7 +249,7 @@ fun MainActivity.renderHome() {
         val role = cloud.role
         val proposal = proposeMemory(question)
         val editRequested = Regex("(?i)^(?:i (?:kept|left|put|moved) my |my .+ (?:is|are) now )").containsMatchIn(question)
-        if (editRequested && proposal.category == Category.OBJECT && store.profileRole == ProfileRole.PERSONAL && cloud.role != CloudRole.PRIYA) {
+        if (editRequested && proposal.category == Category.OBJECT) {
             val matches = memoryCandidates(AssistanceIntent.Memory(normalized(proposal.name).objectName(), Category.OBJECT),
                 store.memories()).filter { it.recordedByYou }
             if (matches.size == 1) {
@@ -341,7 +341,7 @@ fun MainActivity.renderHome() {
                 }
                 answer.memoryId?.let { id ->
                     val record = store.memories().singleOrNull { it.id == id && it.category == Category.OBJECT && it.recordedByYou }
-                    if (record != null && store.profileRole == ProfileRole.PERSONAL && cloud.role != CloudRole.PRIYA) {
+                    if (record != null) {
                         action("Update location") { renderLocationUpdate(record, "", Screen.HOME) }
                     }
                 }
@@ -350,7 +350,7 @@ fun MainActivity.renderHome() {
                 }
                 val source = answer.source
                 if (source != null) {
-                    val attribution = if (source.kind == SourceKind.PERSONAL_MEMORY) words("Recorded by you", "आपने दर्ज किया")
+                    val attribution = if (source.kind == SourceKind.PERSONAL_RECORD) words("Recorded by you", "आपने दर्ज किया")
                         else words("Reported by ${source.name}", "${source.name} ने दर्ज किया")
                     recordNote(attribution, recordedTime(source.at))
                 }
@@ -418,6 +418,7 @@ fun MainActivity.renderHome() {
         refreshReceipt()
     }
 
+    host.action(words("Save a memory", "याद सहेजें")) { navigate(Screen.QUICK_MEMORY) }
     host.gap(16)
     host.eyebrow(words("Try a question", "एक सवाल आज़माएँ"))
     val day = words("What’s on today?", "आज क्या है?")
@@ -429,10 +430,6 @@ fun MainActivity.renderHome() {
         host.action(words("Shared questions", "साझा सवाल")) { navigate(Screen.SHARED_LUNCH) }
     } else {
         host.action(words("Questions shared on this phone", "इस फ़ोन पर साझा किए गए सवाल")) { navigate(Screen.QUESTIONS) }
-        if (store.profileRole == ProfileRole.HELPER) {
-            host.action("Add records on this phone") { navigate(Screen.FAMILY) }
-            host.action("Set up Family sharing", Tone.TEXT) { navigate(Screen.CONNECTED) }
-        }
     }
     host.action(words("How to use LifeAnchor", "लाइफ एंकर कैसे इस्तेमाल करें"), Tone.TEXT) {
         startTutorial(Screen.HOME)
@@ -488,20 +485,14 @@ fun MainActivity.renderRemember() {
     host.eyebrow(displayName)
     host.heading(words("Remember", "यादें"))
     host.copy(words("Find saved details about people, places, and things.", "लोगों, जगहों और चीज़ों की सहेजी गई जानकारी देखें।"))
-    val canAddPersonalMemory = store.profileRole == ProfileRole.PERSONAL && cloud.role != CloudRole.PRIYA
-    if (canAddPersonalMemory) {
-        host.action("Quick memory", Tone.PRIMARY) { renderQuickMemory() }
-        host.action(words("Add a memory", "याद जोड़ें"), Tone.TEXT) { navigate(Screen.LOCAL_MEMORY) }
-    }
+    host.action("Quick memory", Tone.PRIMARY) { navigate(Screen.QUICK_MEMORY) }
+    host.action(words("Add a memory", "याद जोड़ें")) { navigate(Screen.LOCAL_MEMORY) }
     val memories = store.memories()
     if (memories.isEmpty()) {
         host.gap()
         host.card {
             illustration(R.drawable.illustration_notes, 66)
             copy(words("No memories have been saved yet.", "अभी कोई याद सहेजी नहीं गई है।"))
-            if (!canAddPersonalMemory) action(words("Open Family space", "परिवार अनुभाग खोलें"), Tone.TEXT) {
-                navigate(Screen.FAMILY)
-            }
         }
         return
     }
@@ -541,9 +532,6 @@ fun MainActivity.renderRemember() {
                     when {
                         current.isEmpty() && group.any { it.locationOutdated } -> {
                             copy("The location was marked outdated.")
-                            if (canAddPersonalMemory && latest.recordedByYou) {
-                                action("Update location") { renderLocationUpdate(latest, "", Screen.REMEMBER) }
-                            }
                         }
                         current.isEmpty() -> copy(words("This record has expired.", "यह रिकॉर्ड पुराना हो गया है।"))
                         conflicting -> copy(words("There are conflicting records. You can ask for clarification.", "इस बारे में अलग-अलग जानकारी दर्ज है। पुष्टि के लिए पूछें।"))
@@ -554,11 +542,16 @@ fun MainActivity.renderRemember() {
                                 else words("Reported by ${latest.author}", "${latest.author} ने दर्ज किया"))
                             copy(recordedTime(latest.recordedAt))
                             listenControl(words("Listen", "सुनें"), playbackStatus) {
-                                spokenAnswer(Answer(latest.detail, Source(latest.author, latest.recordedAt)))
+                                spokenAnswer(memoryAnswer(latest, location = false, store.language))
                             }
-                            if (canAddPersonalMemory && latest.category == Category.OBJECT && latest.recordedByYou) {
-                                action("Update location") { renderLocationUpdate(latest, "", Screen.REMEMBER) }
-                            }
+                        }
+                    }
+                    group.filter { it.recordedByYou }.forEach { own ->
+                        action(if (group.size == 1) "Edit memory" else "Edit your memory · ${regionalTimestamp(own.recordedAt)}") {
+                            navigate(Screen.LOCAL_MEMORY, own.id)
+                        }
+                        if (own.category == Category.OBJECT) action("Update location") {
+                            renderLocationUpdate(own, "", Screen.REMEMBER)
                         }
                     }
                 }
@@ -588,6 +581,7 @@ fun MainActivity.renderDay(selection: String? = null) {
         action(words("Choose a date", "तारीख चुनें"), Tone.BLUE) {
             chooseDate(date, store.language) { navigate(Screen.DAY, it.toString()) }
         }
+        action(words("Record an activity", "गतिविधि दर्ज करें")) { navigate(Screen.LOCAL_ACTIVITY) }
         if (!isToday) action(words("Back to today", "आज पर लौटें"), Tone.TEXT) { navigate(Screen.DAY) }
     }
     val time = openedAt.toLocalTime()
@@ -630,7 +624,8 @@ private fun MainActivity.renderDayEvent(event: DayEvent, conflicting: Boolean) {
         val localTime = displayTime(event.time)
         val date = displayDate(LocalDate.parse(event.day))
         copy("$date · $localTime")
-        eyebrow(words("Reported by ${event.author}", "${event.author} ने दर्ज किया"))
+        eyebrow(if (event.recordedByYou) words("Recorded by you", "आपने दर्ज किया")
+            else words("Reported by ${event.author}", "${event.author} ने दर्ज किया"))
         copy(recordedTime(event.recordedAt))
     }
 }

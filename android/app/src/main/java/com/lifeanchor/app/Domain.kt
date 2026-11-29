@@ -44,11 +44,12 @@ data class Memory(
 data class DayEvent(
     val id: String, val type: EventType, val title: String, val day: String, val time: String,
     val recordedAt: Long, val author: String = "Trusted person", val zone: String = "Asia/Kolkata",
+    val recordedByYou: Boolean = false,
 )
 data class RoutineStep(val words: String, val audio: String? = null)
 data class Routine(
     val id: String, val name: String, val aliases: List<String>, val steps: List<RoutineStep>,
-    val recordedAt: Long, val author: String = "Trusted person",
+    val recordedAt: Long, val author: String = "Trusted person", val recordedByYou: Boolean = false,
 )
 data class Progress(val routineId: String, val index: Int, val paused: Boolean)
 internal data class AgendaReminder(val title: String, val time: LocalTime, val day: LocalDate)
@@ -83,7 +84,7 @@ data class Question(
     val reply: String? = null, val replyAt: Long? = null, val author: String = "Trusted person",
     val lunchTime: String? = null, val unconfirmed: Boolean = false,
 )
-enum class SourceKind { SAVED_RECORD, PERSONAL_MEMORY, TRUSTED_REPLY }
+enum class SourceKind { SAVED_RECORD, PERSONAL_RECORD, TRUSTED_REPLY }
 data class Source(val name: String, val at: Long, val kind: SourceKind = SourceKind.SAVED_RECORD)
 data class Answer(
     val message: String, val source: Source? = null, val shareKey: String? = null,
@@ -193,7 +194,7 @@ internal fun dayOverview(
             add(words("Open My day for the full list.", "पूरी सूची के लिए मेरा दिन खोलें।"))
         }
     }
-    val source = savedToday.singleOrNull()?.let { Source(it.author, it.recordedAt) }
+    val source = savedToday.singleOrNull()?.source()
     return Answer(preview.joinToString("\n\n"), source, agendaDay = day)
 }
 
@@ -220,7 +221,7 @@ internal fun answerQuestion(
     if (q in setOf("when did i record that", "when was that saved")) {
         return if (recentMemory == null) Answer(choose("Which record do you mean?", "आप किस रिकॉर्ड की बात कर रहे हैं?"))
         else Answer(choose("Here’s when it was recorded.", "यह जानकारी इस समय दर्ज की गई थी।"),
-            Source(recentMemory.author, recentMemory.recordedAt))
+            recentMemory.source())
     }
     val date = today.toString()
     val minute = now.withSecond(0).withNano(0)
@@ -283,9 +284,9 @@ internal fun answerQuestion(
         )
         val event = matches.maxByOrNull { it.recordedAt }
         if (event != null) return Answer(choose(
-            "${event.author} recorded that you had $mealName at ${timeLabel(event.time, use24Hour = use24Hour)}.",
-            "${event.author} ने दर्ज किया कि आपने ${timeLabel(event.time, language, use24Hour)} बजे $hindiMeal लिया।",
-        ), Source(event.author, event.recordedAt))
+            "${if (event.recordedByYou) "You" else event.author} recorded that you had $mealName at ${timeLabel(event.time, use24Hour = use24Hour)}.",
+            "${if (event.recordedByYou) "आपने" else "${event.author} ने"} दर्ज किया कि आपने ${timeLabel(event.time, language, use24Hour)} बजे $hindiMeal लिया।",
+        ), event.source())
         return unknown(key, "I don’t have a $mealName record for today.",
             "आज के $hindiMeal का कोई रिकॉर्ड नहीं है।")
     }
@@ -311,7 +312,7 @@ internal fun answerQuestion(
         val remaining = if (!nextOnly && candidates.size > shown.size) {
             choose(" Open My day for the full list.", " पूरी सूची के लिए मेरा दिन खोलें।")
         } else ""
-        return Answer(description + remaining, shown.singleOrNull()?.let { Source(it.author, it.recordedAt) })
+        return Answer(description + remaining, shown.singleOrNull()?.source())
     }
 
     val memoryIntent = when {
@@ -357,14 +358,19 @@ internal fun answerQuestion(
 }
 
 internal fun memoryAnswer(memory: Memory, location: Boolean, language: Language): Answer {
-    val kind = if (memory.recordedByYou) SourceKind.PERSONAL_MEMORY else SourceKind.SAVED_RECORD
     val detail = when {
         !location || !memory.hasLocation() -> memory.detail
         language == Language.HINDI -> "${memory.name} की आखिरी दर्ज जगह: ${memory.detail}"
         else -> "Last recorded location for ${memory.name}: ${memory.detail}"
     }
-    return Answer(detail, Source(memory.author, memory.recordedAt, kind), memoryId = memory.id)
+    return Answer(detail, memory.source(), memoryId = memory.id)
 }
+
+private fun Memory.source(): Source =
+    Source(author, recordedAt, if (recordedByYou) SourceKind.PERSONAL_RECORD else SourceKind.SAVED_RECORD)
+
+private fun DayEvent.source(): Source =
+    Source(author, recordedAt, if (recordedByYou) SourceKind.PERSONAL_RECORD else SourceKind.SAVED_RECORD)
 
 internal fun Memory.hasLocation(): Boolean =
     category == Category.OBJECT && (locationKnown ||

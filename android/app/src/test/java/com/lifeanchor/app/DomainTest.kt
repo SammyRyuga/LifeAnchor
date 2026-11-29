@@ -47,7 +47,7 @@ class DomainTest {
         val memory = glasses.copy(name = "Café", aliases = emptyList(), author = "You", recordedByYou = true)
         val answer = query("Where is Cafe\u0301?", memories = listOf(memory))
         assertTrue(answer.message.contains(memory.detail))
-        assertEquals(Source("You", 1L, SourceKind.PERSONAL_MEMORY), answer.source)
+        assertEquals(Source("You", 1L, SourceKind.PERSONAL_RECORD), answer.source)
     }
 
     @Test fun expiredAndContradictoryMemoriesNeedConfirmation() {

@@ -71,7 +71,7 @@ class StabilizationTest {
             tap("Next practice")
             tap("Try Home")
             tap("Finish tutorial")
-            tap("For myself")
+            verify("Add your name")
             tap("Open LifeAnchor")
             verify("Ask a question")
             capture("home")

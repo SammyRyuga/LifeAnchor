@@ -32,14 +32,14 @@ internal const val FAMILY_INVITE_SIGN_IN = "family-invite"
 private const val NOTIFICATION_PERMISSION = 719
 
 enum class Screen {
-    HOME, REMEMBER, LOCAL_MEMORY, DAY, GUIDE_LIST, GUIDE_DETAIL, QUESTIONS,
+    HOME, REMEMBER, QUICK_MEMORY, LOCAL_MEMORY, DAY, LOCAL_ACTIVITY, GUIDE_LIST, GUIDE_DETAIL, LOCAL_ROUTINE, QUESTIONS,
     FAMILY, FAMILY_LOCK, FAMILY_MEMORY, FAMILY_EVENTS, FAMILY_GUIDES, FAMILY_INBOX, CONNECTED, SHARED_LUNCH,
-    WELCOME, LANGUAGE, LOCAL_ROLE, LOCAL_PROFILE, SIGN_IN, SIGN_UP,
+    WELCOME, LANGUAGE, LOCAL_PROFILE, SIGN_IN, SIGN_UP,
     PROFILE, SETTINGS, ABOUT, HOUSEHOLD, TUTORIAL, PLANS_PREVIEW;
 
     val isFamily: Boolean get() = name.startsWith("FAMILY")
     val isAccountEntry: Boolean get() = this == SIGN_IN || this == SIGN_UP
-    val isSetup: Boolean get() = this in setOf(WELCOME, LANGUAGE, LOCAL_ROLE, LOCAL_PROFILE)
+    val isSetup: Boolean get() = this in setOf(WELCOME, LANGUAGE, LOCAL_PROFILE)
     val isEntry: Boolean get() = isSetup || isAccountEntry || this == TUTORIAL
 }
 
@@ -81,12 +81,14 @@ class MainActivity : Activity() {
             window.navigationBarColor = Color.TRANSPARENT
         }
         val state = savedInstanceState?.takeIf { it.getString("local-space") == store.space.id }
-        val restored = state?.getString("screen")?.let { Screen.valueOf(it) }
+        val restored = state?.getString("screen")?.let(::restoreScreen)
         pendingFamilyInvitation = state?.getString("pending-family-invitation")
         state?.getString("tutorial-destination")?.let {
             val savedActions = state.getStringArrayList("tutorial-actions").orEmpty()
-            tutorial = TutorialSession(Screen.valueOf(it), state.getInt("tutorial-step", -1),
-                PracticeAction.entries.filterTo(mutableSetOf()) { action -> action.name in savedActions })
+            restoreScreen(it)?.let { destination ->
+                tutorial = TutorialSession(destination, state.getInt("tutorial-step", -1),
+                    PracticeAction.entries.filterTo(mutableSetOf()) { action -> action.name in savedActions })
+            }
         }
         if (restored != null && (restored != Screen.TUTORIAL || tutorial != null)) {
             navigate(restored, state.getString("screenId"))
@@ -101,6 +103,9 @@ class MainActivity : Activity() {
         if (openCurrentStore()) resumeLocalSpace()
         if (openNotification(intent)) setIntent(intent)
     }
+
+    private fun restoreScreen(name: String): Screen? =
+        if (name == "LOCAL_ROLE") Screen.LOCAL_PROFILE else Screen.entries.firstOrNull { it.name == name }
 
     private fun openNotification(intent: Intent?): Boolean {
         if (store.setupStage != SetupStage.COMPLETE && cloud.localAccountSpace == null) return false
@@ -146,10 +151,9 @@ class MainActivity : Activity() {
                 SetupStage.WELCOME -> navigate(Screen.WELCOME)
                 SetupStage.LANGUAGE -> navigate(Screen.LANGUAGE)
                 SetupStage.TUTORIAL -> {
-                    tutorial = TutorialSession(Screen.LOCAL_ROLE, store.setupPractice, store.setupPracticeActions)
+                    tutorial = TutorialSession(Screen.LOCAL_PROFILE, store.setupPractice, store.setupPracticeActions)
                     navigate(Screen.TUTORIAL)
                 }
-                SetupStage.ROLE -> navigate(Screen.LOCAL_ROLE)
                 SetupStage.PROFILE -> navigate(Screen.LOCAL_PROFILE)
                 SetupStage.COMPLETE -> navigate(Screen.HOME)
             }
@@ -158,7 +162,7 @@ class MainActivity : Activity() {
 
     fun startTutorial(destination: Screen) {
         tutorial = TutorialSession(destination, -1)
-        if (destination == Screen.LOCAL_ROLE) {
+        if (destination == Screen.LOCAL_PROFILE) {
             store.setupPractice = -1
             store.setupPracticeActions = emptySet()
             store.setupStage = SetupStage.TUTORIAL
@@ -170,21 +174,21 @@ class MainActivity : Activity() {
         val session = tutorial ?: return
         if (step < -1) {
             tutorial = null
-            if (session.destination == Screen.LOCAL_ROLE) {
+            if (session.destination == Screen.LOCAL_PROFILE) {
                 store.setupStage = SetupStage.LANGUAGE
                 navigate(Screen.LANGUAGE)
             } else navigate(session.destination)
             return
         }
         tutorial = session.copy(step = step)
-        if (session.destination == Screen.LOCAL_ROLE) store.setupPractice = step
+        if (session.destination == Screen.LOCAL_PROFILE) store.setupPractice = step
         navigate(Screen.TUTORIAL)
     }
 
     internal fun finishTutorial() {
         val completed = tutorial ?: return
         tutorial = null
-        if (completed.destination == Screen.LOCAL_ROLE) store.setupStage = SetupStage.ROLE
+        if (completed.destination == Screen.LOCAL_PROFILE) store.setupStage = SetupStage.PROFILE
         navigate(completed.destination)
     }
 
@@ -196,7 +200,7 @@ class MainActivity : Activity() {
             else -> session.actions + action
         }
         tutorial = session.copy(actions = actions)
-        if (session.destination == Screen.LOCAL_ROLE) store.setupPracticeActions = actions
+        if (session.destination == Screen.LOCAL_PROFILE) store.setupPracticeActions = actions
     }
 
     fun showError(message: String) {
@@ -271,22 +275,27 @@ class MainActivity : Activity() {
         when (current) {
             Screen.HOME -> renderHome()
             Screen.REMEMBER -> renderRemember()
-            Screen.LOCAL_MEMORY -> renderMemoryEditor(null, Screen.REMEMBER)
+            Screen.QUICK_MEMORY -> renderQuickMemory()
+            Screen.LOCAL_MEMORY -> {
+                val memory = id?.let { key -> store.memories().singleOrNull { it.id == key && it.recordedByYou } }
+                if (id != null && memory == null) navigate(Screen.REMEMBER) else renderMemoryEditor(memory, Screen.REMEMBER)
+            }
             Screen.DAY -> renderDay(id)
+            Screen.LOCAL_ACTIVITY -> renderActivityLog(Screen.DAY)
             Screen.GUIDE_LIST -> renderGuideList()
             Screen.GUIDE_DETAIL -> renderGuideDetail(id, speakGuideStep)
+            Screen.LOCAL_ROUTINE -> renderPersonalRoutine(id)
             Screen.QUESTIONS -> renderQuestions()
             Screen.FAMILY -> renderFamily()
             Screen.FAMILY_LOCK -> renderFamilyLock()
             Screen.FAMILY_MEMORY -> renderFamilyMemories()
-            Screen.FAMILY_EVENTS -> renderFamilyEvents()
+            Screen.FAMILY_EVENTS -> renderActivityLog(Screen.FAMILY_EVENTS)
             Screen.FAMILY_GUIDES -> renderFamilyGuides()
             Screen.FAMILY_INBOX -> renderFamilyInbox()
             Screen.CONNECTED -> renderConnectedSharing()
             Screen.SHARED_LUNCH -> renderSharedQuestions()
             Screen.WELCOME -> renderWelcome()
             Screen.LANGUAGE -> renderSetupLanguage()
-            Screen.LOCAL_ROLE -> renderLocalRole()
             Screen.LOCAL_PROFILE -> renderLocalProfile()
             Screen.SIGN_IN -> renderSignIn(fromWelcome = id == "welcome", fromInvitation = id == FAMILY_INVITE_SIGN_IN)
             Screen.SIGN_UP -> renderSignUp(fromWelcome = id == "welcome", fromInvitation = id == FAMILY_INVITE_SIGN_IN)
@@ -405,8 +414,9 @@ class MainActivity : Activity() {
         val largeLabels = config.fontScale > 1.3f
         val columns = if (largeLabels && config.screenWidthDp < 430) 2 else 4
         val active = when (current) {
-            Screen.GUIDE_DETAIL -> Screen.GUIDE_LIST
-            Screen.LOCAL_MEMORY -> Screen.REMEMBER
+            Screen.GUIDE_DETAIL, Screen.LOCAL_ROUTINE -> Screen.GUIDE_LIST
+            Screen.LOCAL_MEMORY, Screen.QUICK_MEMORY -> Screen.REMEMBER
+            Screen.LOCAL_ACTIVITY -> Screen.DAY
             else -> current
         }
         val destinations = listOf(Screen.HOME to "Home", Screen.REMEMBER to "Remember", Screen.DAY to "My day", Screen.GUIDE_LIST to "Guide")
@@ -472,21 +482,18 @@ class MainActivity : Activity() {
                 store.setupStage = SetupStage.WELCOME
                 resumeLocalSpace()
             }
-            Screen.LOCAL_ROLE -> {
-                store.setupStage = SetupStage.TUTORIAL
-                resumeLocalSpace()
-            }
             Screen.LOCAL_PROFILE -> {
-                store.setupStage = SetupStage.ROLE
+                store.setupStage = SetupStage.TUTORIAL
                 resumeLocalSpace()
             }
             Screen.SIGN_IN -> if (currentId == "welcome") openWelcomeSetup() else navigate(Screen.CONNECTED)
             Screen.SIGN_UP -> if (currentId == "welcome") openWelcomeSetup()
                 else navigate(Screen.SIGN_IN, currentId)
             Screen.TUTORIAL -> moveTutorial((tutorial?.step ?: -1) - 1)
-            Screen.LOCAL_MEMORY -> navigate(Screen.REMEMBER)
+            Screen.LOCAL_MEMORY, Screen.QUICK_MEMORY -> navigate(Screen.REMEMBER)
+            Screen.LOCAL_ACTIVITY -> navigate(Screen.DAY)
             Screen.SETTINGS, Screen.ABOUT, Screen.CONNECTED, Screen.PLANS_PREVIEW -> navigate(Screen.PROFILE)
-            Screen.GUIDE_DETAIL -> navigate(Screen.GUIDE_LIST)
+            Screen.GUIDE_DETAIL, Screen.LOCAL_ROUTINE -> navigate(Screen.GUIDE_LIST)
             Screen.FAMILY, Screen.FAMILY_LOCK -> navigate(Screen.HOME)
             Screen.FAMILY_MEMORY, Screen.FAMILY_EVENTS, Screen.FAMILY_GUIDES, Screen.FAMILY_INBOX -> navigate(Screen.FAMILY)
             Screen.SHARED_LUNCH -> navigate(Screen.CONNECTED)

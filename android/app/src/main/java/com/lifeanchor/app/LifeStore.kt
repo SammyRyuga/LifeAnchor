@@ -115,24 +115,25 @@ class LifeStore internal constructor(
 
     fun events() = rows("event").map { (id, j) -> DayEvent(id, EventType.valueOf(j.getString("type")),
         j.getString("title"), j.getString("day"), j.getString("time"), j.getLong("at"), j.optString("author", "Trusted person"),
-        j.optString("zone", MainActivity.HOUSEHOLD_ZONE.id)) }
+        j.optString("zone", MainActivity.HOUSEHOLD_ZONE.id), j.optBoolean("recordedByYou")) }
 
     fun saveEvent(event: DayEvent) = save("event", event.id, JSONObject().put("type", event.type.name)
         .put("title", event.title).put("day", event.day).put("time", event.time).put("at", event.recordedAt)
-        .put("author", helperName).put("zone", event.zone))
+        .put("author", if (event.recordedByYou) "You" else helperName).put("zone", event.zone)
+        .put("recordedByYou", event.recordedByYou))
 
     fun routines() = rows("routine").map { (id, j) ->
         val steps = j.getJSONArray("steps")
         Routine(id, j.getString("name"), j.strings("aliases"), List(steps.length()) { index ->
             val step = steps.getJSONObject(index)
             RoutineStep(step.getString("words"), step.stringOrNull("audio"))
-        }, j.getLong("at"), j.optString("author", "Trusted person"))
+        }, j.getLong("at"), j.optString("author", "Trusted person"), j.optBoolean("recordedByYou"))
     }
 
     fun saveRoutine(routine: Routine) = save("routine", routine.id, JSONObject().put("name", routine.name)
         .put("aliases", JSONArray(routine.aliases)).put("at", routine.recordedAt)
         .put("steps", JSONArray(routine.steps.map { JSONObject().put("words", it.words).put("audio", it.audio) }))
-        .put("author", helperName))
+        .put("author", if (routine.recordedByYou) "You" else helperName).put("recordedByYou", routine.recordedByYou))
 
     fun progress(id: String): Progress = rows("progress").firstOrNull { it.first == id }?.second?.let {
         Progress(id, it.getInt("index"), it.getBoolean("paused"))
@@ -281,7 +282,7 @@ class LifeStore internal constructor(
         get() = if (zonePreference == "phone") java.time.ZoneId.systemDefault() else java.time.ZoneId.of(zonePreference)
 
     internal var setupStage: SetupStage
-        get() = prefs.getString("setup-stage", null)?.let(SetupStage::valueOf)
+        get() = prefs.getString("setup-stage", null)?.let { if (it == "ROLE") SetupStage.PROFILE else SetupStage.valueOf(it) }
             ?: if (prefs.getBoolean("finished-onboarding", false)) SetupStage.COMPLETE else SetupStage.WELCOME
         set(value) { prefs.edit().putString("setup-stage", value.name).apply() }
 
@@ -301,10 +302,6 @@ class LifeStore internal constructor(
             return PracticeAction.entries.filterTo(mutableSetOf()) { it.name in saved }
         }
         set(value) { prefs.edit().putStringSet("setup-practice-actions", value.mapTo(mutableSetOf()) { it.name }).apply() }
-
-    internal var profileRole: ProfileRole
-        get() = ProfileRole.valueOf(prefs.getString("profile-role", null) ?: ProfileRole.PERSONAL.name)
-        set(value) { prefs.edit().putString("profile-role", value.name).apply() }
 
     internal var setupName: String
         get() = prefs.getString("setup-name", "").orEmpty()

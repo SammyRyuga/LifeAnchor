@@ -64,8 +64,8 @@ fun MainActivity.renderFamilyLock() {
         eyebrow("Family space")
         heading(if (setup) "Set a family passcode" else "Unlock family space")
         gap()
-        copy(if (setup) "Choose a PIN or password for saving and editing records on this phone."
-            else "Enter your family passcode to update records.")
+        copy(if (setup) "Choose a PIN or password to protect Family space."
+            else "Enter your family passcode to manage caregiver records and shared requests.")
         val name = if (setup) field("Your name", "Name shown on records you save").limited(40) else null
         var password = store.usesPassword
         val pin = secretField("Family passcode", password || setup)
@@ -143,7 +143,7 @@ internal fun LinearLayout.secretField(label: String, password: Boolean): EditTex
     }
 
 fun MainActivity.renderFamilyMemories() {
-    val memories = store.memories().sortedByDescending { it.recordedAt }
+    val memories = store.memories().filterNot { it.recordedByYou }.sortedByDescending { it.recordedAt }
     content.apply {
         eyebrow("Family space")
         heading("Manage memories")
@@ -180,6 +180,7 @@ fun MainActivity.renderFamilyMemories() {
 }
 
 internal fun MainActivity.renderMemoryEditor(memory: Memory?, destination: Screen = Screen.FAMILY_MEMORY, draft: MemoryDraft? = null) {
+    if (!canEditRecord(destination, memory?.recordedByYou)) return
     content.removeAllViews()
     content.apply {
         eyebrow(if (destination == Screen.REMEMBER) "Remember" else "Manage memories")
@@ -216,10 +217,10 @@ internal fun MainActivity.renderMemoryEditor(memory: Memory?, destination: Scree
                 (listOf(title, words) + otherNames).any(::isMedication) ->
                     feedback.text = "Save an everyday, non-medical memory."
                 endText.isNotEmpty() && end == null -> feedback.text = "Choose a date or leave it empty."
-                else -> saveFamilyChange(feedback, destination) {
+                else -> saveLocalChange(feedback, destination, memory?.recordedByYou) {
                     store.saveMemory(Memory(memory?.id ?: newId(), Category.entries[category.selectedItemPosition],
                         title, words, otherNames, end, System.currentTimeMillis(),
-                        recordedByYou = destination == Screen.REMEMBER,
+                        recordedByYou = !destination.isFamily,
                         locationKnown = memory?.locationKnown == true && words == memory.detail,
                         locationOutdated = memory?.locationOutdated == true && words == memory.detail))
                 }
@@ -237,22 +238,23 @@ internal fun MainActivity.renderMemoryEditor(memory: Memory?, destination: Scree
         }
         if (memory != null) {
             action("Delete memory", Tone.TEXT) {
-                confirmDelete(memory.name, "memory", memory.id, Screen.FAMILY_MEMORY, feedback)
+                confirmDelete(memory.name, "memory", memory.id, destination, feedback, memory.recordedByYou)
             }
         }
     }
 }
 
-fun MainActivity.renderFamilyEvents() {
-    val owner = content
-    val events = localEvents().sortedWith(compareByDescending<DayEvent> { it.day }.thenBy { it.time })
-    owner.apply {
-        eyebrow("Family space")
+internal fun MainActivity.renderActivityLog(destination: Screen) {
+    val personal = !destination.isFamily
+    val events = localEvents().filter { it.recordedByYou == personal }
+        .sortedWith(compareByDescending<DayEvent> { it.day }.thenBy { it.time })
+    content.apply {
+        eyebrow(if (personal) "My day" else "Family space")
         heading("Record activities")
         gap()
         copy("Save completed activities and upcoming appointments.")
-        action("Add an activity or appointment", Tone.PRIMARY) { renderEventEditor(null) }
-        dictation(this, "Dictate an activity", ::renderActivityReview)
+        action("Add an activity or appointment", Tone.PRIMARY) { renderEventEditor(null, destination) }
+        if (voice.canRecognize) dictation(this, "Dictate an activity") { renderActivityReview(it, destination) }
         if (events.isEmpty()) {
             card {
                 heading("No activities yet")
@@ -265,7 +267,8 @@ fun MainActivity.renderFamilyEvents() {
                 gap(5)
                 copy(eventSummary(event))
                 eyebrow(runCatching { displayDate(LocalDate.parse(event.day)) }.getOrDefault(event.day))
-                action("Edit ${event.title}") { renderEventEditor(event) }
+                eyebrow(if (event.recordedByYou) "Recorded by you" else "Reported by ${event.author}")
+                action("Edit ${event.title}") { renderEventEditor(event, destination) }
             }
         }
     }
@@ -275,7 +278,8 @@ private fun MainActivity.eventSummary(event: DayEvent): String =
     if (event.type == EventType.APPOINTMENT) "Scheduled for ${displayTime(event.time)}"
     else "Activity time entered as ${displayTime(event.time)}"
 
-private fun MainActivity.renderEventEditor(event: DayEvent?, initialTitle: String = "") {
+private fun MainActivity.renderEventEditor(event: DayEvent?, destination: Screen, initialTitle: String = "") {
+    if (!canEditRecord(destination, event?.recordedByYou)) return
     voice.cancelPendingPermission()
     voice.cancelListening()
     content.removeAllViews()
@@ -293,19 +297,20 @@ private fun MainActivity.renderEventEditor(event: DayEvent?, initialTitle: Strin
             val kind = types[type.selectedItemPosition]
             val label = title.text.toString().trim().ifEmpty { kind.label }
             val updated = DayEvent(event?.id ?: newId(), kind, label, readDate(date.text.toString())?.toString().orEmpty(),
-                readTime(time.text.toString())?.toString().orEmpty(), System.currentTimeMillis(), zone = localZone.id)
+                readTime(time.text.toString())?.toString().orEmpty(), System.currentTimeMillis(), zone = localZone.id,
+                recordedByYou = !destination.isFamily)
             val error = eventError(updated, today(), now())
             if (error != null) feedback.text = when {
                 updated.day.isBlank() -> "Choose a valid date."
                 updated.time.isBlank() -> "Choose a valid time."
                 else -> error
             }
-            else saveFamilyChange(feedback, Screen.FAMILY_EVENTS) { store.saveEvent(updated) }
+            else saveLocalChange(feedback, destination, event?.recordedByYou) { store.saveEvent(updated) }
         }
-        action("Cancel", Tone.TEXT) { navigate(Screen.FAMILY_EVENTS) }
+        action("Cancel", Tone.TEXT) { navigate(destination) }
         if (event != null) {
             action("Delete activity", Tone.TEXT) {
-                confirmDelete(event.title, "event", event.id, Screen.FAMILY_EVENTS, feedback)
+                confirmDelete(event.title, "event", event.id, destination, feedback, event.recordedByYou)
             }
         }
     }
@@ -315,7 +320,8 @@ private data class ReviewEntry(
     val id: String, val type: TypeChoice, val title: EditText, val day: EditText, val time: EditText,
 )
 
-private fun MainActivity.renderActivityReview(words: String) {
+internal fun MainActivity.renderActivityReview(words: String, destination: Screen) {
+    if (!canEditRecord(destination)) return
     val drafts = activityDrafts(words, today()).take(6)
     val types = EventType.entries
     content.removeAllViews()
@@ -332,9 +338,9 @@ private fun MainActivity.renderActivityReview(words: String) {
                 copy("Try naming a meal or an appointment. You can also add it by hand.")
             }
             action("Enter details by hand", Tone.PRIMARY) {
-                renderEventEditor(null, words.take(120).takeUnless(::isMedication).orEmpty())
+                renderEventEditor(null, destination, words.take(120).takeUnless(::isMedication).orEmpty())
             }
-            action("Back to activities", Tone.TEXT) { navigate(Screen.FAMILY_EVENTS) }
+            action("Back to activities", Tone.TEXT) { navigate(destination) }
             return
         }
         gap(5)
@@ -357,13 +363,13 @@ private fun MainActivity.renderActivityReview(words: String) {
             val reviewed = entries.map { row ->
                 DayEvent(row.id, types[row.type.selectedItemPosition], row.title.text.toString().trim(),
                     readDate(row.day.text.toString())?.toString().orEmpty(), readTime(row.time.text.toString())?.toString().orEmpty(),
-                    System.currentTimeMillis(), zone = localZone.id)
+                    System.currentTimeMillis(), zone = localZone.id, recordedByYou = !destination.isFamily)
             }
             val invalid = reviewed.firstNotNullOfOrNull { event ->
                 eventError(event, today(), now())?.let { error -> "${event.title.ifBlank { event.type.label }}. $error" }
             }
             if (invalid != null) feedback.text = invalid
-            else saveFamilyChange(feedback, Screen.FAMILY_EVENTS) {
+            else saveLocalChange(feedback, destination) {
                 val database = store.writableDatabase
                 database.beginTransaction()
                 try {
@@ -374,7 +380,7 @@ private fun MainActivity.renderActivityReview(words: String) {
                 }
             }
         }
-        action("Discard draft", Tone.TEXT) { navigate(Screen.FAMILY_EVENTS) }
+        action("Discard draft", Tone.TEXT) { navigate(destination) }
     }
 }
 
@@ -469,7 +475,7 @@ fun MainActivity.renderFamilyReply(request: Question, connected: Boolean = false
                     result.onSuccess { navigate(inbox) }.onFailure { feedback.text = cloudFeedback(it) }
                 }
             } else {
-                saveFamilyChange(feedback, inbox) {
+                saveLocalChange(feedback, inbox) {
                     store.saveQuestion(current.copy(
                         reply = input.takeUnless { unconfirmed || lunch }, replyAt = at,
                         author = store.helperName,
@@ -536,9 +542,15 @@ private fun LinearLayout.timeField(label: String, initial: String): EditText {
 
 internal fun EditText.limited(length: Int) = apply { filters = arrayOf(android.text.InputFilter.LengthFilter(length)) }
 
-internal fun MainActivity.saveFamilyChange(feedback: android.widget.TextView, screen: Screen, save: () -> Unit) {
-    if (screen.isFamily && !familyUnlocked) {
-        navigate(Screen.FAMILY_LOCK)
+internal fun MainActivity.canEditRecord(destination: Screen, recordedByYou: Boolean? = null): Boolean =
+    store.space == LocalSpace.current(this) && (!destination.isFamily || familyUnlocked) &&
+        (recordedByYou == null || recordedByYou == !destination.isFamily)
+
+internal fun MainActivity.saveLocalChange(
+    feedback: android.widget.TextView, screen: Screen, recordedByYou: Boolean? = null, save: () -> Unit,
+) {
+    if (!canEditRecord(screen, recordedByYou)) {
+        feedback.text = "This record can’t be edited here."
         return
     }
     runCatching(save).onSuccess { navigate(screen) }
@@ -546,9 +558,9 @@ internal fun MainActivity.saveFamilyChange(feedback: android.widget.TextView, sc
 }
 
 private fun MainActivity.confirmDelete(
-    name: String, kind: String, id: String, screen: Screen, feedback: android.widget.TextView,
+    name: String, kind: String, id: String, screen: Screen, feedback: android.widget.TextView, recordedByYou: Boolean,
 ) {
     confirmAction("Delete $name?", "This will remove the saved record from this phone.", "Delete", "Cancel") {
-        saveFamilyChange(feedback, screen) { store.delete(kind, id) }
+        saveLocalChange(feedback, screen, recordedByYou) { store.delete(kind, id) }
     }
 }
