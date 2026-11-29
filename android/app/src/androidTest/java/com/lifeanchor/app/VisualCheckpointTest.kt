@@ -87,7 +87,7 @@ class VisualCheckpointTest {
             capture("16-typed-question")
             device.findObject(UiSelector().className("android.widget.EditText")).setText("Where are my glasses?")
             tap("Ask")
-            assertTrue(device.findObject(UiSelector().text("On the hallway shelf.")).waitForExists(5_000))
+            assertTrue(device.findObject(UiSelector().text("Last recorded location for Glasses: On the hallway shelf.")).waitForExists(5_000))
             capture("17-answer-receipt")
         }
     }
@@ -187,7 +187,7 @@ class VisualCheckpointTest {
             assertTrue(future.exists() || UiScrollable(UiSelector().scrollable(true)).scrollIntoView(future))
             assertFalse(device.findObject(UiSelector().textMatches("Buy|Subscribe")).exists())
             capture("38-plans-family-plus")
-            tap("Back to Profile")
+            device.pressBack()
             assertTrue(device.findObject(UiSelector().text("Family sharing")).exists())
         }
     }

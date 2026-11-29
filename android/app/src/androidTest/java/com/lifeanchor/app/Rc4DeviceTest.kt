@@ -87,7 +87,7 @@ class Rc4DeviceTest {
             capture("home")
             scenario.onActivity {
                 it.store.saveRoutine(Routine("rc4-ready", "Get ready", emptyList(),
-                    listOf(RoutineStep("Choose your clothes."), RoutineStep("Put on your shoes.")), 1L))
+                    listOf(RoutineStep("Choose your clothes."), RoutineStep("Put on your shoes.")), System.currentTimeMillis()))
                 it.navigate(Screen.GUIDE_DETAIL, "rc4-ready")
             }
             capture("guide")
