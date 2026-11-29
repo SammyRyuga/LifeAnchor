@@ -182,7 +182,11 @@ private fun MainActivity.homeQuestionControls(
     if (!speechAvailable) host.status(words("Listening is unavailable on this phone.",
         "इस फ़ोन पर सुनने की सुविधा उपलब्ध नहीं है।"))
     panel = host.card {
-        phaseLabel = heading("").apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
+        phaseLabel = heading("").apply {
+            minLines = if (resources.configuration.fontScale > 1.3f) 2 else 1
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        }
+        finish = action(words("Finish listening", "सुनना पूरा करें")) { voice.stopListening() }
         hint = status().apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_NONE }
         interim = copy("").apply {
             minLines = 2
@@ -190,7 +194,6 @@ private fun MainActivity.homeQuestionControls(
             ellipsize = android.text.TextUtils.TruncateAt.END
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_NONE
         }
-        finish = action(words("Finish listening", "सुनना पूरा करें")) { voice.stopListening() }
         addView(meter, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(32)))
     }.apply { visibility = View.GONE }
     feedback = host.status()

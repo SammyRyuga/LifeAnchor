@@ -97,8 +97,7 @@ fun MainActivity.renderGuideDetail(id: String?, speakStep: Boolean = false) {
                 eyebrow("Step ${progress.index + 1} of $total")
                 heading(step.words).minLines = 2
                 val audio = store.audio(step.audio)
-                if (audio != null) copy(if (routine.recordedByYou) "Your recording" else "Recording from ${routine.author}")
-                val announcement = status()
+                lateinit var announcement: TextView
                 fun readStep() {
                     voice.cancelPendingPermission()
                     voice.cancelListening()
@@ -112,6 +111,8 @@ fun MainActivity.renderGuideDetail(id: String?, speakStep: Boolean = false) {
                     move(GuideCommand.NEXT, false)
                 }
                 guideAction("Pause routine", R.drawable.ic_step_pause) { move(GuideCommand.PAUSE, false) }
+                if (audio != null) copy(if (routine.recordedByYou) "Your recording" else "Recording from ${routine.author}")
+                announcement = status()
                 routineVoiceControls(this, paused = false) {
                     if (it == GuideCommand.REPEAT) readStep() else move(it, store.autoSpeak)
                 }
@@ -328,10 +329,12 @@ private class GuideEditor(
 
         val phrase = field("Draft steps", "Type one step per line or dictate a draft", lines = 3)
         val announcement = status()
-        activity.dictation(this, "Dictate a draft") { words ->
-            val draft = guideSteps(words).joinToString("\n")
-            phrase.setText(listOf(phrase.text.toString(), draft).filter(String::isNotBlank).joinToString("\n"))
-            announcement.text = "Review and edit the draft steps before applying them."
+        if (voice.canRecognize) {
+            activity.dictation(this, "Dictate a draft") { words ->
+                val draft = guideSteps(words).joinToString("\n")
+                phrase.setText(listOf(phrase.text.toString(), draft).filter(String::isNotBlank).joinToString("\n"))
+                announcement.text = "Review and edit the draft steps before applying them."
+            }
         }
         val consent = CheckBox(activity).apply {
             text = "Keep new recordings in this routine"

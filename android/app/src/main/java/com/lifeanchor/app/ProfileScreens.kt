@@ -54,7 +54,7 @@ fun MainActivity.renderProfile() {
             }
         }
         card(Palette.blue) {
-            copy("Add and manage memories, activities, and routines.")
+            copy("Manage caregiver records and shared requests on this phone.")
             action("Family space on this phone") { navigate(Screen.FAMILY) }
         }
         card {

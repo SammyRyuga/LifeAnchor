@@ -254,6 +254,7 @@ class Rc4DeviceTest {
                 assertTrue(it.voice.recording)
             }
             android.os.SystemClock.sleep(1_000)
+            var repeatTop = 0
             scenario.onActivity {
                 it.button("Finish recording", "Finish recording step 1").performClick()
                 assertTrue(it.button("Preview recording", "Preview recording for step 1").isEnabled)
@@ -262,7 +263,15 @@ class Rc4DeviceTest {
                 assertTrue(routine.recordedByYou)
                 assertEquals("You", routine.author)
                 assertTrue(checkNotNull(it.store.audio(routine.steps.first().audio)).length() > 0)
+            }
+            scenario.onActivity {
+                repeatTop = it.button("Repeat step").top
+                assertTrue(repeatTop > 0)
                 it.button("Next step").performClick()
+            }
+            scenario.onActivity {
+                val routine = it.store.routines().single { item -> item.name == "Get the mail" }
+                assertEquals(repeatTop, it.button("Repeat step").top)
                 assertEquals(1, it.store.progress(routine.id).index)
                 it.button("Set reminder time").performClick()
                 val panel = checkNotNull(it.activePanel?.window?.decorView)

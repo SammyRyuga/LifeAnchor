@@ -5,14 +5,15 @@ internal fun MainActivity.renderQuickMemory(destination: Screen = Screen.REMEMBE
     content.removeAllViews()
     with(content) {
         heading("Remember something")
-        if (voice.canRecognize) {
+        val speechAvailable = voice.canRecognize
+        action("Type something to remember", if (speechAvailable) Tone.KEYBOARD else Tone.PRIMARY) {
+            reviewQuickMemory(MemoryDraft("", ""), destination)
+        }
+        if (speechAvailable) {
             this@renderQuickMemory.dictation(this, "Say something to remember") { transcript ->
                 reviewQuickMemory(proposeMemory(transcript), destination, transcript)
             }
         } else if (preferVoice) copy("Speaking is unavailable on this phone. You can type the memory.")
-        action("Type something to remember", if (voice.canRecognize) Tone.SECONDARY else Tone.PRIMARY) {
-            reviewQuickMemory(MemoryDraft("", ""), destination)
-        }
         action("Open detailed editor", Tone.TEXT) { renderMemoryEditor(null, destination) }
         action("Cancel", Tone.TEXT) { navigate(destination) }
     }

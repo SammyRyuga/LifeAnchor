@@ -3,6 +3,7 @@ package com.lifeanchor.app
 import android.view.View
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.TextView
 
 internal fun MainActivity.dictation(
     host: LinearLayout,
@@ -11,15 +12,8 @@ internal fun MainActivity.dictation(
 ) = with(host) {
     var transcript: String? = null
     var active = false
-    val feedback = status("Ready.").apply {
-        minLines = if (resources.configuration.fontScale > 1.35f) 3 else 2
-    }
-    val interim = copy("").apply {
-        minLines = 2
-        maxLines = 2
-        ellipsize = android.text.TextUtils.TruncateAt.END
-        accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_NONE
-    }
+    lateinit var feedback: TextView
+    lateinit var interim: TextView
     lateinit var start: Button
     lateinit var finish: Button
     lateinit var cancel: Button
@@ -36,17 +30,25 @@ internal fun MainActivity.dictation(
             status = { if (isAttachedToWindow) feedback.text = it },
             onPhase = { phase ->
                 if (isAttachedToWindow) {
-                    if (phase == VoiceInputPhase.PREPARING) { transcript = null; interim.text = "" }
+                    if (phase == VoiceInputPhase.PREPARING) {
+                        transcript = null
+                        interim.text = ""
+                        interim.visibility = View.GONE
+                    }
                     finish.isEnabled = phase == VoiceInputPhase.LISTENING
                     updateControls(phase != null)
                 }
             },
-            onPartial = { if (isAttachedToWindow) interim.text = it },
+            onPartial = { if (isAttachedToWindow) {
+                interim.text = it
+                interim.visibility = View.VISIBLE
+            } },
             onNoSpeech = { if (isAttachedToWindow) feedback.text = "Couldn’t hear you. Try again or type instead." },
         ) { words, _ ->
             if (isAttachedToWindow && start.isAttachedToWindow) {
                 transcript = words
                 interim.text = words
+                interim.visibility = View.VISIBLE
                 inspect.isEnabled = true
                 feedback.text = "Ready to review."
             }
@@ -66,6 +68,13 @@ internal fun MainActivity.dictation(
             review(words)
         }
     }.apply { isEnabled = false }
+    feedback = status()
+    interim = copy("").apply {
+        visibility = View.GONE
+        maxLines = 2
+        ellipsize = android.text.TextUtils.TruncateAt.END
+        accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_NONE
+    }
     start.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
         override fun onViewAttachedToWindow(v: View) = Unit
         override fun onViewDetachedFromWindow(v: View) {
