@@ -1,5 +1,9 @@
 # LifeAnchor stabilization progress
 
+## Android UI overhaul
+
+- The separate `design/ui-overhaul` branch covers the sixteen physical review screenshots using shared Android typography, spacing, inputs, actions, dialogs, and selection cards. The review APK is `1.3.2-ui-qa`. [Design and verification notes](ANDROID_UI_OVERHAUL.md)
+
 ## v1.3.1 physical QA candidate
 
 - Family sharing now has separate Start and Join paths. The proposed database migration allows a confirmed move from an unused starter household and leaves household history protected. The migration and rollback passed in disposable PostgreSQL. The production migration `20261129202101_family_recovery` is deployed. The owner approved physical QA use with Supabase, and a read-only database check independently confirmed one paired household. Detailed live question/reply and restart evidence remains pending. [QA findings and SQL review](PHYSICAL_QA_FIXES.md)

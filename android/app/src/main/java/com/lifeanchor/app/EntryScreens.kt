@@ -17,20 +17,23 @@ internal fun MainActivity.openWelcomeSetup() = navigate(Screen.WELCOME)
 
 internal fun MainActivity.renderWelcome() = with(content) {
     setupHeading("Welcome to LifeAnchor",
-        "Find a saved memory, check your day, or follow a familiar routine. You can get started on this phone without an account.",
-        R.drawable.illustration_notes)
-    gap(12)
+        "Find saved memories, check your day, and follow familiar routines.",
+        R.drawable.illustration_mission)
+    gap(UiSpace.L)
     action("Get started", Tone.PRIMARY) {
         store.setupStage = SetupStage.LANGUAGE
         resumeLocalSpace()
     }
-    action("Log in to an existing account", Tone.TEXT) { navigate(Screen.SIGN_IN, "welcome") }
+    action("Log in to an existing account") { navigate(Screen.SIGN_IN, "welcome") }
+    gap(UiSpace.M)
+    supporting("You can use LifeAnchor on this phone without an account.")
 }
 
 internal fun MainActivity.renderSetupLanguage() = with(content) {
     setupHeading("Choose your answer language",
-        "This sets the language for answers and spoken replies. You can change it in Settings.")
-    gap(12)
+        "Choose the language for answers and spoken replies. You can change it in Settings.",
+        R.drawable.illustration_voice)
+    gap(UiSpace.L)
     options(listOf(Language.ENGLISH to "English", Language.HINDI to "हिन्दी"), store.language) {
         store.language = it
     }
@@ -152,11 +155,11 @@ fun MainActivity.renderSignUp(fromWelcome: Boolean, fromInvitation: Boolean, fro
             } else false
         }
     }
-    content.action("Back to Log in", Tone.TEXT) { navigate(Screen.SIGN_IN, source) }
+    content.action("Back to Log in") { navigate(Screen.SIGN_IN, source) }
     if (fromWelcome) {
-        content.action("Back to welcome", Tone.TEXT) { openWelcomeSetup() }
+        content.action("Back to welcome") { openWelcomeSetup() }
     } else if (!fromInvitation) {
-        content.action("Back to Family sharing", Tone.TEXT) { navigate(Screen.CONNECTED) }
+        content.action("Back to Family sharing") { navigate(Screen.CONNECTED) }
     }
 }
 

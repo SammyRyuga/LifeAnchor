@@ -110,7 +110,7 @@ fun MainActivity.renderHouseholdSetup(destination: String?) {
                 action("Review invitation") { openFamilySetup(code) }
                 content.post { if (isAttachedToWindow && pendingFamilyInvitation == code) openFamilySetup(code) }
             }
-            action("Back to Family sharing", Tone.TEXT) { navigate(Screen.CONNECTED) }
+            action("Back to Family sharing") { navigate(Screen.CONNECTED) }
         } else if (destination == CloudRole.ASHA.name) {
             heading("Start a family")
             copy("Create a family and share a QR code or invitation code with someone you trust.")
@@ -123,7 +123,7 @@ fun MainActivity.renderHouseholdSetup(destination: String?) {
             } else {
                 copy("This account already belongs to a family.")
             }
-            action("Back to Family sharing", Tone.TEXT) { navigate(Screen.CONNECTED) }
+            action("Back to Family sharing") { navigate(Screen.CONNECTED) }
         } else {
             heading("Choose your family role")
             copy("Choose how you want to use LifeAnchor together.")
@@ -137,7 +137,7 @@ fun MainActivity.renderHouseholdSetup(destination: String?) {
                 copy(CloudRole.PRIYA.description)
                 action("Join a family") { navigate(Screen.HOUSEHOLD, CloudRole.PRIYA.name) }
             }
-            action("Back to Family sharing", Tone.TEXT) { navigate(Screen.CONNECTED) }
+            action("Back to Family sharing") { navigate(Screen.CONNECTED) }
         }
     }
 }
@@ -161,7 +161,7 @@ internal fun MainActivity.reviewFamilyInvitation(code: String?) {
                 pendingFamilyInvitation = code
                 navigate(Screen.SIGN_UP, FAMILY_INVITE_SIGN_IN)
             }
-            action("Cancel", Tone.TEXT) { dialog.dismiss() }
+            action("Cancel") { dialog.dismiss() }
         }
     } else {
         pendingFamilyInvitation = code
@@ -186,7 +186,7 @@ private fun MainActivity.openInvitationEntry() {
                 reviewFamilyInvitation(code)
             }
         }
-        action("Cancel", Tone.TEXT) { dialog.dismiss() }
+        action("Cancel") { dialog.dismiss() }
     }
 }
 
@@ -260,7 +260,7 @@ private fun MainActivity.openFamilySetup(code: String? = null) {
             retry = action("Try checking again", Tone.TEXT, ::checkInvitation)
             checkInvitation()
         }
-        cancel = action("Cancel", Tone.TEXT) { dialog.dismiss() }
+        cancel = action("Cancel") { dialog.dismiss() }
     }
 }
 
@@ -273,10 +273,22 @@ private fun LinearLayout.invitationSummary(title: String, message: String) {
 
 private fun LinearLayout.invitationIdentity(label: String, name: String, avatar: ProfileAvatar?, expiresAt: Long? = null) {
     card(Palette.mint) {
-        illustration(avatar?.artwork ?: R.drawable.ic_profile, 54)
-        eyebrow(label)
-        heading(name).accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
-        expiresAt?.let { copy("Expires ${timestamp(it)}") }
+        val identity = LinearLayout(context).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            isBaselineAligned = false
+        }
+        addView(identity)
+        identity.illustration(avatar?.artwork ?: R.drawable.ic_profile, 48)
+        val details = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            tag = "card"
+        }
+        identity.addView(details, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+            marginStart = context.dp(UiSpace.M)
+        })
+        details.eyebrow(label)
+        details.heading(name).accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        expiresAt?.let { details.supporting("Expires ${timestamp(it)}") }
     }
 }
 
@@ -288,37 +300,9 @@ private fun MainActivity.openInvitation() {
         cloudWork(feedback, cloud::createInvite) { result ->
             result.onSuccess { code ->
                 feedback.text = ""
-                display.invitationIdentity("Inviting from", displayName, cloud.profileAvatar)
-                display.card {
-                    heading("Scan to join").gravity = Gravity.CENTER_HORIZONTAL
-                    addInviteQr(code)
-                    copy("One use · Expires in 24 hours").gravity = Gravity.CENTER_HORIZONTAL
+                display.renderInvitationContent(code, displayName, cloud.profileAvatar) {
+                    feedback.text = "Invitation copied."
                 }
-                display.copy("On the other phone, open Family sharing, choose Join a family, then scan this invitation.")
-                display.card {
-                    heading("Joining from another location?")
-                    val codeLabel = copy(code).apply {
-                        typeface = Typeface.MONOSPACE
-                        visibility = View.GONE
-                    }
-                    action("Copy invitation code", Tone.PRIMARY) {
-                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        val clip = ClipData.newPlainText("LifeAnchor invitation", code)
-                        if (Build.VERSION.SDK_INT >= 33) clip.description.extras = PersistableBundle().apply {
-                            putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
-                        }
-                        clipboard.setPrimaryClip(clip)
-                        feedback.text = "Invitation copied."
-                    }
-                    lateinit var reveal: Button
-                    reveal = action("Show invitation code", Tone.TEXT) {
-                        val show = codeLabel.visibility != View.VISIBLE
-                        codeLabel.visibility = if (show) View.VISIBLE else View.GONE
-                        reveal.text = if (show) "Hide invitation code" else "Show invitation code"
-                    }
-                }
-                display.gap(8)
-                display.status("Share privately. A new invitation replaces the previous one.")
                 if (ValueAnimator.areAnimatorsEnabled()) {
                     display.alpha = .65f
                     display.animate().alpha(1f).setDuration(180)
@@ -326,8 +310,43 @@ private fun MainActivity.openInvitation() {
                 }
             }.onFailure { feedback.text = cloudFeedback(it) }
         }
-        action("Close", Tone.TEXT) { dialog.dismiss() }
+        action("Close") { dialog.dismiss() }
     }
+}
+
+internal fun LinearLayout.renderInvitationContent(code: String, name: String, avatar: ProfileAvatar?, onCopied: () -> Unit) {
+    invitationIdentity("Inviting from", name, avatar)
+    card {
+        heading("Scan to join").gravity = Gravity.CENTER_HORIZONTAL
+        addInviteQr(code)
+        supporting("One use · Expires in 24 hours").gravity = Gravity.CENTER_HORIZONTAL
+        gap(UiSpace.M)
+        supporting("1. On the other phone, open Family sharing.")
+        supporting("2. Choose Join a family, then scan this code.")
+    }
+    gap(UiSpace.L)
+    sectionTitle("Send a code instead")
+    val codeLabel = copy(code).apply {
+        typeface = Typeface.MONOSPACE
+        visibility = View.GONE
+    }
+    action("Copy invitation code") {
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        val clip = ClipData.newPlainText("LifeAnchor invitation", code)
+        if (Build.VERSION.SDK_INT >= 33) clip.description.extras = PersistableBundle().apply {
+            putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
+        }
+        clipboard.setPrimaryClip(clip)
+        onCopied()
+    }
+    lateinit var reveal: Button
+    reveal = action("Show invitation code") {
+        val show = codeLabel.visibility != View.VISIBLE
+        codeLabel.visibility = if (show) View.VISIBLE else View.GONE
+        reveal.text = if (show) "Hide invitation code" else "Show invitation code"
+    }
+    gap(UiSpace.M)
+    supporting("Share privately. A new invitation replaces the previous one.")
 }
 
 private fun LinearLayout.addInviteQr(code: String) {
@@ -353,20 +372,21 @@ private fun LinearLayout.addInviteQr(code: String) {
 fun MainActivity.renderSharedQuestions() {
     val host = content
     val role = cloud.role
-    cloud.displayName?.let { host.eyebrow(it) }
     host.illustratedHeading("Shared questions", R.drawable.illustration_trusted)
+    host.gap(UiSpace.XS)
     if (role == null) {
-        host.copy(if (cloud.signedIn) "Start or join a family to share questions."
+        host.supporting(if (cloud.signedIn) "Start or join a family to share questions."
             else "Log in to reconnect and see your family’s questions.")
         host.action(if (cloud.signedIn) "Start or join a family" else "Reconnect in Family sharing") {
             navigate(Screen.CONNECTED)
         }
         return
     }
-    host.copy(if (role == CloudRole.ASHA) "See questions you sent and replies from your trusted person."
-        else "Review questions the person you help chose to send.")
+    host.supporting(if (role == CloudRole.ASHA) "See the questions you sent and the replies you received."
+        else "Review and answer the questions shared with you.")
     val feedback = host.status()
-    val connection = host.status()
+    val connection = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+    host.addView(connection)
     val records = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
     lateinit var refresh: Button
 
@@ -377,26 +397,22 @@ fun MainActivity.renderSharedQuestions() {
             refresh.isEnabled = true
             result.onSuccess { (partner, requests) ->
                 feedback.text = ""
-                connection.text = when {
-                    partner == null -> "Waiting for the other person to join."
-                    role == CloudRole.ASHA -> "Trusted person: $partner"
-                    else -> "Helping $partner"
-                }
+                connection.removeAllViews()
+                connection.sharedConnection(role, partner)
                 records.removeAllViews()
-                if (requests.isEmpty()) records.card {
-                    heading("No shared questions yet")
-                    copy("Questions appear here after someone chooses to send them.")
-                }
+                if (requests.isEmpty()) records.emptySharedQuestions()
                 val review: ((Question) -> Unit)? = if (role == CloudRole.PRIYA) {
                     { request -> renderFamilyReply(request, connected = true) }
                 } else null
                 val (answered, pending) = requests.partition { it.replyAt != null }
                 if (pending.isNotEmpty()) {
-                    records.heading(if (role == CloudRole.ASHA) "Questions sent" else "Waiting for your reply")
+                    records.gap(UiSpace.L)
+                    records.sectionTitle(if (role == CloudRole.ASHA) "Questions sent" else "Waiting for your reply")
                     renderRequestCards(records, pending, review)
                 }
                 if (answered.isNotEmpty()) {
-                    records.heading(if (role == CloudRole.ASHA) "Received replies" else "Answered questions")
+                    records.gap(UiSpace.L)
+                    records.sectionTitle(if (role == CloudRole.ASHA) "Received replies" else "Answered questions")
                     renderRequestCards(records, answered, null, listenToReplies = true)
                 }
             }.onFailure {
@@ -406,8 +422,25 @@ fun MainActivity.renderSharedQuestions() {
         }
     }
 
-    refresh = host.action("Refresh requests") { loadRequests() }
+    refresh = host.action("Refresh requests", Tone.SECONDARY) { loadRequests() }
     host.addView(records)
-    host.action("Back to Family sharing", Tone.TEXT) { navigate(Screen.CONNECTED) }
+    host.action("Back to Family sharing") { navigate(Screen.CONNECTED) }
     loadRequests()
+}
+
+internal fun LinearLayout.sharedConnection(role: CloudRole, partner: String?) {
+    card(Palette.mint) {
+        eyebrow(if (role == CloudRole.ASHA) "Trusted person" else "Person you help")
+        if (partner == null) supporting("Waiting for the other person to join.") else heading(partner)
+    }
+}
+
+internal fun LinearLayout.emptySharedQuestions() {
+    card {
+        illustration(R.drawable.illustration_trusted, 56)
+        gap(UiSpace.S)
+        heading("No shared questions yet")
+        gap(UiSpace.XS)
+        supporting("A question appears here after someone chooses to send it.")
+    }
 }

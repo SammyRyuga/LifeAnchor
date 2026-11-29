@@ -34,9 +34,8 @@ internal class MicrophoneControl(
         button.isEnabled = value == null || value == VoiceInputPhase.LISTENING
         button.text = if (iconOnly) "" else next
         button.contentDescription = next
-        if (iconOnly) button.setCompoundDrawablesRelativeWithIntrinsicBounds(
+        if (iconOnly) button.accessoryIcon(
             if (value == VoiceInputPhase.LISTENING) R.drawable.ic_voice_finish else R.drawable.ic_step_voice,
-            0, 0, 0,
         )
     }
 

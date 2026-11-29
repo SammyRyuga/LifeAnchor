@@ -218,7 +218,8 @@ class StabilizationTest {
             capture("plans")
             verify("₹0")
             verify("Proposed price ₹149/month")
-            verify("Planned. Family Plus is unavailable for purchase.")
+            verify("Planned")
+            verify("Family Plus is unavailable for purchase.")
             assertTrue(!device.findObject(UiSelector().textMatches("Buy|Subscribe")).exists())
         }
     }

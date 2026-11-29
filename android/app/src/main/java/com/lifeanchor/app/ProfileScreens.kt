@@ -1,7 +1,6 @@
 package com.lifeanchor.app
 
 import android.content.res.ColorStateList
-import android.graphics.Typeface
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
@@ -16,7 +15,7 @@ fun MainActivity.renderProfile() {
     val role = cloud.role
     content.apply {
         heading("Profile")
-        card(Palette.mint) {
+        card {
             val compact = resources.configuration.fontScale > 1.35f ||
                 resources.configuration.screenWidthDp < 350
             val identity = LinearLayout(context).apply {
@@ -24,7 +23,14 @@ fun MainActivity.renderProfile() {
                 gravity = Gravity.CENTER_VERTICAL
             }
             val portrait = if (cloud.signedIn) cloud.profileAvatar else store.profileAvatar
-            identity.illustration(portrait.artwork, if (compact) 52 else 62)
+            val portraitRow = if (compact) LinearLayout(context).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                identity.addView(this)
+            } else identity
+            portraitRow.illustration(portrait.artwork, if (compact) 52 else 60)
+            if (!isTutorialVisible && compact) portraitRow.iconAction("Edit profile picture", R.drawable.ic_context_edit) {
+                chooseProfilePicture()
+            }
             val name = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
                 tag = "card"
@@ -46,7 +52,10 @@ fun MainActivity.renderProfile() {
                 marginStart = context.dp(12)
             })
             addView(identity)
-            if (!isTutorialVisible) action("Choose profile picture", Tone.TEXT) { chooseProfilePicture() }
+            if (!isTutorialVisible && !compact) identity.iconAction("Edit profile picture", R.drawable.ic_context_edit) {
+                chooseProfilePicture()
+            }
+            gap(UiSpace.S)
             action("Family sharing") {
                 if (isTutorialVisible) practiceFamilySharing() else navigate(Screen.CONNECTED)
             }.apply { if (isTutorialVisible) practiceHighlight() }
@@ -56,15 +65,17 @@ fun MainActivity.renderProfile() {
         }
         if (isTutorialVisible) return@apply
         card(Palette.blue) {
-            copy("Manage caregiver records and shared requests on this phone.")
+            heading("Family space")
+            gap(UiSpace.XS)
+            supporting("Manage caregiver records and shared requests on this phone.")
             action("Family space on this phone") { navigate(Screen.FAMILY) }
         }
         card {
-            profileLink("Settings") { navigate(Screen.SETTINGS) }
+            profileLink("Settings", R.drawable.ic_context_settings) { navigate(Screen.SETTINGS) }
             profileDivider()
-            profileLink("Plans & Subscription") { navigate(Screen.PLANS_PREVIEW) }
+            profileLink("Plans & Subscription", R.drawable.ic_plan_check) { navigate(Screen.PLANS_PREVIEW) }
             profileDivider()
-            profileLink("About LifeAnchor") { navigate(Screen.ABOUT) }
+            profileLink("About LifeAnchor", R.drawable.ic_context_info) { navigate(Screen.ABOUT) }
         }
     }
 }
@@ -74,16 +85,16 @@ private fun LinearLayout.profileDivider() {
         LinearLayout.LayoutParams(MATCH_PARENT, context.dp(1)))
 }
 
-private fun LinearLayout.profileLink(label: String, open: () -> Unit) {
+private fun LinearLayout.profileLink(label: String, icon: Int = 0, open: () -> Unit) {
     addView(Button(context).apply {
         text = label
         isAllCaps = false
-        textSize = 17f
-        setTypeface(typeface, Typeface.BOLD)
+        textSize = UiType.BODY
+        typeface = semibold
         gravity = Gravity.CENTER_VERTICAL or Gravity.START
         minHeight = context.dp(52)
         setPadding(context.dp(4), context.dp(7), context.dp(4), context.dp(7))
-        setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, R.drawable.ic_profile_arrow, 0)
+        setCompoundDrawablesRelativeWithIntrinsicBounds(icon, 0, R.drawable.ic_profile_arrow, 0)
         compoundDrawablePadding = context.dp(8)
         themeControl(Palette.surface, border = 0)
         stateListAnimator = null
@@ -93,22 +104,28 @@ private fun LinearLayout.profileLink(label: String, open: () -> Unit) {
 fun MainActivity.renderSettings() {
     content.apply {
         heading("Settings")
-        action("How to use LifeAnchor") { startTutorial(Screen.HOME) }
-        action("Time format") { openClockPreference() }
         card {
-            heading("Appearance")
+            sectionTitle("Preferences")
+            profileLink("Time format") { openClockPreference() }
+        }
+        card {
+            sectionTitle("Appearance")
+            gap(UiSpace.S)
             options(Appearance.entries.map { it to it.label }, appearance()) { mode ->
                 saveAppearance(mode)
                 refreshAppearance()
             }
         }
         card {
-            heading("Voice input")
-            copy(when {
-                voice.canRequestLanguageDetection -> "Automatic listens for English or Hindi with the phone’s offline speech models."
+            sectionTitle("Voice and language")
+            gap(UiSpace.M)
+            eyebrow("Voice input")
+            supporting(when {
+                voice.canRequestLanguageDetection -> "Automatic detects English or Hindi using your phone’s offline models."
                 voice.canRecognize -> "Automatic uses your preferred language on this phone. You can also choose a language below."
                 else -> "On-device speech is unavailable on this phone. You can type questions."
             })
+            gap(UiSpace.S)
             options(
                 listOf(
                     SpeechMode.AUTOMATIC to "Automatic",
@@ -127,10 +144,10 @@ fun MainActivity.renderSettings() {
                     }
                 }
             }
-        }
-        card {
-            heading("Preferred language")
-            copy("Used for typed answers and when Automatic has no language to use.")
+            gap(UiSpace.L)
+            eyebrow("Preferred language")
+            supporting("Used for typed answers and when Automatic has no language to use.")
+            gap(UiSpace.S)
             options(listOf(Language.ENGLISH to "English", Language.HINDI to "हिन्दी"), store.language) {
                 store.language = it
             }
@@ -140,6 +157,10 @@ fun MainActivity.renderSettings() {
             toggle("Speak replies automatically", store.autoSpeak) { store.autoSpeak = it }
         }
         notificationSettings()
+        card {
+            sectionTitle("Help")
+            profileLink("How to use LifeAnchor") { startTutorial(Screen.HOME) }
+        }
     }
 }
 
@@ -194,26 +215,25 @@ internal fun <T> LinearLayout.options(entries: List<Pair<T, String>>, current: T
             id = View.generateViewId()
             text = label
             textLocale = Locale.forLanguageTag(if (label == "हिन्दी") "hi-IN" else "en-IN")
-            textSize = 17f
-            minHeight = context.dp(52)
-            setPaddingRelative(context.dp(12), context.dp(8), context.dp(12), context.dp(8))
-            compoundDrawablePadding = context.dp(10)
+            textSize = UiType.BODY
+            minHeight = context.dp(54)
+            compoundDrawablePadding = context.dp(UiSpace.M)
             themed {
-                val labels = ColorStateList(
+                setTextColor(Palette.ink.color)
+                buttonTintList = ColorStateList(
                     arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
-                    intArrayOf(Palette.onAccent.color, Palette.ink.color),
+                    intArrayOf(Palette.ink.color, Palette.quiet.color),
                 )
-                setTextColor(labels)
-                buttonTintList = labels
                 background = android.graphics.drawable.StateListDrawable().apply {
-                    addState(intArrayOf(android.R.attr.state_checked), context.controlBackground(Palette.mint, border = 2))
+                    addState(intArrayOf(android.R.attr.state_checked), context.controlBackground(Palette.selected, border = 2))
                     addState(intArrayOf(), context.controlBackground(Palette.surface))
                 }
+                setPaddingRelative(context.dp(UiSpace.L), context.dp(UiSpace.S), context.dp(UiSpace.L), context.dp(UiSpace.S))
             }
             isChecked = value == current
             setOnClickListener { update(value) }
         }, RadioGroup.LayoutParams(RadioGroup.LayoutParams.MATCH_PARENT, RadioGroup.LayoutParams.WRAP_CONTENT).apply {
-            bottomMargin = context.dp(6)
+            bottomMargin = context.dp(UiSpace.S)
         })
     }
     addView(group)
@@ -223,49 +243,29 @@ fun MainActivity.renderAbout() {
     content.apply {
         heading("About LifeAnchor")
         card(Palette.mint) {
-            illustration(R.drawable.illustration_mission, if (resources.configuration.fontScale > 1.3f) 76 else 104)
-            gap(8)
-            eyebrow("Our mission")
-            heading("Support everyday independence")
-            copy("LifeAnchor helps people with early-stage dementia or other memory difficulties check everyday details and follow familiar routines with support from someone they trust.")
+            illustratedHeading("Support everyday independence", R.drawable.illustration_mission)
+            gap(UiSpace.S)
+            supporting("LifeAnchor helps people experiencing memory difficulties find saved details, check their day, and follow familiar routines. They can invite someone they trust to help.")
         }
-        card(Palette.lavender) {
-            heading("What’s new")
-            eyebrow("More ways to ask and remember")
-            copy("Ask everyday questions in your own words, review quick memory drafts, or listen to an answer. Set the region and clock in Settings.")
-            eyebrow("Connect with family")
-            copy("Create an account from Family sharing. Scan a QR code or enter an invitation code, then review who invited you before joining.")
-            gap(8)
-            eyebrow("Save your everyday details")
-            copy("Use Save a memory on Home, Record an activity in My day, and Create routine in Guide. You can review dictated drafts before saving. Family space is optional.")
-            gap(8)
-            eyebrow("See the plans")
-            copy("Plans & Subscription is in Profile. Essential help stays free. Family Plus is planned.")
-            gap(12)
-            eyebrow("Easier to follow")
-            copy("Choose your answer language and region, try the tutorial, and add a name if you like. Practice remembers the example answer and routine step when you return.")
-            gap(12)
-            eyebrow("Ask from one place")
-            copy("Home keeps speaking and typing together. Suggested questions have more room at larger text sizes.")
-            gap(8)
-            eyebrow("Learn before setting up")
-            copy("Try a practice question or routine first. Find the tutorial again on Home.")
-            gap(8)
-            eyebrow("Use this phone offline")
-            copy("Use memories, your day, and routines with a phone profile. Each connected account has its own space.")
-            gap(8)
-            eyebrow("Keep the text in view")
-            copy("Type a question or correct the words LifeAnchor heard. You can read the answer if the phone can’t speak it.")
-            gap(8)
+        card {
+            sectionTitle("What’s new")
+            gap(UiSpace.L)
+            updateEntry("Ask from one place", "Type or speak on Home. Review a transcript before using dictated notes, activities, or routines.")
+            updateEntry("Find your family", "Start or join a family. Review the invitation before connecting and choose which questions to send.")
+            updateEntry("Make LifeAnchor easier to use", "Adjust appearance, voice, and time format in Settings. Replay the guided tour there whenever you need it.")
             status(if (BuildConfig.BUILD_TYPE == "qa") "Testing build ${BuildConfig.VERSION_NAME}" else "Version ${BuildConfig.VERSION_NAME}")
         }
         card(Palette.blue) {
-            heading("Answers you can trace")
-            copy("See what was saved, who answered, and when. If there’s no record, LifeAnchor says so.")
-        }
-        card {
-            heading("You choose what to share")
-            copy("Your speech is processed on this phone. A question is shared only when you choose to send it.")
+            illustratedHeading("Answers you can trace", R.drawable.illustration_listen)
+            gap(UiSpace.S)
+            supporting("See what was saved, who answered, and when. Phone-only memories, activities, and routines stay on this phone. Family sharing sends questions only when you choose to send them.")
         }
     }
+}
+
+private fun LinearLayout.updateEntry(title: String, description: String) {
+    eyebrow(title)
+    gap(UiSpace.XS)
+    supporting(description)
+    gap(UiSpace.L)
 }

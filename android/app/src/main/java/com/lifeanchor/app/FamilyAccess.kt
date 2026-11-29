@@ -56,7 +56,7 @@ internal fun MainActivity.openFamilyAccess() {
                 } else authenticateFamilyDevice(host, feedback) { commit(null, true) }
             }
         }
-        action("Cancel", Tone.TEXT) { dialog.cancel() }
+        action("Cancel") { dialog.cancel() }
     }
 }
 

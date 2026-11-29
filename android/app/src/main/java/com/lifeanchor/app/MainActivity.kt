@@ -363,21 +363,21 @@ class MainActivity : Activity() {
             }
             header.addView(switch, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
         }
-        val gutter = dp(if (config.screenWidthDp < 350) 16 else 20)
+        val gutter = dp(if (config.screenWidthDp < 350) UiSpace.L else 20)
         val guided = current.isSetup
         val width = if (guided) SETUP_WIDTH_DP else SCREEN_WIDTH_DP
         root.addView(contentColumn(header, width).apply {
             themed { setBackgroundColor(Palette.paper.color) }
             setPadding(gutter, 0, gutter, 0)
         }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-        root.addView(View(this).themed { setBackgroundColor(Palette.quiet.color) }, LinearLayout.LayoutParams(MATCH_PARENT, dp(1)))
+        root.addView(View(this).themed { setBackgroundColor(Palette.divider.color) }, LinearLayout.LayoutParams(MATCH_PARENT, dp(1)))
 
         val scroll = ScrollView(this).apply { isFillViewport = true }
         content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(0, dp(18), 0, dp(18))
+            setPadding(0, dp(if (guided) UiSpace.XL else UiSpace.L), 0, dp(UiSpace.XL))
         }
-        scroll.addView(contentColumn(content, width, balance = guided).apply {
+        scroll.addView(contentColumn(content, width).apply {
             setPadding(gutter, 0, gutter, 0)
         }, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         root.addView(scroll, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
@@ -392,7 +392,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             themed { setBackgroundColor(Palette.paper.color) }
         }
-        nav.addView(View(this).themed { setBackgroundColor(Palette.border.color) }, LinearLayout.LayoutParams(MATCH_PARENT, dp(2)))
+        nav.addView(View(this).themed { setBackgroundColor(Palette.divider.color) }, LinearLayout.LayoutParams(MATCH_PARENT, dp(1)))
         val config = resources.configuration
         val largeLabels = config.fontScale > 1.3f
         val columns = if (largeLabels && config.screenWidthDp < 430) 2 else 4

@@ -68,7 +68,7 @@ fun MainActivity.renderFamilyLock() {
         copy("Use your phone’s screen lock to protect caregiver records and settings.")
         if (!store.hasPin || store.allowsDeviceUnlock) deviceUnlockControl(this, feedback)
         if (setup && store.allowsDeviceUnlock) {
-            action("Back to Home", Tone.TEXT) { navigate(Screen.HOME) }
+            action("Back to Home") { navigate(Screen.HOME) }
             return@apply
         }
         val name = if (setup) field("Your name", "Name shown on records you save").limited(40) else null
@@ -131,7 +131,7 @@ fun MainActivity.renderFamilyLock() {
                 }
             }.start()
         }
-        action("Back to Home", Tone.TEXT) { navigate(Screen.HOME) }
+        action("Back to Home") { navigate(Screen.HOME) }
     }
 }
 
@@ -200,10 +200,22 @@ internal fun MainActivity.renderMemoryEditor(memory: Memory?, destination: Scree
             aliases.hint = hints.alias
         }
         name = field("Name", examples.name, memory?.name ?: draft?.name.orEmpty()).limited(80)
+        this@renderMemoryEditor.dictation(this, "Dictate name", name) { transcript ->
+            name.setText(transcript)
+            name.requestFocus()
+        }
         detail = field("Answer to read aloud", examples.answer, memory?.detail ?: draft?.detail.orEmpty(), lines = 3).limited(480)
-        aliases = field("Other ways to ask · optional", examples.alias,
+        this@renderMemoryEditor.dictation(this, "Dictate answer", detail) { transcript ->
+            detail.setText(transcript)
+            detail.requestFocus()
+        }
+        aliases = field("Other ways to ask (Optional)", examples.alias,
             memory?.aliases?.joinToString(", ").orEmpty()).limited(240)
-        val expires = dateField("Available through · optional", memory?.expires.orEmpty())
+        this@renderMemoryEditor.dictation(this, "Dictate other ways to ask", aliases) { transcript ->
+            aliases.setText(transcript)
+            aliases.requestFocus()
+        }
+        val expires = dateField("Available through (Optional)", memory?.expires.orEmpty())
         val feedback = status()
         gap(5)
         action("Save memory", Tone.PRIMARY) {
@@ -227,16 +239,7 @@ internal fun MainActivity.renderMemoryEditor(memory: Memory?, destination: Scree
                 }
             }
         }
-        action("Cancel", Tone.TEXT) { navigate(destination) }
-        if (voice.canRecognize) card {
-            val fields = listOf("Name" to name, "Answer to read aloud" to detail, "Other ways to ask" to aliases)
-            val target = choice("Field to dictate", fields.map { it.first }, 0)
-            this@renderMemoryEditor.dictation(this, "Dictate this field") { transcript ->
-                val selected = fields[target.selectedItemPosition].second
-                selected.setText(transcript)
-                selected.requestFocus()
-            }
-        }
+        action("Cancel") { navigate(destination) }
         if (memory != null) {
             action("Delete memory", Tone.TEXT) {
                 confirmDelete(memory.name, "memory", memory.id, destination, feedback, memory.recordedByYou)
@@ -254,12 +257,13 @@ internal fun MainActivity.renderActivityLog(destination: Screen) {
         heading("Record activities")
         gap()
         copy("Save completed activities and upcoming appointments.")
-        action("Add an activity or appointment", Tone.PRIMARY) { renderEventEditor(null, destination) }
-        if (voice.canRecognize) dictation(this, "Dictate an activity") { renderActivityReview(it, destination) }
+        val add = action("Add an activity or appointment", Tone.PRIMARY) { renderEventEditor(null, destination) }
+        dictation(this, "Dictate an activity", add) { renderActivityReview(it, destination) }
         if (events.isEmpty()) {
             card {
-                heading("No activities yet")
-                copy("Saved activities and appointments appear here.")
+                illustratedHeading("No activities yet", R.drawable.illustration_calendar)
+                gap(UiSpace.XS)
+                supporting("Saved activities and appointments appear here.")
             }
         }
         for (event in events) {
@@ -308,7 +312,7 @@ private fun MainActivity.renderEventEditor(event: DayEvent?, destination: Screen
             }
             else saveLocalChange(feedback, destination, event?.recordedByYou) { store.saveEvent(updated) }
         }
-        action("Cancel", Tone.TEXT) { navigate(destination) }
+        action("Cancel") { navigate(destination) }
         if (event != null) {
             action("Delete activity", Tone.TEXT) {
                 confirmDelete(event.title, "event", event.id, destination, feedback, event.recordedByYou)
@@ -341,7 +345,7 @@ internal fun MainActivity.renderActivityReview(words: String, destination: Scree
             action("Enter details by hand", Tone.PRIMARY) {
                 renderEventEditor(null, destination, words.take(120).takeUnless(::isMedication).orEmpty())
             }
-            action("Back to activities", Tone.TEXT) { navigate(destination) }
+            action("Back to activities") { navigate(destination) }
             return
         }
         gap(5)
@@ -495,7 +499,7 @@ fun MainActivity.renderFamilyReply(request: Question, connected: Boolean = false
         }
         saveButton = action("Save reply", Tone.PRIMARY) { save(unconfirmed = false) }
         unsureButton = action("I can’t confirm") { save(unconfirmed = true) }
-        action("Cancel", Tone.TEXT) { navigate(inbox) }
+        action("Cancel") { navigate(inbox) }
     }
 }
 
@@ -531,7 +535,7 @@ private fun LinearLayout.dateField(label: String, initial: String): EditText {
     val example = activity.displayDate(LocalDate.of(2026, 11, 29))
     val shown = runCatching { LocalDate.parse(initial) }.getOrNull()?.let(activity::displayDate).orEmpty()
     val value = field(label, example, shown, inputType = InputType.TYPE_CLASS_DATETIME or InputType.TYPE_DATETIME_VARIATION_DATE)
-    action("Choose date", Tone.TEXT) {
+    accessoryRow(value).iconAction("Choose date", R.drawable.ic_context_date) {
         val date = activity.readDate(value.text.toString()) ?: activity.today()
         activity.chooseDate(date) { value.setText(activity.displayDate(it)) }
     }

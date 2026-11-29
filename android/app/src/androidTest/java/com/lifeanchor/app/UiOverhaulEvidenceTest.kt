@@ -1,0 +1,145 @@
+package com.lifeanchor.app
+
+import android.graphics.Rect
+import android.graphics.drawable.BitmapDrawable
+import android.view.View
+import android.view.ViewGroup
+import android.widget.Button
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.RadioButton
+import android.widget.ScrollView
+import android.widget.TextView
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.UiDevice
+import com.google.zxing.BinaryBitmap
+import com.google.zxing.RGBLuminanceSource
+import com.google.zxing.common.HybridBinarizer
+import com.google.zxing.qrcode.QRCodeReader
+import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class UiOverhaulEvidenceTest {
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val device = UiDevice.getInstance(instrumentation)
+    private val fixtures = File(instrumentation.targetContext.filesDir, "ui-overhaul")
+    private val demoInvitation = "0123456789abcdef0123456789abcdef"
+
+    @Test fun capturesMarkedSurfacesAndVerifiesActionBounds() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            fun screen(destination: Screen, file: String) {
+                scenario.onActivity { it.navigate(destination) }
+                capture(file)
+            }
+
+            scenario.onActivity { activity ->
+                activity.store.finishSetup("Alex")
+                activity.store.autoSpeak = false
+                activity.navigate(Screen.HOME)
+                activity.openPanel("Invite someone you trust") { dialog ->
+                    renderInvitationContent(demoInvitation, "Alex", ProfileAvatar.SUNRISE) {}
+                    action("Close") { dialog.dismiss() }
+                }
+            }
+            capture("01-invitation")
+            scenario.onActivity { activity ->
+                val decor = checkNotNull(activity.activePanel?.window?.decorView)
+                val image = decor.views().filterIsInstance<ImageView>().single {
+                    it.contentDescription?.startsWith("Family invitation QR code") == true
+                }
+                val bitmap = (image.drawable as BitmapDrawable).bitmap
+                val pixels = IntArray(bitmap.width * bitmap.height)
+                bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+                val decoded = QRCodeReader().decode(BinaryBitmap(
+                    HybridBinarizer(RGBLuminanceSource(bitmap.width, bitmap.height, pixels)),
+                ))
+                assertEquals(demoInvitation, FamilyInvitation.fromQr(decoded.text))
+                assertEquals(android.graphics.Color.WHITE, bitmap.getPixel(0, 0))
+                val area = checkNotNull(decor.views().filterIsInstance<ScrollView>().firstOrNull())
+                area.scrollTo(0, area.getChildAt(0).height)
+            }
+            capture("02-invitation-footer")
+            scenario.onActivity { activity ->
+                val decor = checkNotNull(activity.activePanel?.window?.decorView)
+                val close = decor.control("Close")
+                val visible = Rect()
+                assertTrue("Close must be reachable within the dialog", close.getGlobalVisibleRect(visible))
+                assertTrue(visible.height() >= activity.dp(48))
+                close.performClick()
+                activity.navigate(Screen.CONNECTED)
+                activity.content.removeAllViews()
+                with(activity.content) {
+                    illustratedHeading("Shared questions", R.drawable.illustration_trusted)
+                    gap(UiSpace.XS)
+                    supporting("Review and answer the questions shared with you.")
+                    sharedConnection(CloudRole.PRIYA, "Morgan")
+                    action("Refresh requests") {}
+                    emptySharedQuestions()
+                    action("Back to Family sharing") {}
+                }
+            }
+            capture("03-shared-questions")
+            screen(Screen.WELCOME, "04-welcome")
+            screen(Screen.LANGUAGE, "05-answer-language")
+            scenario.onActivity { activity ->
+                activity.content.views().filterIsInstance<RadioButton>().forEach {
+                    assertTrue("Language choices have a 48 dp touch target", it.measuredHeight >= activity.dp(48))
+                }
+                activity.startTutorial(Screen.HOME)
+            }
+            capture("06-tutorial-home")
+            scenario.onActivity { it.moveTutorial(1) }
+            capture("07-tutorial-remember")
+            scenario.onActivity { it.moveTutorial(2) }
+            capture("08-tutorial-day")
+            scenario.onActivity { it.finishTutorial() }
+            screen(Screen.SETTINGS, "09-settings")
+            screen(Screen.PLANS_PREVIEW, "10-plans")
+            screen(Screen.ABOUT, "11-about")
+            screen(Screen.PROFILE, "12-profile")
+            scenario.onActivity { activity ->
+                activity.content.control("Edit profile picture").performClick()
+                assertTrue("Avatar chooser should remain available", activity.activePanel != null)
+                activity.activePanel?.dismiss()
+            }
+
+            screen(Screen.LOCAL_MEMORY, "13-memory-editor")
+            scenario.onActivity { activity ->
+                val nameMic = activity.content.views().filterIsInstance<Button>().single {
+                    it.contentDescription?.startsWith("Dictate name") == true
+                }
+                assertTrue(nameMic.measuredWidth >= activity.dp(48) && nameMic.measuredHeight >= activity.dp(48))
+                assertTrue(activity.content.views().filterIsInstance<TextView>().none {
+                    it.text == "Review transcript" && it.visibility == View.VISIBLE
+                })
+                activity.content.control("Choose date").requestRectangleOnScreen(Rect(0, 0, 40, activity.dp(48)), true)
+            }
+            capture("14-memory-date")
+            screen(Screen.LOCAL_ACTIVITY, "15-activities")
+            screen(Screen.LOCAL_ROUTINE, "16-routine-editor")
+        }
+    }
+
+    private fun View.control(name: String): Button =
+        views().filterIsInstance<Button>().single { it.text == name || it.contentDescription == name }
+
+    private fun View.views(): Sequence<View> = sequence {
+        yield(this@views)
+        if (this@views is ViewGroup) for (index in 0 until childCount) yieldAll(getChildAt(index).views())
+    }
+
+    private fun capture(label: String) {
+        instrumentation.waitForIdleSync()
+        device.waitForIdle(2_500)
+        // The screenshot reads the compositor, which can still have the previous UI frame.
+        Thread.sleep(180)
+        assertTrue("Could not capture $label", (fixtures.isDirectory || fixtures.mkdirs()) &&
+            device.takeScreenshot(File(fixtures, "$label.png")))
+    }
+}

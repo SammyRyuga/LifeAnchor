@@ -6,16 +6,16 @@ internal fun MainActivity.renderQuickMemory(destination: Screen = Screen.REMEMBE
     with(content) {
         heading("Remember something")
         val speechAvailable = voice.canRecognize
-        action("Type something to remember", if (speechAvailable) Tone.KEYBOARD else Tone.PRIMARY) {
+        val type = action("Type something to remember", Tone.PRIMARY) {
             reviewQuickMemory(MemoryDraft("", ""), destination)
         }
         if (speechAvailable) {
-            this@renderQuickMemory.dictation(this, "Say something to remember") { transcript ->
+            this@renderQuickMemory.dictation(this, "Say something to remember", type) { transcript ->
                 reviewQuickMemory(proposeMemory(transcript), destination, transcript)
             }
         } else if (preferVoice) copy("Speaking is unavailable on this phone. You can type the memory.")
         action("Open detailed editor", Tone.TEXT) { renderMemoryEditor(null, destination) }
-        action("Cancel", Tone.TEXT) { navigate(destination) }
+        action("Cancel") { navigate(destination) }
     }
 }
 
@@ -43,7 +43,7 @@ internal fun MainActivity.reviewQuickMemory(draft: MemoryDraft, destination: Scr
         action("Open detailed editor", Tone.TEXT) {
             renderMemoryEditor(null, destination, draft.copy(name = name.text.toString(), detail = detail.text.toString()))
         }
-        action("Cancel", Tone.TEXT) { navigate(destination) }
+        action("Cancel") { navigate(destination) }
     }
 }
 
@@ -78,7 +78,7 @@ internal fun MainActivity.renderLocationUpdate(previous: Memory, proposal: Strin
                 saveLocalChange(feedback, destination, previous.recordedByYou) { store.markLocationOutdated(previous) }
             }
         }
-        action("Cancel", Tone.TEXT) { navigate(destination) }
+        action("Cancel") { navigate(destination) }
         val history = store.locationHistory(previous.id)
         if (history.isNotEmpty()) card {
             heading("Previous locations")
