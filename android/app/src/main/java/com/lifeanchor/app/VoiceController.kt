@@ -140,6 +140,7 @@ class VoiceController(private val activity: MainActivity) {
         onNoSpeech: (() -> Unit)? = null,
         commandMode: Boolean = false,
         onPartial: ((String) -> Unit)? = null,
+        needsReview: ((List<String>, FloatArray?) -> Boolean)? = null,
         result: (String, Language) -> Unit,
     ) {
         val fallback = if (commandMode) "You can use the routine buttons." else "You can type instead."
@@ -239,14 +240,16 @@ class VoiceController(private val activity: MainActivity) {
                     }
                     override fun onResults(results: Bundle?) {
                         if (recognizer !== engine) return
-                        val words = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
-                        val confidence = results?.getFloatArray(SpeechRecognizer.CONFIDENCE_SCORES)?.firstOrNull()
+                        val candidates = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
+                        val words = candidates.firstOrNull().orEmpty()
+                        val scores = results?.getFloatArray(SpeechRecognizer.CONFIDENCE_SCORES)
                         finishListening()
                         if (words.isBlank()) {
                             reportNoSpeech()
                         } else {
                             val detected = if (automatic) speechLanguage(detectedTag, words, responseLanguage) else responseLanguage
-                            if (onUncertain != null && needsTranscriptReview(confidence)) onUncertain(words, detected)
+                            val review = needsReview?.invoke(candidates, scores) ?: needsTranscriptReview(scores?.firstOrNull())
+                            if (onUncertain != null && review) onUncertain(words, detected)
                             else result(words, detected)
                         }
                     }
@@ -254,7 +257,7 @@ class VoiceController(private val activity: MainActivity) {
                 val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
                     .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                     .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
-                    .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+                    .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, if (commandMode) 3 else 1)
                     .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, onPartial != null)
                 var started = false
                 fun start(installed: List<String>?) {

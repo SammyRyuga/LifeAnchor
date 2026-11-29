@@ -180,6 +180,7 @@ private fun MainActivity.routineVoiceControls(
                 }
             },
             commandMode = true,
+            needsReview = { candidates, scores -> routineCommandNeedsReview(candidates, scores, paused) },
         ) { heard, _ ->
             if (card.isAttachedToWindow) {
                 val command = guideCommand(heard, paused)

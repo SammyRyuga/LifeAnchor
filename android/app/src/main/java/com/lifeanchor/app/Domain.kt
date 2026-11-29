@@ -79,6 +79,19 @@ fun guideCommand(text: String, paused: Boolean = true): GuideCommand? = when (no
     else -> null
 }
 
+internal fun routineCommandNeedsReview(candidates: List<String>, scores: FloatArray?, paused: Boolean): Boolean {
+    val best = candidates.firstOrNull()?.let { guideCommand(it, paused) } ?: return true
+    // Android can omit confidence scores or use -1 when the engine has no estimate.
+    val confidence = scores?.firstOrNull()?.takeUnless { it == -1f }
+    if (confidence != null && needsTranscriptReview(confidence)) return true
+    return candidates.drop(1).withIndex().any { (index, words) ->
+        val alternative = guideCommand(words, paused)
+        val alternativeScore = scores?.getOrNull(index + 1)?.takeIf { it in 0f..1f }
+        alternative != null && alternative != best &&
+            (confidence == null || alternativeScore == null || confidence - alternativeScore <= .20f)
+    }
+}
+
 data class Question(
     val id: String, val key: String, val text: String, val day: String, val askedAt: Long,
     val reply: String? = null, val replyAt: Long? = null, val author: String = "Trusted person",
