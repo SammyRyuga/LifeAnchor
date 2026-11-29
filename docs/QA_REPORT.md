@@ -24,7 +24,7 @@ The RC 1 packaging rerun built the debug and QA variants with Android API 36. Th
 - The final public QA build and its Android 16 core suite passed. The four tests cover onboarding and practice restoration, personal storage and attribution, the private scanner component, and unlinked plans. The initial run stopped while checking the author label. The rerun waited for Remember and verified both the saved record and visible author. All 28 JVM tests passed. Lint reported zero errors and 79 warnings. The SDK guard for the speech callback and explicit backup policy address actionable warnings. The remaining warnings chiefly track strings and existing manifest, component and resource concerns.
 
 The lint report has 74 `SetTextI18n` warnings and one each for `ObsoleteSdkInt`, `StaticFieldLeak`, `UnusedAttribute`, `UnusedResources` and `ViewConstructor`. The remaining localization work is distinct from the answer-language choice. The Android 13+ Back manifest attribute remains intentional, and the scanner overlay uses a programmatic constructor.
-- The fresh RC 2 Chrome suite and all three disposable PostgreSQL assertion groups passed. An isolated GoTrue and Mailpit test verified the email-code recovery contract, generic responses, invalid and reused code rejection, and replacement-password login.
+- The fresh RC 2 Chrome suite and all three disposable PostgreSQL assertion groups passed. An isolated GoTrue and Mailpit test verified the email-code recovery contract, generic responses, invalid and reused code rejection, and replacement-password login. A separately configured Android build also verified the flow from requesting the code to changing the synthetic password and returning to login.
 
 | Scope | Command | Observed result |
 | --- | --- | --- |
