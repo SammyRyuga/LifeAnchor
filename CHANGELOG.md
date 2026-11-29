@@ -1,13 +1,13 @@
 # LifeAnchor changelog
 
-## 1.3.0 · Unreleased
+## 1.3.0 · Stable
 
 - Use Home and Remember to save or update personal memories by voice or typing. Record activities and appointments, and create routines with familiar-voice instructions and daily reminders. Everyday assistance works without an account or Family space.
 - Get started with language and regional settings, an interactive tutorial, and an optional name. Existing profiles keep their records and settings.
 - Ask everyday questions in more natural language, review dictated appointments, and listen to saved answers. Exact routine commands such as “Next” act directly when the recognizer finds no competing command.
 - Connect with a trusted helper using a QR invitation or code. Family space protects caregiver-authored records. Sharing a question requires consent, and replies identify who answered.
 - Choose Light, Dark, or device appearance on Android. The website and browser demo follow the system initially and remember a manual theme choice.
-- Two-phone physical pairing, extended Hindi recognition, physical TalkBack, and reminder behavior after a device reboot remain pending. Stable publication also requires the original signing identity and a verified upgrade over v1.2.5.
+- The published APK uses the same signing certificate as v1.2.5. Ryan confirmed the in-place upgrade on an isolated emulator. Physical upgrade, live-account migration, two-phone physical pairing, extended Hindi recognition, physical TalkBack, and reminder behavior after reboot remain pending. [Release and verification](docs/RELEASE_READINESS.md)
 
 ## 1.3.0 RC 4 · Local review candidate
 
@@ -30,7 +30,7 @@
 - Public QA builds require the approved hosted client configuration. Android builds without it offer a phone profile and explain that connected Family sharing is unavailable.
 - Activity and routine dictation keep their controls in place and ask you to review the text. Routine recording has separate finish and cancel actions.
 - Open Plans & Subscription from Profile or Plans in the website footer. LifeAnchor Free is ₹0. The proposed ₹149/month Family Plus is unavailable for purchase.
-- LifeAnchor testing build remains a separate installation. The stable APK remains v1.2.5.
+- The LifeAnchor testing build used a separate installation. At the time, v1.2.5 was the stable release.
 
 ## 1.3.0 RC 2 · Android layout and accessibility
 

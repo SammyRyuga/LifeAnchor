@@ -46,7 +46,7 @@ The Docker demo needs **no environment variables, `.env` file, or Supabase crede
 
 Set up your answer language, regional preferences, and optional name. Try the tutorial or skip it and start using the app. English and Hindi speech availability depends on the Android device and its installed offline models and voices.
 
-In the 1.3.0 development source, open **Profile → Settings → Appearance** and choose **Light**, **Dark**, or **Use device settings**. The setting applies immediately and is saved on the device. The website and browser demo follow your device theme on first visit. Use the sun or moon button in the header to switch themes and save your preference.
+In LifeAnchor 1.3.0, open **Profile → Settings → Appearance** and choose **Light**, **Dark**, or **Use device settings**. The setting applies immediately and is saved on the device. The website and browser demo follow your device theme on first visit. Use the sun or moon button in the header to switch themes and save your preference.
 
 ### Android screens
 
@@ -100,9 +100,9 @@ Personal memories, activities, routines, and their audio stay in private applica
 
 | Channel | Install or review |
 | --- | --- |
-| Stable · v1.2.5 | [APK](https://github.com/SammyRyuga/LifeAnchor/releases/download/v1.2.5/LifeAnchor-1.2.5.apk) · [Release notes and checksum](https://github.com/SammyRyuga/LifeAnchor/releases/tag/v1.2.5) |
+| Stable · v1.3.0 | [APK](https://github.com/SammyRyuga/LifeAnchor/releases/download/v1.3.0/LifeAnchor-1.3.0.apk) · [SHA-256](https://github.com/SammyRyuga/LifeAnchor/releases/download/v1.3.0/LifeAnchor-1.3.0.apk.sha256) · [Release notes](https://github.com/SammyRyuga/LifeAnchor/releases/tag/v1.3.0) |
+| Earlier stable · v1.2.5 | [Release notes and downloads](https://github.com/SammyRyuga/LifeAnchor/releases/tag/v1.2.5) |
 | Public testing · v1.3.0 RC 3 | [QA APK](https://github.com/SammyRyuga/LifeAnchor/releases/download/v1.3.0-rc.3/LifeAnchor-1.3.0-rc.3-qa.apk) · [Testing notes and checksum](https://github.com/SammyRyuga/LifeAnchor/releases/tag/v1.3.0-rc.3) |
-| Upcoming · v1.3.0 | Stable source uses version code 5. The APK download will be available after signing and verification of the in-place upgrade from v1.2.5. [Changelog](CHANGELOG.md) |
 
 For the public testing build, use fictional records. The QA package installs separately from the stable app. [Public product website](https://life-anchor.onrender.com/)
 
@@ -111,7 +111,7 @@ For the public testing build, use fictional records. The QA package installs sep
 - **Android** takes JDK 17 and Android SDK Platform 36. From `android/`, run `./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug`. Use `gradlew.bat` on Windows. Connected QA builds require the project's approved publishable client settings. [Build and install](docs/android.md)
 - **Browser and database** checks cover the local demo with synthetic audio and household access rules against disposable PostgreSQL. [Commands and observed results](docs/QA_REPORT.md)
 - **Device testing** records emulator results separately from owner-confirmed speech and playback on the OnePlus. [Physical QA](docs/PHYSICAL_QA_RC4.md) · [Accessibility audit](docs/ACCESSIBILITY_AUDIT.md)
-- **Known limitations.** Android 12 or later and compatible installed models are required for on-device recognition. Automatic language switching and interim transcripts vary by device. Saved text keeps its original language. Android can delay reminders. Two-phone physical pairing, extended Hindi recognition, physical TalkBack, and reminder behavior after a device reboot remain pending. [Release checklist](docs/RELEASE_READINESS.md)
+- **Known limitations.** Android 12 or later and compatible installed models are required for on-device recognition. Automatic language switching and interim transcripts vary by device. Saved text keeps its original language. Android can delay reminders. Physical upgrade, live-account migration, two-phone physical pairing, extended Hindi recognition, physical TalkBack, and reminder behavior after reboot remain pending. [Release checklist](docs/RELEASE_READINESS.md)
 
 ## Plans and submission
 

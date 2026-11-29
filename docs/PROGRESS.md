@@ -1,11 +1,15 @@
 # LifeAnchor stabilization progress
 
+## Stable v1.3.0
+
+- GitHub has published v1.3.0. The downloaded APK matches the published SHA-256 and the original v1.2.5 signing certificate. Ryan reported an in-place emulator upgrade with records retained. Physical upgrade, live-account migration, two-phone pairing, extended Hindi recognition, physical TalkBack and reminders after reboot remain pending. [Release verification](RELEASE_READINESS.md)
+
 ## RC 4 candidate
 
 - Revision 6 (13009) adds a saved appearance preference. The OnePlus passed in-place upgrade, appearance, data, voice, and reminder checks. Website and demo use a shared browser preference. Two-phone Family sharing and physical TalkBack remain pending.
 
 - Revision 5 (version code 13008) is installed in place on the OnePlus review phone. The owner confirmed that “Next” advances directly, “Next or pause” leaves progress alone, and the delivered reminder opens the correct routine. Reminder change, pause, resume and removal also passed. The owner approved consolidating revision 5 into `main`. [Physical QA](PHYSICAL_QA_RC4.md)
-- The approved development work starts from `3e669f8781955101135f3a0a2f2780a05e0de279`. Public downloads are v1.2.5 (stable) and RC 3 (pre-release). Two-phone Family sharing will be tested before public release.
+- The approved RC 4 development started from `3e669f8781955101135f3a0a2f2780a05e0de279`. At that checkpoint the public downloads were v1.2.5 (stable) and RC 3 (pre-release).
 - Onboarding now goes from language and region through the tutorial to an optional name. Earlier phone profiles keep their setup and data.
 - Home and Remember save personal memories, My day records activities and appointments, and Guide creates, records, plays and schedules routines without a passcode or account. Protected Family space manages caregiver-authored records and shared requests.
 - Android interprets more everyday questions, offers editable memory and activity drafts, keeps location history, and provides on-demand speech. Guide has labeled icons and applies exact voice commands with no competing match directly.
@@ -17,7 +21,7 @@
 
 - Family sharing offers account creation, login, QR scanning and code entry. The invite names the trusted role and inviter and requires a separate confirmation. Public QA embeds the approved client's settings, checked with a read-only request to the existing Auth service.
 - Family space uses stable controls for dictation and recording. Recognition results and step audio remain drafts until explicitly reviewed and saved. Cancellation clears outstanding microphone callbacks.
-- Plans is reachable from Android Profile and the website footer. The README and site show genuine emulator captures with fictional records. The stable download stays at v1.2.5.
+- Plans is reachable from Android Profile and the website footer. The README and site show genuine emulator captures with fictional records. At the RC 3 checkpoint the stable download was v1.2.5.
 
 ## Verification
 
@@ -30,4 +34,4 @@
 ## Remaining
 
 - Verify English and Hindi speech, physical microphones, camera pairing, TalkBack and notifications using the [physical test procedure](RELEASE_READINESS.md#physical-rc-3-checks).
-- Verify the original signing identity and migration from v1.2.5 before updating the stable download. Keep hosted recovery disabled until its mail template and delivery are approved and verified.
+- Verify physical upgrade and live-account migration from v1.2.5. Keep hosted recovery disabled until its mail template and delivery are approved and verified.

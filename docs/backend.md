@@ -16,7 +16,7 @@ Android can use a six-digit recovery code from the person’s verified inbox. Th
 
 The recovery entry remains off by default. Before enabling it for a hosted build, obtain approval for the project’s **Reset password** email template, configure the template to send `{{ .Token }}`, and verify the six-digit code and approved mail transport with synthetic accounts in staging. Build with the approved project URL, its publishable key and `LIFEANCHOR_RECOVERY_CODES=true` only once that contract is in place. The QA release uses the default off setting. [Supabase email templates](https://supabase.com/docs/guides/auth/auth-email-templates#template-variables)
 
-Version 1.2.5 used one local database across sign-ins and stored no ownership link. The upgraded app keeps those files in place in the phone profile. A connected account opens its own local space. Sign out from Family sharing to return to the phone profile and find earlier records. Test this path with the original signing identity before release.
+Version 1.2.5 used one local database across sign-ins and stored no ownership link. The upgraded app keeps those files in place in the phone profile. A connected account opens its own local space. Sign out from Family sharing to return to the phone profile and find earlier records. Testing this path with live accounts on a physical phone remains pending.
 
 The Android review screen shows **Invited by** after checking the invitation for the signed-in recipient. The preview returns the sender’s display name, selected profile portrait, and expiry. Profile portraits are built into the app. The account stores a preset identifier for display, and role checks use household membership. The invitation is consumed when the recipient chooses **Join family**.
 
