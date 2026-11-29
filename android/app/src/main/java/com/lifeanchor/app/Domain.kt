@@ -79,7 +79,8 @@ data class Question(
     val reply: String? = null, val replyAt: Long? = null, val author: String = "Trusted person",
     val lunchTime: String? = null, val unconfirmed: Boolean = false,
 )
-data class Source(val name: String, val at: Long, val recordedByYou: Boolean = false)
+enum class SourceKind { SAVED_RECORD, PERSONAL_MEMORY, TRUSTED_REPLY }
+data class Source(val name: String, val at: Long, val kind: SourceKind = SourceKind.SAVED_RECORD)
 data class Answer(
     val message: String, val source: Source? = null, val shareKey: String? = null,
     val routineId: String? = null,
@@ -234,7 +235,7 @@ fun answerQuestion(
         val repliedAt = saved.replyAt ?: return Answer(choose(
             "Your question is waiting for a reply.", "आपका सवाल जवाब का इंतज़ार कर रहा है।",
         ))
-        val source = Source(saved.author, repliedAt)
+        val source = Source(saved.author, repliedAt, SourceKind.TRUSTED_REPLY)
         if (saved.unconfirmed) return Answer(choose(
             "${saved.author} couldn’t confirm this.", "${saved.author} इसकी पुष्टि नहीं कर सकीं।",
         ), source)
@@ -332,7 +333,10 @@ fun answerQuestion(
         if (valid.map { normalized(it.detail) }.distinct().size > 1) return unknown(key,
             "I found conflicting records.", "अलग-अलग जवाब दर्ज हैं।")
         val memory = valid.maxByOrNull { it.recordedAt }
-        if (memory != null) return Answer(memory.detail, Source(memory.author, memory.recordedAt, memory.recordedByYou))
+        if (memory != null) {
+            val kind = if (memory.recordedByYou) SourceKind.PERSONAL_MEMORY else SourceKind.SAVED_RECORD
+            return Answer(memory.detail, Source(memory.author, memory.recordedAt, kind))
+        }
         if (allMatches.isNotEmpty()) return unknown(key, "That record has expired.", "उस रिकॉर्ड की समय-सीमा खत्म हो गई है।")
         return unknown(key, "I don’t have that saved.", "यह जानकारी दर्ज नहीं है।")
     }

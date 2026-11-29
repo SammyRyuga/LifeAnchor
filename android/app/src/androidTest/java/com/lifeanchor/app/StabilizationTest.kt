@@ -73,7 +73,19 @@ class StabilizationTest {
             capture("personal-memory")
             scenario.onActivity {
                 assertTrue(it.store.memories().single().recordedByYou)
+                val request = it.store.ask(LUNCH_KEY, "Did I have lunch today?", it.today())
+                it.store.saveQuestion(request.copy(
+                    replyAt = System.currentTimeMillis(), author = "Test trusted person", unconfirmed = true,
+                ))
             }
+            tap("Home")
+            tap("Type instead")
+            device.findObject(fields.instance(0)).setText("Did I have lunch today?")
+            tap("Ask")
+            verify("Trusted person’s reply")
+            verify("Test trusted person couldn’t confirm this.")
+            verify("Reported by Test trusted person")
+            capture("trusted-reply")
         }
     }
 

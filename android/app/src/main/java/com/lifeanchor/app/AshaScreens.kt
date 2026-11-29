@@ -282,6 +282,8 @@ fun MainActivity.renderHome() {
             resultArea.card {
                 val connected = answer.shareKey != null && answer.shareKey == connectedKey && cloud.role == CloudRole.ASHA
                 eyebrow(when {
+                    answer.source?.kind == SourceKind.TRUSTED_REPLY ->
+                        words("Trusted person’s reply", "भरोसे के व्यक्ति का जवाब")
                     answer.source != null -> words("From your records", "आपके रिकॉर्ड से")
                     answer.shareKey != null -> words("No clear record", "कोई स्पष्ट रिकॉर्ड नहीं")
                     sharedPending -> words("Question shared", "सवाल साझा किया")
@@ -291,7 +293,7 @@ fun MainActivity.renderHome() {
                 heading(answer.message)
                 val source = answer.source
                 if (source != null) {
-                    val attribution = if (source.recordedByYou) words("Recorded by you", "आपने दर्ज किया")
+                    val attribution = if (source.kind == SourceKind.PERSONAL_MEMORY) words("Recorded by you", "आपने दर्ज किया")
                         else words("Reported by ${source.name}", "${source.name} ने दर्ज किया")
                     recordNote(attribution, recordedTime(source.at))
                 }

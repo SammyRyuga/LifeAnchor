@@ -46,7 +46,7 @@ class DomainTest {
         val memory = glasses.copy(name = "Café", aliases = emptyList(), author = "You", recordedByYou = true)
         val answer = query("Where is Cafe\u0301?", memories = listOf(memory))
         assertEquals(memory.detail, answer.message)
-        assertEquals(Source("You", 1L, recordedByYou = true), answer.source)
+        assertEquals(Source("You", 1L, SourceKind.PERSONAL_MEMORY), answer.source)
     }
 
     @Test fun expiredAndContradictoryMemoriesNeedConfirmation() {
@@ -74,10 +74,11 @@ class DomainTest {
         assertTrue(query(question, questions = listOf(pending)).message.contains("waiting"))
         val confirmed = pending.copy(lunchTime = "13:00", replyAt = 4L)
         val answer = query(question, questions = listOf(confirmed))
-        assertEquals(Source("Priya", 4L), answer.source)
+        assertEquals(Source("Priya", 4L, SourceKind.TRUSTED_REPLY), answer.source)
         assertTrue(answer.message.contains("1:00"))
         val unconfirmed = query(question, questions = listOf(pending.copy(replyAt = 4L, unconfirmed = true)))
         assertTrue(unconfirmed.message.contains("couldn’t confirm"))
+        assertEquals(Source("Priya", 4L, SourceKind.TRUSTED_REPLY), unconfirmed.source)
         assertNull(unconfirmed.shareKey)
     }
 
@@ -179,7 +180,7 @@ class DomainTest {
         assertTrue(query(text, questions = listOf(request)).message.contains("waiting"))
         val receipt = query(text, questions = listOf(request.copy(reply = "In the blue bowl.", replyAt = 4L)))
         assertEquals("Nila replied: In the blue bowl.", receipt.message)
-        assertEquals(Source("Nila", 4L), receipt.source)
+        assertEquals(Source("Nila", 4L, SourceKind.TRUSTED_REPLY), receipt.source)
         assertNull(query("Where are my glasses?", questions = listOf(request)).source)
         assertNotEquals(query("What is my next appointment").shareKey, query("Do I have an appointment today?").shareKey)
     }
