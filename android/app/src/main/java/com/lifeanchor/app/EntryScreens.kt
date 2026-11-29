@@ -16,7 +16,7 @@ import android.widget.LinearLayout
 internal fun MainActivity.openWelcomeSetup() = navigate(Screen.WELCOME)
 
 internal fun MainActivity.renderWelcome() = with(content) {
-    setupHeading("Welcome to Life Anchor",
+    setupHeading("Welcome to LifeAnchor",
         "Find a saved memory, check your day, or follow a familiar routine. You can get started on this phone without an account.",
         R.drawable.illustration_notes)
     gap(12)
@@ -34,13 +34,14 @@ internal fun MainActivity.renderSetupLanguage() = with(content) {
     options(listOf(Language.ENGLISH to "English", Language.HINDI to "हिन्दी"), store.language) {
         store.language = it
     }
+    action("Region and time", Tone.TEXT) { openRegionalPreferences() }
     gap(8)
     action("Next", Tone.PRIMARY) { startTutorial(Screen.LOCAL_ROLE) }
     backAndSkip(::navigateBack)
 }
 
 internal fun MainActivity.renderLocalRole() = with(content) {
-    setupHeading("Who is this for?", "Choose how you’ll use Life Anchor on this phone.")
+    setupHeading("Who is this for?", "Choose how you’ll use LifeAnchor on this phone.")
     gap(12)
     fun choose(role: ProfileRole) {
         store.profileRole = role
@@ -64,7 +65,7 @@ internal fun MainActivity.renderLocalProfile() = with(content) {
         }
         override fun afterTextChanged(text: Editable?) = Unit
     })
-    action("Open Life Anchor", Tone.PRIMARY) {
+    action("Open LifeAnchor", Tone.PRIMARY) {
         getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(name.windowToken, 0)
         store.finishSetup(name.text.toString().trim())
         resumeLocalSpace()
@@ -172,7 +173,7 @@ fun MainActivity.renderSignIn(fromWelcome: Boolean, fromInvitation: Boolean) {
     val host = content
     host.heading("Log in")
     if (showUnavailableAccountEntry(fromWelcome)) return
-    host.copy("Log in with your Life Anchor email and password.")
+    host.copy("Log in with your LifeAnchor email and password.")
     if (fromInvitation) {
         host.card(Palette.blue) {
             eyebrow("Joining a family")

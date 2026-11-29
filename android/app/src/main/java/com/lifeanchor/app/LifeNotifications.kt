@@ -85,12 +85,28 @@ internal class LifeNotifications(
         val delivered = prefs.getStringSet("family-delivered", emptySet()).orEmpty()
         if (events.all(delivered::contains)) return
         val title = if (role == CloudRole.PRIYA) "A family question is ready" else "A family reply is ready"
-        if (notify(FAMILY_CHANNEL, null, FAMILY_NOTIFICATION, title, "Open Life Anchor to view it.", OPEN_FAMILY_ALERT)) {
+        if (notify(FAMILY_CHANNEL, null, FAMILY_NOTIFICATION, title, "Open LifeAnchor to view it.", OPEN_FAMILY_ALERT)) {
             prefs.edit().putStringSet("family-delivered", events).apply()
         }
     }
 
     fun reminderTime(id: String): LocalTime? = routinePrefs.getString("routine:$id", null)?.let(LocalTime::parse)
+
+    internal fun agendaReminders(routines: List<Routine>, at: ZonedDateTime): List<AgendaReminder> {
+        if (!routineReminders || !allowed) return emptyList()
+        return routines.flatMap { routine ->
+            val time = reminderTime(routine.id)
+            if (time == null || reminderPaused(routine.id)) emptyList()
+            else {
+                val zone = reminderZone(routine.id)
+                val next = nextReminder(time, at.withZoneSameInstant(zone))
+                listOf(next, next.toLocalDate().plusDays(1).atTime(time).atZone(zone)).map {
+                    val local = it.withZoneSameInstant(at.zone)
+                    AgendaReminder(routine.name, local.toLocalTime(), local.toLocalDate())
+                }
+            }
+        }
+    }
 
     fun setRoutineReminders(enabled: Boolean) {
         routinePrefs.edit().putBoolean("routine-enabled", enabled).apply()
@@ -101,15 +117,22 @@ internal class LifeNotifications(
         }
     }
 
-    fun saveReminder(id: String, time: LocalTime) {
-        routinePrefs.edit().putString("routine:$id", time.toString()).apply()
+    fun saveReminder(id: String, time: LocalTime, zone: java.time.ZoneId? = null) {
+        routinePrefs.edit().putString("routine:$id", time.toString()).putString("zone:$id", zone?.id).apply()
         manager.cancel(reminderTag(id), ROUTINE_NOTIFICATION)
         scheduleReminder(id, time)
     }
 
     fun removeReminder(id: String) {
-        routinePrefs.edit().remove("routine:$id").apply()
+        routinePrefs.edit().remove("routine:$id").remove("zone:$id").remove("paused:$id").apply()
         cancelReminder(id)
+    }
+
+    fun reminderPaused(id: String): Boolean = routinePrefs.getBoolean("paused:$id", false)
+
+    fun pauseReminder(id: String, paused: Boolean) {
+        routinePrefs.edit().putBoolean("paused:$id", paused).apply()
+        if (paused) cancelReminder(id) else reminderTime(id)?.let { scheduleReminder(id, it) }
     }
 
     fun rescheduleReminders() {
@@ -125,14 +148,18 @@ internal class LifeNotifications(
         routinePrefs.all.keys.filter { it.startsWith("routine:") }.map { it.removePrefix("routine:") }
 
     private fun scheduleReminder(id: String, time: LocalTime) {
-        if (!routineReminders || space != LocalSpace.current(context)) return
+        if (!routineReminders || reminderPaused(id) || space != LocalSpace.current(context)) return
         val intent = alarmIntent(id).putExtra("time", time.toString())
         val pending = PendingIntent.getBroadcast(context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextReminder(time, ZonedDateTime.now()).toInstant().toEpochMilli(), pending)
+        val zone = reminderZone(id)
+        alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextReminder(time, ZonedDateTime.now(zone)).toInstant().toEpochMilli(), pending)
     }
 
+    private fun reminderZone(id: String): java.time.ZoneId =
+        routinePrefs.getString("zone:$id", null)?.let(java.time.ZoneId::of) ?: java.time.ZoneId.systemDefault()
+
     fun deliverReminder(id: String, scheduledTime: String?) {
-        if (!routineReminders) return
+        if (!routineReminders || reminderPaused(id) || space != LocalSpace.current(context)) return
         val time = reminderTime(id) ?: return
         if (time.toString() != scheduledTime) return
         val routineExists = LifeStore(context, space).use { store -> store.routines().any { it.id == id && it.steps.isNotEmpty() } }
@@ -141,7 +168,7 @@ internal class LifeNotifications(
             return
         }
         scheduleReminder(id, time)
-        notify(ROUTINE_CHANNEL, id, ROUTINE_NOTIFICATION, "It’s time for a routine", "Open Life Anchor to follow your steps.", OPEN_ROUTINE_REMINDER)
+        notify(ROUTINE_CHANNEL, id, ROUTINE_NOTIFICATION, "It’s time for a routine", "Open LifeAnchor to follow your steps.", OPEN_ROUTINE_REMINDER)
     }
 
     private fun cancelReminder(id: String) {

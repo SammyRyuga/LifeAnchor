@@ -7,7 +7,9 @@ import android.widget.Button
 
 internal fun MainActivity.openPasswordRecovery(initialEmail: String) {
     openPanel("Reset your password") { panel ->
-        copy("Enter the email you use for Life Anchor.")
+        val instruction = "Enter the email you use for LifeAnchor."
+        copy(instruction)
+        listenControl("Listen to instructions", status()) { instruction }
         val email = field("Account email", initial = initialEmail,
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS)
         val feedback = status()
@@ -35,6 +37,7 @@ internal fun MainActivity.openPasswordRecovery(initialEmail: String) {
 private fun MainActivity.openPasswordChange(address: String) {
     openPanel("Choose a new password") { panel ->
         copy("If an account uses $address, a code will arrive in that inbox.")
+        listenControl("Listen to instructions", status()) { "Get the code from your email, then enter a new password." }
         val code = field("Code from email", inputType = InputType.TYPE_CLASS_NUMBER).apply {
             filters = arrayOf(InputFilter.LengthFilter(6))
             isSaveEnabled = false

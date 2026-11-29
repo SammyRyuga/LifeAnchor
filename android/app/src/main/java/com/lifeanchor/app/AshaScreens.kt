@@ -14,21 +14,15 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
-import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private val recordZone = ZoneId.of("Asia/Kolkata")
-
 private fun MainActivity.words(english: String, hindi: String): String =
     if (store.language == Language.HINDI) hindi else english
 
-private fun MainActivity.recordedTime(at: Long): String =
-    DateTimeFormatter.ofPattern("d MMM yyyy, h:mm a", Locale.forLanguageTag(store.language.tag))
-        .format(Instant.ofEpochMilli(at).atZone(recordZone)) + " IST"
+private fun MainActivity.recordedTime(at: Long): String = regionalTimestamp(at)
 
 private fun MainActivity.answerSection() = LinearLayout(this).apply {
     orientation = LinearLayout.VERTICAL
@@ -39,10 +33,21 @@ private fun MainActivity.answerSection() = LinearLayout(this).apply {
 
 private fun MainActivity.resolveQuestion(
     text: String, questions: List<Question> = store.questions(), language: Language = store.language,
-    at: ZonedDateTime = ZonedDateTime.now(recordZone),
-): Answer = answerQuestion(
-    text, language, at.toLocalDate(), at.toLocalTime(), store.memories(), store.events(), store.routines(), questions,
-)
+    at: ZonedDateTime = ZonedDateTime.now(localZone),
+    connectedReply: Boolean = false,
+): Answer {
+    val memories = store.memories()
+    val reference = recentMemory?.takeIf { android.os.SystemClock.elapsedRealtime() - it.second < 180_000L }
+        ?.let { (id, _) -> memories.singleOrNull { it.id == id && !it.locationOutdated && (it.expires == null || it.expires >= at.toLocalDate().toString()) } }
+    val routines = store.routines()
+    return answerQuestion(text, language, at.toLocalDate(), at.toLocalTime(), memories, localEvents(), routines, questions,
+        recentMemory = reference, activeRoutines = routines.filter {
+            val progress = store.progress(it.id)
+            (progress.paused || progress.index > 0) && progress.index < it.steps.size
+        }.map { it.id }.toSet(), use24Hour = use24Hour,
+        connectedReplyTime = at.withZoneSameInstant(MainActivity.HOUSEHOLD_ZONE).toLocalTime().takeIf { connectedReply },
+        reminders = LifeNotifications(this).agendaReminders(routines, at))
+}
 
 private fun connectedPending(language: Language): Answer =
     Answer(if (language == Language.HINDI) "आपका सवाल जवाब का इंतज़ार कर रहा है।" else "Your question is waiting for a reply.")
@@ -95,6 +100,8 @@ private fun MainActivity.homeQuestionControls(
     lateinit var panel: LinearLayout
     lateinit var phaseLabel: TextView
     lateinit var hint: TextView
+    lateinit var interim: TextView
+    lateinit var finish: Button
 
     fun showPhase(phase: VoiceInputPhase?) {
         val (title, instruction) = when (phase) {
@@ -109,6 +116,8 @@ private fun MainActivity.homeQuestionControls(
                 words("Say your question, then pause when you’re done.", "अपना सवाल बोलें, फिर रुक जाएँ।")
             VoiceInputPhase.PROCESSING -> words("Checking your words…", "आपके शब्द समझ रहा है…") to ""
         }
+        if (phase == VoiceInputPhase.PREPARING) interim.text = ""
+        finish.isEnabled = phase == VoiceInputPhase.LISTENING
         mic.text = cancelLabel
         feedback.text = ""
         hint.text = instruction
@@ -126,6 +135,7 @@ private fun MainActivity.homeQuestionControls(
             },
             onLevel = meter::showLevel,
             onPhase = { phase -> if (host.isAttachedToWindow) showPhase(phase) },
+            onPartial = { if (host.isAttachedToWindow) interim.text = it },
             onUncertain = { spoken, language ->
                 if (host.isAttachedToWindow) {
                     openTypedQuestion(spoken) { submit(it, speechLanguage(null, it, language)) }
@@ -174,6 +184,13 @@ private fun MainActivity.homeQuestionControls(
     panel = host.card {
         phaseLabel = heading("").apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
         hint = status().apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_NONE }
+        interim = copy("").apply {
+            minLines = 2
+            maxLines = 2
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_NONE
+        }
+        finish = action(words("Finish listening", "सुनना पूरा करें")) { voice.stopListening() }
         addView(meter, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(32)))
     }.apply { visibility = View.GONE }
     feedback = host.status()
@@ -207,7 +224,8 @@ fun MainActivity.renderHome() {
         resultArea.post {
             resultArea.requestRectangleOnScreen(Rect(0, 0, resultArea.width, minOf(resultArea.height, dp(140))))
         }
-        if (speakAutomatically) speak(response.message, micStatus, language)
+        val accessibility = getSystemService(android.view.accessibility.AccessibilityManager::class.java)
+        if (speakAutomatically && !accessibility.isTouchExplorationEnabled) speak(spokenAnswer(response), micStatus, language)
     }
 
     fun submitQuestion(voiceOrText: String, language: Language = store.language) {
@@ -223,13 +241,24 @@ fun MainActivity.renderHome() {
         voice.cancelListening()
         lastQuestion = question
         val sequence = ++askSequence
-        val submittedAt = ZonedDateTime.now(recordZone)
+        val submittedAt = ZonedDateTime.now(localZone)
         val day = submittedAt.toLocalDate()
         requestedAtDay = day
         sharedPending = false
         connectedKey = null
         val role = cloud.role
+        val proposal = proposeMemory(question)
+        val editRequested = Regex("(?i)^(?:i (?:kept|left|put|moved) my |my .+ (?:is|are) now )").containsMatchIn(question)
+        if (editRequested && proposal.category == Category.OBJECT && store.profileRole == ProfileRole.PERSONAL && cloud.role != CloudRole.PRIYA) {
+            val matches = memoryCandidates(AssistanceIntent.Memory(normalized(proposal.name).objectName(), Category.OBJECT),
+                store.memories()).filter { it.recordedByYou }
+            if (matches.size == 1) {
+                renderLocationUpdate(matches.single(), proposal.detail, Screen.HOME)
+                return
+            }
+        }
         val local = resolveQuestion(question, language = language, at = submittedAt)
+        recentMemory = local.memoryId?.let { it to android.os.SystemClock.elapsedRealtime() }
         val key = local.shareKey
         if (key == null) {
             present(local, language)
@@ -238,6 +267,9 @@ fun MainActivity.renderHome() {
             micStatus.text = words("Log in from Family sharing to check online replies.", "ऑनलाइन जवाब देखने के लिए परिवार साझा करने में लॉग इन करें।")
         } else if (role != CloudRole.ASHA) {
             present(local, language)
+        } else if (day != java.time.LocalDate.now(MainActivity.HOUSEHOLD_ZONE)) {
+            present(local.copy(shareKey = null), language)
+            micStatus.text = "Connected family questions use the current date in India."
         } else {
             connectedKey = key
             lastAnswer = local.copy(shareKey = null)
@@ -248,15 +280,15 @@ fun MainActivity.renderHome() {
             cloudWork(micStatus, { cloud.questions(day, key) }) { result ->
                 if (sequence != askSequence) return@cloudWork
                 result.onSuccess { shared ->
-                    val receivedAt = ZonedDateTime.now(recordZone)
-                    if (day != receivedAt.toLocalDate()) {
+                    val receivedAt = ZonedDateTime.now(localZone)
+                    if (day != receivedAt.toLocalDate() || day != java.time.LocalDate.now(MainActivity.HOUSEHOLD_ZONE)) {
                         connectedKey = null
                         lastAnswer = null
                         refreshReceipt()
                         micStatus.text = words("A new day started. Ask your question again.", "नया दिन शुरू हुआ है। अपना सवाल फिर पूछें।")
                     } else {
                         sharedPending = shared.any { it.replyAt == null }
-                        val answer = resolveQuestion(question, shared, language, at = receivedAt)
+                        val answer = resolveQuestion(question, shared, language, at = receivedAt, connectedReply = true)
                         present(if (sharedPending) connectedPending(language) else answer, language)
                     }
                 }.onFailure {
@@ -295,9 +327,27 @@ fun MainActivity.renderHome() {
                     answer.shareKey != null -> words("No clear record", "कोई स्पष्ट रिकॉर्ड नहीं")
                     sharedPending -> words("Question shared", "सवाल साझा किया")
                     awaiting -> words("Question shared", "सवाल साझा किया")
-                    else -> words("Life Anchor’s answer", "लाइफ एंकर का जवाब")
+                    else -> words("LifeAnchor’s answer", "लाइफ एंकर का जवाब")
                 })
                 heading(answer.message)
+                answer.memoryChoices.forEach { candidate ->
+                    action(candidate.name) {
+                        val current = store.memories().singleOrNull { it == candidate && (it.expires == null || it.expires >= today().toString()) }
+                        if (current != null) {
+                            recentMemory = current.id to android.os.SystemClock.elapsedRealtime()
+                            present(memoryAnswer(current, current.category == Category.OBJECT, language), language)
+                        }
+                    }
+                }
+                answer.memoryId?.let { id ->
+                    val record = store.memories().singleOrNull { it.id == id && it.category == Category.OBJECT && it.recordedByYou }
+                    if (record != null && store.profileRole == ProfileRole.PERSONAL && cloud.role != CloudRole.PRIYA) {
+                        action("Update location") { renderLocationUpdate(record, "", Screen.HOME) }
+                    }
+                }
+                answer.agendaDay?.let { day ->
+                    action(words("Open My day", "मेरा दिन खोलें")) { navigate(Screen.DAY, day.toString()) }
+                }
                 val source = answer.source
                 if (source != null) {
                     val attribution = if (source.kind == SourceKind.PERSONAL_MEMORY) words("Recorded by you", "आपने दर्ज किया")
@@ -317,7 +367,7 @@ fun MainActivity.renderHome() {
                     lateinit var decline: android.widget.Button
                     val shareLabel = words("Share question", "सवाल साझा करें")
                     share = action(shareLabel) {
-                        if (requestedAtDay != today()) {
+                        if (requestedAtDay != today() || connected && requestedAtDay != java.time.LocalDate.now(MainActivity.HOUSEHOLD_ZONE)) {
                             micStatus.text = words("A new day started. Ask your question again.", "नया दिन शुरू हुआ है। अपना सवाल फिर पूछें।")
                             return@action
                         }
@@ -353,7 +403,7 @@ fun MainActivity.renderHome() {
                         refreshReceipt()
                     }
                 }
-                action(words("Listen again", "फिर से सुनें"), Tone.TEXT) { speak(answer.message, micStatus, language) }
+                listenControl(words("Listen", "सुनें"), micStatus) { spokenAnswer(answer) }
             }
         }
     }
@@ -384,7 +434,7 @@ fun MainActivity.renderHome() {
             host.action("Set up Family sharing", Tone.TEXT) { navigate(Screen.CONNECTED) }
         }
     }
-    host.action(words("How to use Life Anchor", "लाइफ एंकर कैसे इस्तेमाल करें"), Tone.TEXT) {
+    host.action(words("How to use LifeAnchor", "लाइफ एंकर कैसे इस्तेमाल करें"), Tone.TEXT) {
         startTutorial(Screen.HOME)
     }
 }
@@ -440,7 +490,8 @@ fun MainActivity.renderRemember() {
     host.copy(words("Find saved details about people, places, and things.", "लोगों, जगहों और चीज़ों की सहेजी गई जानकारी देखें।"))
     val canAddPersonalMemory = store.profileRole == ProfileRole.PERSONAL && cloud.role != CloudRole.PRIYA
     if (canAddPersonalMemory) {
-        host.action(words("Add a memory", "याद जोड़ें")) { navigate(Screen.LOCAL_MEMORY) }
+        host.action("Quick memory", Tone.PRIMARY) { renderQuickMemory() }
+        host.action(words("Add a memory", "याद जोड़ें"), Tone.TEXT) { navigate(Screen.LOCAL_MEMORY) }
     }
     val memories = store.memories()
     if (memories.isEmpty()) {
@@ -482,20 +533,32 @@ fun MainActivity.renderRemember() {
             results.gap()
             results.eyebrow(label)
             for (group in records.values) {
-                val current = group.filter { it.expires == null || it.expires >= date }
+                val current = group.filter { !it.locationOutdated && (it.expires == null || it.expires >= date) }
                 val latest = (current.ifEmpty { group }).maxBy { it.recordedAt }
                 val conflicting = current.map { normalized(it.detail) }.distinct().size > 1
                 results.card {
                     eyebrow(latest.name)
                     when {
+                        current.isEmpty() && group.any { it.locationOutdated } -> {
+                            copy("The location was marked outdated.")
+                            if (canAddPersonalMemory && latest.recordedByYou) {
+                                action("Update location") { renderLocationUpdate(latest, "", Screen.REMEMBER) }
+                            }
+                        }
                         current.isEmpty() -> copy(words("This record has expired.", "यह रिकॉर्ड पुराना हो गया है।"))
                         conflicting -> copy(words("There are conflicting records. You can ask for clarification.", "इस बारे में अलग-अलग जानकारी दर्ज है। पुष्टि के लिए पूछें।"))
                         else -> {
+                            if (latest.hasLocation()) eyebrow("Last recorded location")
                             copy(latest.detail)
                             eyebrow(if (latest.recordedByYou) words("Recorded by you", "आपने दर्ज किया")
                                 else words("Reported by ${latest.author}", "${latest.author} ने दर्ज किया"))
                             copy(recordedTime(latest.recordedAt))
-                            action(words("Listen", "सुनें"), Tone.TEXT) { speak(latest.detail, playbackStatus) }
+                            listenControl(words("Listen", "सुनें"), playbackStatus) {
+                                spokenAnswer(Answer(latest.detail, Source(latest.author, latest.recordedAt)))
+                            }
+                            if (canAddPersonalMemory && latest.category == Category.OBJECT && latest.recordedByYou) {
+                                action("Update location") { renderLocationUpdate(latest, "", Screen.REMEMBER) }
+                            }
                         }
                     }
                 }
@@ -512,7 +575,7 @@ fun MainActivity.renderRemember() {
 
 fun MainActivity.renderDay(selection: String? = null) {
     val host = content
-    val openedAt = ZonedDateTime.now(recordZone)
+    val openedAt = ZonedDateTime.now(localZone)
     val current = openedAt.toLocalDate()
     val date = selection?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: current
     val isToday = date == current
@@ -528,11 +591,14 @@ fun MainActivity.renderDay(selection: String? = null) {
         if (!isToday) action(words("Back to today", "आज पर लौटें"), Tone.TEXT) { navigate(Screen.DAY) }
     }
     val time = openedAt.toLocalTime()
-    val all = store.events().filter { eventError(it, current, time) == null }.sortedWith(compareBy({ it.day }, { it.time }))
+    val all = localEvents().filter { eventError(it, current, time) == null }.sortedWith(compareBy({ it.day }, { it.time }))
     val events = all.filter { it.day == dayKey }
     val futureAppointments = all.filter { it.type == EventType.APPOINTMENT && it.day > dayKey }.take(10)
     host.gap()
     host.eyebrow(words("Daily record", "दिन का रिकॉर्ड"))
+    val summary = dayOverview(date, current, time, all, store.language, use24Hour,
+        LifeNotifications(this).agendaReminders(store.routines(), openedAt))
+    host.listenControl(words("Listen to this day", "इस दिन की जानकारी सुनें"), host.status()) { summary.message }
     if (events.isEmpty()) {
         host.card {
             illustration(R.drawable.illustration_calendar, 66)
@@ -561,8 +627,8 @@ private fun MainActivity.renderDayEvent(event: DayEvent, conflicting: Boolean) {
             else -> words("Activity logged", "गतिविधि दर्ज")
         })
         copy(event.title)
-        val localTime = timeLabel(event.time, store.language)
-        val date = LocalDate.parse(event.day).format(DateTimeFormatter.ofPattern("d MMMM", Locale.forLanguageTag(store.language.tag)))
+        val localTime = displayTime(event.time)
+        val date = displayDate(LocalDate.parse(event.day))
         copy("$date · $localTime")
         eyebrow(words("Reported by ${event.author}", "${event.author} ने दर्ज किया"))
         copy(recordedTime(event.recordedAt))

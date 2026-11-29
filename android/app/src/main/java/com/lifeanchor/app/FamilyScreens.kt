@@ -12,7 +12,7 @@ import java.util.Locale
 fun MainActivity.renderFamily() {
     val pending = store.questions().filter { it.replyAt == null }
     val latestQuestion = pending.maxByOrNull { it.askedAt }
-    val eventsToday = store.events()
+    val eventsToday = localEvents()
         .filter { it.day == today().toString() }
         .sortedBy { it.time }
     content.apply {
@@ -36,6 +36,7 @@ fun MainActivity.renderFamily() {
         action("Manage memories", Tone.LAVENDER) { navigate(Screen.FAMILY_MEMORY) }
         action("Record activities", Tone.BLUE) { navigate(Screen.FAMILY_EVENTS) }
         action("Teach a routine") { navigate(Screen.FAMILY_GUIDES) }
+        action("Family space access", Tone.TEXT) { openFamilyAccess() }
         gap(8)
         card {
             heading("Today’s overview")
@@ -63,11 +64,13 @@ fun MainActivity.renderFamilyLock() {
         eyebrow("Family space")
         heading(if (setup) "Set a family passcode" else "Unlock family space")
         gap()
-        copy(if (setup) "Choose a six-digit passcode for saving and editing records on this phone."
-            else "Enter your six-digit family passcode to update records.")
+        copy(if (setup) "Choose a PIN or password for saving and editing records on this phone."
+            else "Enter your family passcode to update records.")
         val name = if (setup) field("Your name", "Name shown on records you save").limited(40) else null
-        val pin = pinField("Family passcode")
-        val repeated = if (setup) pinField("Confirm passcode") else null
+        var password = store.usesPassword
+        val pin = secretField("Family passcode", password || setup)
+        val repeated = if (setup) secretField("Confirm passcode", true) else null
+        if (setup) options(listOf(false to "Six-digit PIN", true to "Password with letters and numbers"), false) { password = it }
         val feedback = status()
         gap(5)
         lateinit var unlock: android.widget.Button
@@ -79,8 +82,8 @@ fun MainActivity.renderFamilyLock() {
                 name?.requestFocus()
                 return@action
             }
-            if (value.length != 6 || value.any { it !in '0'..'9' }) {
-                feedback.text = "Enter six digits."
+            if (!validFamilySecret(value, password)) {
+                feedback.text = if (password) "Enter at least eight characters, including letters and numbers." else "Enter six digits."
                 pin.requestFocus()
                 return@action
             }
@@ -96,8 +99,14 @@ fun MainActivity.renderFamilyLock() {
             unlock.isEnabled = false
             feedback.text = if (setup) "Setting passcode…" else "Checking passcode…"
             val profile = store
+            val passwordMethod = password
             Thread {
-                val check = runCatching { if (setup) { profile.setPin(value, author); true } else profile.checkPin(value) }
+                val check = runCatching {
+                    if (setup) {
+                        if (passwordMethod) profile.setFamilyPassword(value, author) else profile.setPin(value, author)
+                        true
+                    } else profile.checkPin(value)
+                }
                 runOnUiThread {
                     if (isFinishing || isDestroyed || store !== profile || !form.isAttachedToWindow) return@runOnUiThread
                     unlock.isEnabled = true
@@ -120,15 +129,17 @@ fun MainActivity.renderFamilyLock() {
                 }
             }.start()
         }
+        if (!setup) deviceUnlockControl(this, feedback)
         action("Back to Home", Tone.TEXT) { navigate(Screen.HOME) }
     }
 }
 
-private fun LinearLayout.pinField(label: String): EditText =
-    field(label, inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD).apply {
+internal fun LinearLayout.secretField(label: String, password: Boolean): EditText =
+    field(label, inputType = if (password) InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        else InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD).apply {
         transformationMethod = PasswordTransformationMethod.getInstance()
         isSaveEnabled = false
-        filters = arrayOf(android.text.InputFilter.LengthFilter(6))
+        filters = arrayOf(android.text.InputFilter.LengthFilter(if (password) 64 else 6))
     }
 
 fun MainActivity.renderFamilyMemories() {
@@ -139,6 +150,7 @@ fun MainActivity.renderFamilyMemories() {
         gap()
         copy("Save a clear answer about a person, object, or place.")
         action("Add a memory", Tone.PRIMARY) { renderMemoryEditor(null) }
+        action("Say something to remember") { renderQuickMemory(Screen.FAMILY_MEMORY, preferVoice = true) }
         if (memories.isEmpty()) {
             card {
                 heading("No memories yet")
@@ -152,28 +164,42 @@ fun MainActivity.renderFamilyMemories() {
                 gap(5)
                 copy(memory.detail)
                 gap(5)
-                eyebrow("${memory.author} · ${timestamp(memory.recordedAt)}")
+                eyebrow("${memory.author} · ${regionalTimestamp(memory.recordedAt)}")
                 memory.expires?.let {
-                    val label = if (it < today().toString()) "Expired on $it" else "Available through $it"
+                    val date = runCatching { displayDate(LocalDate.parse(it)) }.getOrDefault(it)
+                    val label = if (it < today().toString()) "Expired on $date" else "Available through $date"
                     copy(label)
                 }
                 action("Edit ${memory.name}") { renderMemoryEditor(memory) }
+                if (memory.category == Category.OBJECT) action("Update location") {
+                    renderLocationUpdate(memory, "", Screen.FAMILY_MEMORY)
+                }
             }
         }
     }
 }
 
-internal fun MainActivity.renderMemoryEditor(memory: Memory?, destination: Screen = Screen.FAMILY_MEMORY) {
+internal fun MainActivity.renderMemoryEditor(memory: Memory?, destination: Screen = Screen.FAMILY_MEMORY, draft: MemoryDraft? = null) {
     content.removeAllViews()
     content.apply {
         eyebrow(if (destination == Screen.REMEMBER) "Remember" else "Manage memories")
         heading(if (memory == null) "Add a memory" else "Edit memory")
         gap()
         copy("Write the answer as it should be read aloud.")
-        val category = choice("Category", Category.entries.map { it.label }, memory?.category?.ordinal ?: 0)
-        val name = field("Name", "For example, glasses", memory?.name.orEmpty()).limited(80)
-        val detail = field("Answer to read aloud", initial = memory?.detail.orEmpty(), lines = 3).limited(480)
-        val aliases = field("Other ways to ask · optional", "Separate names with commas",
+        val startingCategory = memory?.category ?: draft?.category ?: Category.OBJECT
+        val examples = memoryExamples(startingCategory)
+        lateinit var name: EditText
+        lateinit var detail: EditText
+        lateinit var aliases: EditText
+        val category = choice("Category", Category.entries.map { it.label }, startingCategory.ordinal) { index ->
+            val hints = memoryExamples(Category.entries[index])
+            name.hint = hints.name
+            detail.hint = hints.answer
+            aliases.hint = hints.alias
+        }
+        name = field("Name", examples.name, memory?.name ?: draft?.name.orEmpty()).limited(80)
+        detail = field("Answer to read aloud", examples.answer, memory?.detail ?: draft?.detail.orEmpty(), lines = 3).limited(480)
+        aliases = field("Other ways to ask · optional", examples.alias,
             memory?.aliases?.joinToString(", ").orEmpty()).limited(240)
         val expires = dateField("Available through · optional", memory?.expires.orEmpty())
         val feedback = status()
@@ -181,23 +207,34 @@ internal fun MainActivity.renderMemoryEditor(memory: Memory?, destination: Scree
         action("Save memory", Tone.PRIMARY) {
             val title = name.text.toString().trim()
             val words = detail.text.toString().trim()
-            val end = expires.text.toString().trim()
+            val endText = expires.text.toString().trim()
+            val end = readDate(endText)?.toString()
             val otherNames = aliases.text.toString().split(',', '،', '，').map(String::trim)
                 .filter(String::isNotEmpty).distinctBy(::normalized)
             when {
                 title.isBlank() || words.isBlank() -> feedback.text = "Enter a name and the answer to read aloud."
                 (listOf(title, words) + otherNames).any(::isMedication) ->
                     feedback.text = "Save an everyday, non-medical memory."
-                end.isNotEmpty() && runCatching { LocalDate.parse(end) }.isFailure ->
-                    feedback.text = "Enter a date as YYYY-MM-DD, or leave it empty."
+                endText.isNotEmpty() && end == null -> feedback.text = "Choose a date or leave it empty."
                 else -> saveFamilyChange(feedback, destination) {
                     store.saveMemory(Memory(memory?.id ?: newId(), Category.entries[category.selectedItemPosition],
-                        title, words, otherNames, end.ifEmpty { null }, System.currentTimeMillis(),
-                        recordedByYou = destination == Screen.REMEMBER))
+                        title, words, otherNames, end, System.currentTimeMillis(),
+                        recordedByYou = destination == Screen.REMEMBER,
+                        locationKnown = memory?.locationKnown == true && words == memory.detail,
+                        locationOutdated = memory?.locationOutdated == true && words == memory.detail))
                 }
             }
         }
         action("Cancel", Tone.TEXT) { navigate(destination) }
+        if (voice.canRecognize) card {
+            val fields = listOf("Name" to name, "Answer to read aloud" to detail, "Other ways to ask" to aliases)
+            val target = choice("Field to dictate", fields.map { it.first }, 0)
+            this@renderMemoryEditor.dictation(this, "Dictate this field") { transcript ->
+                val selected = fields[target.selectedItemPosition].second
+                selected.setText(transcript)
+                selected.requestFocus()
+            }
+        }
         if (memory != null) {
             action("Delete memory", Tone.TEXT) {
                 confirmDelete(memory.name, "memory", memory.id, Screen.FAMILY_MEMORY, feedback)
@@ -208,7 +245,7 @@ internal fun MainActivity.renderMemoryEditor(memory: Memory?, destination: Scree
 
 fun MainActivity.renderFamilyEvents() {
     val owner = content
-    val events = store.events().sortedWith(compareByDescending<DayEvent> { it.day }.thenBy { it.time })
+    val events = localEvents().sortedWith(compareByDescending<DayEvent> { it.day }.thenBy { it.time })
     owner.apply {
         eyebrow("Family space")
         heading("Record activities")
@@ -227,18 +264,18 @@ fun MainActivity.renderFamilyEvents() {
                 heading(event.title)
                 gap(5)
                 copy(eventSummary(event))
-                eyebrow(event.day)
+                eyebrow(runCatching { displayDate(LocalDate.parse(event.day)) }.getOrDefault(event.day))
                 action("Edit ${event.title}") { renderEventEditor(event) }
             }
         }
     }
 }
 
-private fun eventSummary(event: DayEvent): String =
-    if (event.type == EventType.APPOINTMENT) "Scheduled for ${timeLabel(event.time)} IST"
-    else "Activity time entered as ${timeLabel(event.time)} IST"
+private fun MainActivity.eventSummary(event: DayEvent): String =
+    if (event.type == EventType.APPOINTMENT) "Scheduled for ${displayTime(event.time)}"
+    else "Activity time entered as ${displayTime(event.time)}"
 
-private fun MainActivity.renderEventEditor(event: DayEvent?) {
+private fun MainActivity.renderEventEditor(event: DayEvent?, initialTitle: String = "") {
     voice.cancelPendingPermission()
     voice.cancelListening()
     content.removeAllViews()
@@ -247,18 +284,22 @@ private fun MainActivity.renderEventEditor(event: DayEvent?) {
         heading(if (event == null) "Add an activity" else "Edit activity")
         val types = EventType.entries
         val type = choice("Type", types.map { it.label }, event?.type?.ordinal ?: EventType.ACTIVITY.ordinal)
-        val title = field("Title", "For example, Morning walk", event?.title.orEmpty()).limited(120)
-        val date = dateField("Date · IST", event?.day ?: today().toString())
-        val time = timeField("Time · IST", event?.time.orEmpty())
+        val title = field("Title", "For example, Morning walk", event?.title ?: initialTitle).limited(120)
+        val date = dateField("Date", event?.day ?: today().toString())
+        val time = timeField("Time", event?.time.orEmpty())
         val feedback = status()
         gap(5)
         action("Save activity", Tone.PRIMARY) {
             val kind = types[type.selectedItemPosition]
             val label = title.text.toString().trim().ifEmpty { kind.label }
-            val updated = DayEvent(event?.id ?: newId(), kind, label, date.text.toString().trim(),
-                time.text.toString().trim(), System.currentTimeMillis())
+            val updated = DayEvent(event?.id ?: newId(), kind, label, readDate(date.text.toString())?.toString().orEmpty(),
+                readTime(time.text.toString())?.toString().orEmpty(), System.currentTimeMillis(), zone = localZone.id)
             val error = eventError(updated, today(), now())
-            if (error != null) feedback.text = error
+            if (error != null) feedback.text = when {
+                updated.day.isBlank() -> "Choose a valid date."
+                updated.time.isBlank() -> "Choose a valid time."
+                else -> error
+            }
             else saveFamilyChange(feedback, Screen.FAMILY_EVENTS) { store.saveEvent(updated) }
         }
         action("Cancel", Tone.TEXT) { navigate(Screen.FAMILY_EVENTS) }
@@ -275,7 +316,7 @@ private data class ReviewEntry(
 )
 
 private fun MainActivity.renderActivityReview(words: String) {
-    val drafts = activityDrafts(words).take(6)
+    val drafts = activityDrafts(words, today()).take(6)
     val types = EventType.entries
     content.removeAllViews()
     content.apply {
@@ -283,12 +324,16 @@ private fun MainActivity.renderActivityReview(words: String) {
         heading("Review dictation")
         gap()
         copy(words)
+        val listenStatus = status()
+        listenControl("Listen to what I said", listenStatus) { words }
         if (drafts.isEmpty()) {
             card {
                 heading("No activity to save")
                 copy("Try naming a meal or an appointment. You can also add it by hand.")
             }
-            action("Add an activity", Tone.PRIMARY) { renderEventEditor(null) }
+            action("Enter details by hand", Tone.PRIMARY) {
+                renderEventEditor(null, words.take(120).takeUnless(::isMedication).orEmpty())
+            }
             action("Back to activities", Tone.TEXT) { navigate(Screen.FAMILY_EVENTS) }
             return
         }
@@ -300,8 +345,8 @@ private fun MainActivity.renderActivityReview(words: String) {
                 heading(draft.type.label)
                 val type = choice("Type", types.map { it.label }, draft.type.ordinal)
                 val title = field("Title", initial = draft.title).limited(120)
-                val day = dateField("Date · IST", today().toString())
-                val time = timeField("Time · IST", draft.time)
+                val day = dateField("Date", draft.day?.toString().orEmpty())
+                val time = timeField("Time", draft.time)
                 entry = ReviewEntry(newId(), type, title, day, time)
             }
             entry
@@ -311,7 +356,8 @@ private fun MainActivity.renderActivityReview(words: String) {
         action(if (entries.size == 1) "Save reviewed activity" else "Save reviewed activities", Tone.PRIMARY) {
             val reviewed = entries.map { row ->
                 DayEvent(row.id, types[row.type.selectedItemPosition], row.title.text.toString().trim(),
-                    row.day.text.toString().trim(), row.time.text.toString().trim(), System.currentTimeMillis())
+                    readDate(row.day.text.toString())?.toString().orEmpty(), readTime(row.time.text.toString())?.toString().orEmpty(),
+                    System.currentTimeMillis(), zone = localZone.id)
             }
             val invalid = reviewed.firstNotNullOfOrNull { event ->
                 eventError(event, today(), now())?.let { error -> "${event.title.ifBlank { event.type.label }}. $error" }
@@ -440,7 +486,7 @@ fun MainActivity.renderFamilyReply(request: Question, connected: Boolean = false
 
 private class TypeChoice(var selectedItemPosition: Int)
 
-private fun LinearLayout.choice(label: String, entries: List<String>, initial: Int): TypeChoice {
+private fun LinearLayout.choice(label: String, entries: List<String>, initial: Int, onChange: (Int) -> Unit = {}): TypeChoice {
     val activity = context as MainActivity
     val choice = TypeChoice(initial)
     gap(10)
@@ -448,12 +494,13 @@ private fun LinearLayout.choice(label: String, entries: List<String>, initial: I
     eyebrow(label).labelFor = inputId
     lateinit var button: Button
     button = action(entries[initial], Tone.BLUE) {
-        activity.openPanel("Choose an activity type") { dialog ->
+        activity.openPanel("Choose ${label.lowercase()}") { dialog ->
             entries.forEachIndexed { index, entry ->
                 val selected = index == choice.selectedItemPosition
                 action(entry, if (selected) Tone.PRIMARY else Tone.SECONDARY) {
                     choice.selectedItemPosition = index
                     button.text = entry
+                    onChange(index)
                     dialog.dismiss()
                 }.isSelected = selected
             }
@@ -466,28 +513,30 @@ private fun LinearLayout.choice(label: String, entries: List<String>, initial: I
 
 private fun LinearLayout.dateField(label: String, initial: String): EditText {
     val activity = context as MainActivity
-    val value = field(label, "YYYY-MM-DD", initial, inputType = InputType.TYPE_CLASS_DATETIME or InputType.TYPE_DATETIME_VARIATION_DATE)
+    val example = activity.displayDate(LocalDate.of(2026, 11, 29))
+    val shown = runCatching { LocalDate.parse(initial) }.getOrNull()?.let(activity::displayDate).orEmpty()
+    val value = field(label, example, shown, inputType = InputType.TYPE_CLASS_DATETIME or InputType.TYPE_DATETIME_VARIATION_DATE)
     action("Choose date", Tone.TEXT) {
-        val date = runCatching { LocalDate.parse(value.text.toString()) }.getOrElse { activity.today() }
-        activity.chooseDate(date) { value.setText(it.toString()) }
+        val date = activity.readDate(value.text.toString()) ?: activity.today()
+        activity.chooseDate(date) { value.setText(activity.displayDate(it)) }
     }
     return value
 }
 
 private fun LinearLayout.timeField(label: String, initial: String): EditText {
     val activity = context as MainActivity
-    val value = field(label, "HH:MM in 24-hour format", initial,
-        inputType = InputType.TYPE_CLASS_DATETIME or InputType.TYPE_DATETIME_VARIATION_TIME)
+    val value = field(label, activity.displayTime("16:00"), activity.displayTime(initial),
+        inputType = InputType.TYPE_CLASS_TEXT)
     action("Choose time", Tone.TEXT) {
-        val time = timeOrNull(value.text.toString()) ?: activity.now()
-        activity.chooseTime(time) { value.setText("%02d:%02d".format(Locale.ROOT, it.hour, it.minute)) }
+        val time = activity.readTime(value.text.toString()) ?: activity.now()
+        activity.chooseTime(time) { value.setText(activity.displayTime(it.toString())) }
     }
     return value
 }
 
-private fun EditText.limited(length: Int) = apply { filters = arrayOf(android.text.InputFilter.LengthFilter(length)) }
+internal fun EditText.limited(length: Int) = apply { filters = arrayOf(android.text.InputFilter.LengthFilter(length)) }
 
-private fun MainActivity.saveFamilyChange(feedback: android.widget.TextView, screen: Screen, save: () -> Unit) {
+internal fun MainActivity.saveFamilyChange(feedback: android.widget.TextView, screen: Screen, save: () -> Unit) {
     if (screen.isFamily && !familyUnlocked) {
         navigate(Screen.FAMILY_LOCK)
         return

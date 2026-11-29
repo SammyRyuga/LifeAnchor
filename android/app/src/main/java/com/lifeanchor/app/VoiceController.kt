@@ -36,11 +36,14 @@ class VoiceController(private val activity: MainActivity) {
     private var micLevel: ((Float?) -> Unit)? = null
     private var micPhase: ((VoiceInputPhase?) -> Unit)? = null
     private var listenCancelled: (() -> Unit)? = null
+    private var finishSpeech: (() -> Unit)? = null
+    private var modelSupport: Pair<Long, List<String>>? = null
     private var recorder: MediaRecorder? = null
     private var recordingFile: File? = null
     private var recordingResult: ((File?) -> Unit)? = null
     private var player: MediaPlayer? = null
     private var spokenReply: Pair<String, (String) -> Unit>? = null
+    private var playbackState: ((Boolean) -> Unit)? = null
     private var ttsReady = false
     private val tts = TextToSpeech(activity) { ttsReady = it == TextToSpeech.SUCCESS }
 
@@ -136,6 +139,7 @@ class VoiceController(private val activity: MainActivity) {
         onUncertain: ((String, Language) -> Unit)? = null,
         onNoSpeech: (() -> Unit)? = null,
         commandMode: Boolean = false,
+        onPartial: ((String) -> Unit)? = null,
         result: (String, Language) -> Unit,
     ) {
         val fallback = if (commandMode) "You can use the routine buttons." else "You can type instead."
@@ -156,7 +160,7 @@ class VoiceController(private val activity: MainActivity) {
             val alternative = if (commandMode) "आप दिनचर्या के बटन भी इस्तेमाल कर सकते हैं।" else "आप सवाल लिख भी सकते हैं।"
             "Android माइक्रोफ़ोन की अनुमति माँगेगा। आपकी आवाज़ इसी फ़ोन पर समझी जाएगी। $alternative"
         } else {
-            "Android will ask for microphone access. Life Anchor understands your words on this phone. $fallback"
+            "Android will ask for microphone access. LifeAnchor understands your words on this phone. $fallback"
         }
         onPhase?.invoke(VoiceInputPhase.PREPARING)
         status("Preparing microphone…")
@@ -170,10 +174,18 @@ class VoiceController(private val activity: MainActivity) {
                 engine.setRecognitionListener(object : RecognitionListener {
                     private var detectedTag: String? = null
                     private var phase = VoiceInputPhase.PREPARING
+                    private var lastPartialAt = 0L
 
                     override fun onReadyForSpeech(params: Bundle?) {
                         if (recognizer !== engine || phase != VoiceInputPhase.PREPARING) return
                         phase = VoiceInputPhase.LISTENING
+                        finishSpeech = {
+                            onEndOfSpeech()
+                            runCatching { engine.stopListening() }.onFailure {
+                                finishListening()
+                                status("Couldn’t finish listening. $fallback")
+                            }
+                        }
                         micLevel?.invoke(0f)
                         onPhase?.invoke(VoiceInputPhase.LISTENING)
                         status("Listening…")
@@ -186,11 +198,21 @@ class VoiceController(private val activity: MainActivity) {
                     override fun onEndOfSpeech() {
                         if (recognizer !== engine || phase != VoiceInputPhase.LISTENING) return
                         phase = VoiceInputPhase.PROCESSING
+                        finishSpeech = null
                         micLevel?.invoke(null)
                         onPhase?.invoke(VoiceInputPhase.PROCESSING)
                         status("Checking your words…")
                     }
-                    override fun onPartialResults(partialResults: Bundle?) = Unit
+                    override fun onPartialResults(partialResults: Bundle?) {
+                        if (recognizer !== engine || phase != VoiceInputPhase.LISTENING || onPartial == null) return
+                        val at = android.os.SystemClock.elapsedRealtime()
+                        if (at - lastPartialAt < 180L) return
+                        val words = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
+                        if (!words.isNullOrBlank()) {
+                            lastPartialAt = at
+                            onPartial(words)
+                        }
+                    }
                     override fun onEvent(eventType: Int, params: Bundle?) = Unit
                     override fun onLanguageDetection(results: Bundle) {
                         if (Build.VERSION.SDK_INT < 34 || !automatic || recognizer !== engine) return
@@ -233,6 +255,7 @@ class VoiceController(private val activity: MainActivity) {
                     .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                     .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
                     .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+                    .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, onPartial != null)
                 var started = false
                 fun start(installed: List<String>?) {
                     if (started || recognizer !== engine) return
@@ -255,10 +278,20 @@ class VoiceController(private val activity: MainActivity) {
                         status("On-device speech couldn’t open. $fallback")
                     }
                 }
-                if (Build.VERSION.SDK_INT >= 33) {
+                val cachedSupport = modelSupport?.takeIf {
+                    android.os.SystemClock.elapsedRealtime() - it.first < 60_000L
+                }?.second
+                if (cachedSupport != null) {
+                    start(cachedSupport)
+                } else if (Build.VERSION.SDK_INT >= 33) {
                     Handler(Looper.getMainLooper()).postDelayed({ start(null) }, 1200)
                     engine.checkRecognitionSupport(Intent(intent), activity.mainExecutor, object : RecognitionSupportCallback {
-                        override fun onSupportResult(support: RecognitionSupport) = start(support.installedOnDeviceLanguages)
+                        override fun onSupportResult(support: RecognitionSupport) {
+                            if (recognizer !== engine) return
+                            val installed = support.installedOnDeviceLanguages.toList()
+                            if (installed.isNotEmpty()) modelSupport = android.os.SystemClock.elapsedRealtime() to installed
+                            start(installed)
+                        }
                         override fun onError(error: Int) = start(null)
                     })
                 } else {
@@ -283,9 +316,12 @@ class VoiceController(private val activity: MainActivity) {
         cancelled?.invoke()
     }
 
+    fun stopListening() { finishSpeech?.invoke() }
+
     private fun finishListening() {
         val engine = recognizer
         recognizer = null
+        finishSpeech = null
         listenCancelled = null
         micLevel?.invoke(null)
         micLevel = null
@@ -298,7 +334,7 @@ class VoiceController(private val activity: MainActivity) {
         phase?.invoke(null)
     }
 
-    fun speak(text: String, language: Language, status: (String) -> Unit) {
+    fun speak(text: String, language: Language, onState: ((Boolean) -> Unit)? = null, status: (String) -> Unit) {
         if (captureBusy) return
         stopPlayback()
         if (!ttsReady) {
@@ -322,7 +358,7 @@ class VoiceController(private val activity: MainActivity) {
                     activity.runOnUiThread {
                         val reply = spokenReply
                         if (reply != null && id == reply.first) {
-                            spokenReply = null
+                            stopPlayback()
                             if (error) reply.second(failure)
                         }
                     }
@@ -334,9 +370,11 @@ class VoiceController(private val activity: MainActivity) {
                 override fun onError(utteranceId: String?, errorCode: Int) = finished(utteranceId, true)
             })
             check(tts.setVoice(voice) == TextToSpeech.SUCCESS)
+            playbackState = onState
             check(tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, id) == TextToSpeech.SUCCESS)
+            playbackState?.invoke(true)
         } catch (_: RuntimeException) {
-            spokenReply = null
+            stopPlayback()
             status(failure)
         }
     }
@@ -438,10 +476,13 @@ class VoiceController(private val activity: MainActivity) {
 
     fun stopPlayback() {
         spokenReply = null
+        val previousState = playbackState
+        playbackState = null
         runCatching { tts.stop() }
         val previous = player
         player = null
         previous?.release()
+        previousState?.invoke(false)
     }
 
     fun close() {

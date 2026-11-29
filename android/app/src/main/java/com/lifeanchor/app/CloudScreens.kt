@@ -103,9 +103,9 @@ fun MainActivity.renderHouseholdSetup(preferredRole: CloudRole?) {
             action("Back to family roles", Tone.TEXT) { navigate(Screen.HOUSEHOLD) }
         } else {
             heading("Choose your family role")
-            copy("Choose how you want to use Life Anchor together.")
+            copy("Choose how you want to use LifeAnchor together.")
             card(Palette.mint) {
-                heading("I use Life Anchor")
+                heading("I use LifeAnchor")
                 copy(CloudRole.ASHA.description)
                 action("Start a family", Tone.PRIMARY) { openFamilySetup() }
             }
@@ -274,7 +274,7 @@ private fun MainActivity.openInvitation() {
                     }
                     action("Copy invitation code", Tone.PRIMARY) {
                         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        val clip = ClipData.newPlainText("Life Anchor invitation", code)
+                        val clip = ClipData.newPlainText("LifeAnchor invitation", code)
                         if (Build.VERSION.SDK_INT >= 33) clip.description.extras = PersistableBundle().apply {
                             putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
                         }

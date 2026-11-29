@@ -15,9 +15,6 @@ import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
-private fun Routine.savedBy(): String =
-    "Saved by $author · ${timestamp(recordedAt)}"
-
 fun MainActivity.renderGuideList() {
     content.eyebrow("Guide")
     content.heading("Your routines")
@@ -86,7 +83,7 @@ fun MainActivity.renderGuideDetail(id: String?, speakStep: Boolean = false) {
                 eyebrow("Step ${progress.index + 1} of $total")
                 heading("Your routine is paused")
                 copy("Start from this step whenever you’re ready.")
-                action("Resume routine", Tone.PRIMARY) { move(GuideCommand.RESUME, false) }
+                guideAction("Resume routine", R.drawable.ic_step_resume, Tone.PRIMARY) { move(GuideCommand.RESUME, false) }
                 routineVoiceControls(this, paused = true) { move(it, store.autoSpeak) }
                 action("Start over", Tone.TEXT) { confirmGuideRestart(routine) }
                 if (speakStep) {
@@ -97,7 +94,7 @@ fun MainActivity.renderGuideDetail(id: String?, speakStep: Boolean = false) {
             else -> {
                 val step = routine.steps[progress.index]
                 eyebrow("Step ${progress.index + 1} of $total")
-                heading(step.words)
+                heading(step.words).minLines = 2
                 val audio = store.audio(step.audio)
                 if (audio != null) copy("Recording from ${routine.author}")
                 val announcement = status()
@@ -107,11 +104,13 @@ fun MainActivity.renderGuideDetail(id: String?, speakStep: Boolean = false) {
                     if (audio == null) speak(step.words, announcement, stepLanguage(step.words))
                     else voice.play(audio) { announcement.text = it }
                 }
-                action("Repeat step", onClick = ::readStep)
-                action(if (progress.index + 1 == total) "Finish routine" else "Next step", Tone.PRIMARY) {
+                guideAction("Repeat step", R.drawable.ic_step_repeat, onClick = ::readStep)
+                val finalStep = progress.index + 1 == total
+                guideAction(if (finalStep) "Finish routine" else "Next step",
+                    if (finalStep) R.drawable.ic_step_finish else R.drawable.ic_step_next, Tone.PRIMARY) {
                     move(GuideCommand.NEXT, false)
                 }
-                action("Pause routine", Tone.TEXT) { move(GuideCommand.PAUSE, false) }
+                guideAction("Pause routine", R.drawable.ic_step_pause) { move(GuideCommand.PAUSE, false) }
                 routineVoiceControls(this, paused = false) {
                     if (it == GuideCommand.REPEAT) readStep() else move(it, store.autoSpeak)
                 }
@@ -119,9 +118,15 @@ fun MainActivity.renderGuideDetail(id: String?, speakStep: Boolean = false) {
             }
         }
     }
-    content.copy(routine.savedBy())
+    content.copy("Saved by ${routine.author} · ${regionalTimestamp(routine.recordedAt)}")
     routineReminder(routine)
 }
+
+private fun LinearLayout.guideAction(label: String, icon: Int, tone: Tone = Tone.SECONDARY, onClick: () -> Unit) =
+    action(label, tone, onClick).apply {
+        setCompoundDrawablesRelativeWithIntrinsicBounds(icon, 0, 0, 0)
+        compoundDrawablePadding = context.dp(8)
+    }
 
 private fun MainActivity.routineVoiceControls(
     card: LinearLayout,
@@ -137,23 +142,21 @@ private fun MainActivity.routineVoiceControls(
     }
     val allowed = if (paused) setOf(GuideCommand.RESUME) else setOf(GuideCommand.REPEAT, GuideCommand.NEXT, GuideCommand.PAUSE)
     val prompt = "Say a command"
-    val meter = MicLevelMeter(this).apply { visibility = View.GONE }
+    val meter = MicLevelMeter(this).apply { visibility = View.INVISIBLE }
     lateinit var mic: Button
     lateinit var feedback: TextView
-    mic = card.action(prompt, Tone.MIC) {
-        if (voice.listening) {
-            voice.cancelListening()
-            feedback.text = "Listening cancelled."
-            return@action
-        }
+    lateinit var cancel: Button
+    lateinit var finish: Button
+    mic = card.guideAction(prompt, R.drawable.ic_step_voice, Tone.MIC) {
         voice.listen(
             store.language, store.speechMode,
             status = { message -> if (card.isAttachedToWindow && !voice.listening) feedback.text = message },
             onLevel = meter::showLevel,
             onPhase = { phase ->
                 if (card.isAttachedToWindow) {
-                    mic.text = if (phase == null) prompt else "Cancel listening"
-                    meter.visibility = if (phase == VoiceInputPhase.LISTENING) View.VISIBLE else View.GONE
+                    mic.isEnabled = phase == null
+                    finish.isEnabled = phase == VoiceInputPhase.LISTENING
+                    cancel.isEnabled = phase != null
                     feedback.text = when (phase) {
                         null -> ""
                         VoiceInputPhase.PREPARING -> "Getting ready…"
@@ -162,38 +165,56 @@ private fun MainActivity.routineVoiceControls(
                     }
                 }
             },
-            onUncertain = { _, _ ->
-                if (card.isAttachedToWindow) feedback.text = "I wasn’t sure what you said. $hint You can also use the buttons."
+            onUncertain = { heard, _ ->
+                if (card.isAttachedToWindow) {
+                    val command = guideCommand(heard, paused)
+                    if (command == null || command !in allowed) {
+                        feedback.text = "I heard “$heard”. $hint"
+                    } else openPanel("Use this command?") { dialog ->
+                        copy("I heard “$heard”.")
+                        action("Confirm command", Tone.PRIMARY) { dialog.dismiss(); onCommand(command) }
+                        action("Keep my place", Tone.TEXT) { dialog.dismiss() }
+                    }
+                }
             },
             commandMode = true,
         ) { heard, _ ->
             if (card.isAttachedToWindow) {
-                val command = guideCommand(heard)
+                val command = guideCommand(heard, paused)
                 if (command != null && command in allowed) onCommand(command)
-                else feedback.text = hint
+                else feedback.text = "I heard “$heard”. $hint"
             }
         }
     }
+    finish = card.action("Finish listening") { voice.stopListening() }.apply { isEnabled = false }
+    cancel = card.action("Cancel listening", Tone.TEXT) {
+        voice.cancelPendingPermission()
+        voice.cancelListening()
+    }.apply { isEnabled = false }
     card.copy(hint)
     card.addView(meter, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(32)))
-    feedback = card.status()
+    feedback = card.status().apply { minLines = 2 }
 }
 
-private fun MainActivity.routineReminder(routine: Routine) {
+private fun MainActivity.routineReminder(routine: Routine, host: LinearLayout = content, family: Boolean = false) {
     val notifications = LifeNotifications(this)
     val saved = notifications.reminderTime(routine.id)
-    content.card {
+    val paused = notifications.reminderPaused(routine.id)
+    fun refresh() {
+        if (family) navigate(Screen.FAMILY_GUIDES) else navigate(Screen.GUIDE_DETAIL, routine.id)
+    }
+    host.card {
         heading("Daily reminder")
         status(when {
             saved == null -> "Choose a time to get a reminder on this phone."
-            !notifications.routineReminders -> "Paused · ${reminderLabel(saved)}"
+            !notifications.routineReminders || paused -> "Paused · ${reminderLabel(saved)}"
             else -> "Every day around ${reminderLabel(saved)}"
         })
         action(if (saved == null) "Set reminder time" else "Change reminder time") {
             openPanel("Daily reminder") { dialog ->
                 val initial = saved ?: LocalTime.of(9, 0)
                 val picker = layoutInflater.inflate(R.layout.reminder_time_picker, this, false) as TimePicker
-                picker.setIs24HourView(DateFormat.is24HourFormat(this@routineReminder))
+                picker.setIs24HourView(use24Hour)
                 picker.hour = initial.hour
                 picker.minute = initial.minute
                 addView(picker)
@@ -204,29 +225,33 @@ private fun MainActivity.routineReminder(routine: Routine) {
                     val time = LocalTime.of(picker.hour, picker.minute)
                     requestNotifications { allowed ->
                         if (allowed && store.routines().any { it.id == routine.id }) {
-                            notifications.saveReminder(routine.id, time)
+                            if (activePanel !== dialog) return@requestNotifications
+                            notifications.saveReminder(routine.id, time, localZone)
                             if (!notifications.routineReminders) notifications.setRoutineReminders(true)
                             dialog.dismiss()
-                            navigate(Screen.GUIDE_DETAIL, routine.id)
+                            refresh()
                         } else {
                             feedback.text = if (allowed) "This routine is no longer available."
-                            else "Allow Life Anchor notifications in Android Settings to set a reminder."
+                            else "Allow LifeAnchor notifications in Android Settings to set a reminder."
                         }
                     }
                 }
                 action("Cancel", Tone.TEXT) { dialog.cancel() }
             }
         }
+        if (saved != null) action(if (paused) "Resume this reminder" else "Pause this reminder") {
+            notifications.pauseReminder(routine.id, !paused)
+            refresh()
+        }
         if (saved != null) action("Remove reminder", Tone.TEXT) {
             notifications.removeReminder(routine.id)
-            navigate(Screen.GUIDE_DETAIL, routine.id)
+            refresh()
         }
     }
 }
 
 private fun MainActivity.reminderLabel(time: LocalTime): String =
-    time.format(if (DateFormat.is24HourFormat(this)) DateTimeFormatter.ofPattern("HH:mm")
-    else DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
+    displayTime(time.toString())
 
 private fun stepLanguage(words: String): Language =
     if (words.any { it in '\u0900'..'\u097f' }) Language.HINDI else Language.ENGLISH
@@ -253,8 +278,9 @@ fun MainActivity.renderFamilyGuides() {
     for (routine in routines) {
         content.card {
             heading(routine.name)
-            copy("${routine.steps.size} steps · ${routine.savedBy()}")
+            copy("${routine.steps.size} steps · saved by ${routine.author} · ${regionalTimestamp(routine.recordedAt)}")
             action("Edit ${routine.name}") { showGuideEditor(routine) }
+            routineReminder(routine, this, family = true)
         }
     }
 }

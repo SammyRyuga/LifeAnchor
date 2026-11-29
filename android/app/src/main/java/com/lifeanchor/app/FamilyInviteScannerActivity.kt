@@ -66,7 +66,7 @@ class FamilyInviteScannerActivity : Activity() {
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(18), dp(16), dp(18))
-            eyebrow("Life Anchor")
+            eyebrow("LifeAnchor")
             heading("Scan a family invitation")
             copy("Line up the QR code from the other phone inside the frame.")
             scanner = BarcodeView(context).apply {
@@ -132,7 +132,7 @@ class FamilyInviteScannerActivity : Activity() {
                 if (returningInvite || isFinishing) return
                 val code = FamilyInvitation.fromQr(result.text)
                 if (code == null) {
-                    val message = "That QR code isn’t a Life Anchor invitation. Try the code shown in the app."
+                    val message = "That QR code isn’t a LifeAnchor invitation. Try the code shown in the app."
                     if (feedback.text != message) feedback.text = message
                     return
                 }

@@ -59,6 +59,7 @@ class MainActivity : Activity() {
     var lastQuestion = ""
     var lastAnswer: Answer? = null
     var lastAnswerLanguage: Language? = null
+    internal var recentMemory: Pair<String, Long>? = null
     private var current = Screen.HOME
     private var currentId: String? = null
     private var tutorial: TutorialSession? = null
@@ -134,8 +135,8 @@ class MainActivity : Activity() {
         super.onSaveInstanceState(outState)
     }
 
-    fun today(): LocalDate = LocalDate.now(HOUSEHOLD_ZONE)
-    fun now(): LocalTime = LocalTime.now(HOUSEHOLD_ZONE)
+    fun today(): LocalDate = LocalDate.now(localZone)
+    fun now(): LocalTime = LocalTime.now(localZone)
 
     internal fun resumeLocalSpace() {
         when {
@@ -199,7 +200,7 @@ class MainActivity : Activity() {
     }
 
     fun showError(message: String) {
-        openPanel("Life Anchor") { dialog ->
+        openPanel("LifeAnchor") { dialog ->
             copy(message)
             action("OK", Tone.PRIMARY) { dialog.dismiss() }
         }
@@ -246,6 +247,7 @@ class MainActivity : Activity() {
         lastQuestion = ""
         lastAnswer = null
         lastAnswerLanguage = null
+        recentMemory = null
         tutorial = null
         return true
     }
@@ -324,7 +326,7 @@ class MainActivity : Activity() {
             setPadding(0, dp(3), 0, dp(3))
         }
         val brand = TextView(this).apply {
-            text = "Life Anchor"
+            text = "LifeAnchor"
             textSize = 18f
             gravity = Gravity.CENTER_VERTICAL or Gravity.START
             setTextColor(Palette.ink)
@@ -557,7 +559,7 @@ class MainActivity : Activity() {
 }
 
 fun cloudFeedback(error: Throwable): String =
-    if (error is CloudProblem) error.message.orEmpty() else "Couldn’t reach Life Anchor online. Check your connection and try again."
+    if (error is CloudProblem) error.message.orEmpty() else "Couldn’t reach LifeAnchor online. Check your connection and try again."
 
 fun timestamp(milliseconds: Long): String = java.time.Instant.ofEpochMilli(milliseconds)
     .atZone(MainActivity.HOUSEHOLD_ZONE)

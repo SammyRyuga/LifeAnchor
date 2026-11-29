@@ -21,7 +21,7 @@ class FamilyInvitationTest {
         assertEquals(code, FamilyInvitation.fromQr(decoded.text))
     }
 
-    @Test fun `scanner accepts only Life Anchor family invitations`() {
+    @Test fun `scanner accepts only LifeAnchor family invitations`() {
         assertNull(FamilyInvitation.fromQr("https://example.com/$code"))
         assertNull(FamilyInvitation.fromQr(code))
         assertNull(FamilyInvitation.fromQr("lifeanchor:family:v2:$code"))

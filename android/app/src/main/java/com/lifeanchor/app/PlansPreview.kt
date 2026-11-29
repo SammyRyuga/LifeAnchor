@@ -4,7 +4,7 @@ internal fun MainActivity.renderPlansPreview() = with(content) {
     heading("Plans & Subscription")
     copy("Essential assistance and accessibility features stay free.")
     card(Palette.mint) {
-        heading("Life Anchor Free")
+        heading("LifeAnchor Free")
         copy("₹0")
         copy(listOf(
             "Personal memories",
@@ -17,7 +17,7 @@ internal fun MainActivity.renderPlansPreview() = with(content) {
         ).joinToString("\n") { "• $it" })
     }
     card {
-        heading("Life Anchor Family Plus")
+        heading("LifeAnchor Family Plus")
         copy("Proposed price ₹149/month")
         copy("Planned. Family Plus is unavailable for purchase.")
         copy(listOf(

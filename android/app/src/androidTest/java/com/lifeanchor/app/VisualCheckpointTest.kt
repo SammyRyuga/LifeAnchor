@@ -50,8 +50,8 @@ class VisualCheckpointTest {
             tap("Home", "Try Home")
             tap("Finish tutorial")
             capture("08-personal-helper-role")
-            tap("I use Life Anchor", "For myself")
-            tap("Open Life Anchor")
+            tap("I use LifeAnchor", "For myself")
+            tap("Open LifeAnchor")
             capture("09-home")
         }
     }
@@ -181,7 +181,7 @@ class VisualCheckpointTest {
             device.swipe(device.displayWidth / 2, device.displayHeight * 7 / 10,
                 device.displayWidth / 2, device.displayHeight * 4 / 10, 20)
             tap("Plans & Subscription")
-            assertTrue(device.findObject(UiSelector().text("Life Anchor Free")).exists())
+            assertTrue(device.findObject(UiSelector().text("LifeAnchor Free")).exists())
             capture("37-plans")
             val future = device.findObject(UiSelector().text("Planned. Family Plus is unavailable for purchase."))
             assertTrue(future.exists() || UiScrollable(UiSelector().scrollable(true)).scrollIntoView(future))

@@ -36,12 +36,12 @@ class StabilizationTest {
 
     @Test fun freshInstallReachesPracticeBeforeAccountAndCanResumeOffline() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            verify("Welcome to Life Anchor")
+            verify("Welcome to LifeAnchor")
             capture("welcome")
             tap("Get started")
             verify("Choose your answer language")
             device.pressBack()
-            verify("Welcome to Life Anchor")
+            verify("Welcome to LifeAnchor")
             tap("Get started")
             tap("Next")
             tap("Start tutorial")
@@ -49,7 +49,7 @@ class StabilizationTest {
             verify("From the example memory")
             scenario.recreate()
             verify("From the example memory")
-            tap("Listen again")
+            tap("Listen")
             verify("The glasses are on the table.")
             capture("practice-answer")
             tap("Next practice")
@@ -72,7 +72,7 @@ class StabilizationTest {
             tap("Try Home")
             tap("Finish tutorial")
             tap("For myself")
-            tap("Open Life Anchor")
+            tap("Open LifeAnchor")
             verify("Ask a question")
             capture("home")
             tap("Type instead")

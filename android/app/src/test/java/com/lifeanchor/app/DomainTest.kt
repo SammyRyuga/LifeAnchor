@@ -37,7 +37,8 @@ class DomainTest {
     @Test fun englishAndHindiMemoryQuestionsReturnTheSavedSource() {
         for ((text, language) in listOf("Where are my glasses?" to Language.ENGLISH, "मेरा चश्मा कहाँ है?" to Language.HINDI)) {
             val answer = query(text, language, memories = listOf(glasses))
-            assertEquals(glasses.detail, answer.message)
+            assertTrue(answer.message.contains(glasses.detail))
+            assertEquals(glasses.id, answer.memoryId)
             assertEquals(Source("Priya", 1L), answer.source)
         }
     }
@@ -45,7 +46,7 @@ class DomainTest {
     @Test fun unicodeAliasesWorkAndPersonalRecordsStayAttributedToTheUser() {
         val memory = glasses.copy(name = "Café", aliases = emptyList(), author = "You", recordedByYou = true)
         val answer = query("Where is Cafe\u0301?", memories = listOf(memory))
-        assertEquals(memory.detail, answer.message)
+        assertTrue(answer.message.contains(memory.detail))
         assertEquals(Source("You", 1L, SourceKind.PERSONAL_MEMORY), answer.source)
     }
 
@@ -149,7 +150,7 @@ class DomainTest {
             DayEvent("3", EventType.APPOINTMENT, "Haircut", day.plusDays(1).toString(), "10:00", 3L),
         )
         val answer = query("What’s on today?", events = events)
-        assertEquals("Saved appointments today. Library visit at ${timeLabel("14:00")}.\n\nActivities recorded today. Walk at ${timeLabel("08:00")}.",
+        assertEquals("Appointments scheduled earlier. Library visit at ${timeLabel("14:00")}.\n\nActivities recorded today. Walk at ${timeLabel("08:00")}.",
             answer.message)
         assertEquals(answer, query("Whats on today", events = events))
         assertNull(answer.shareKey)

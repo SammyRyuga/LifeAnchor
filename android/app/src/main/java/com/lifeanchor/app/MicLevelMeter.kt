@@ -19,12 +19,12 @@ class MicLevelMeter(context: Context) : View(context) {
 
     init {
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
-        visibility = GONE
+        visibility = INVISIBLE
     }
 
     fun showLevel(db: Float?) {
         if (db == null) {
-            visibility = GONE
+            visibility = INVISIBLE
             level = 0f
             return
         }

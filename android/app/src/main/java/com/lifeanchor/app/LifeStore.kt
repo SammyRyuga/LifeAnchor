@@ -71,19 +71,55 @@ class LifeStore internal constructor(
 
     fun memories() = rows("memory").map { (id, j) -> Memory(id, Category.valueOf(j.getString("category")),
         j.getString("name"), j.getString("detail"), j.strings("aliases"), j.stringOrNull("expires"), j.getLong("at"),
-        j.optString("author", "Trusted person"), j.optBoolean("recordedByYou")) }
+        j.optString("author", "Trusted person"), j.optBoolean("recordedByYou"), j.optBoolean("locationKnown"), j.optBoolean("locationOutdated")) }
 
     fun saveMemory(memory: Memory) = save("memory", memory.id, JSONObject()
         .put("category", memory.category.name).put("name", memory.name).put("detail", memory.detail)
         .put("aliases", JSONArray(memory.aliases)).put("expires", memory.expires).put("at", memory.recordedAt)
-        .put("author", if (memory.recordedByYou) "You" else helperName).put("recordedByYou", memory.recordedByYou))
+        .put("author", if (memory.recordedByYou) "You" else helperName).put("recordedByYou", memory.recordedByYou)
+        .put("locationKnown", memory.locationKnown).put("locationOutdated", memory.locationOutdated))
+
+    internal fun markLocationOutdated(previous: Memory) {
+        require(previous.category == Category.OBJECT)
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            check(memories().singleOrNull { it.id == previous.id } == previous)
+            val row = rows("memory").single { it.first == previous.id }.second
+            write(db, "memory", previous.id, row.put("locationOutdated", true))
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    internal fun updateLocation(previous: Memory, detail: String, byYou: Boolean) {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            check(memories().singleOrNull { it.id == previous.id } == previous)
+            write(db, "memory-location-history", newId(), JSONObject().put("memoryId", previous.id)
+                .put("detail", previous.detail).put("at", previous.recordedAt).put("author", previous.author))
+            saveMemory(previous.copy(detail = detail, recordedAt = System.currentTimeMillis(), recordedByYou = byYou,
+                expires = previous.expires?.takeIf { it >= LocalDate.now(regionalZone).toString() },
+                locationKnown = true, locationOutdated = false))
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    internal fun locationHistory(id: String): List<Pair<String, Source>> = rows("memory-location-history").mapNotNull { (_, row) ->
+        if (row.optString("memoryId") != id) null else row.getString("detail") to Source(row.getString("author"), row.getLong("at"))
+    }.sortedByDescending { it.second.at }
 
     fun events() = rows("event").map { (id, j) -> DayEvent(id, EventType.valueOf(j.getString("type")),
-        j.getString("title"), j.getString("day"), j.getString("time"), j.getLong("at"), j.optString("author", "Trusted person")) }
+        j.getString("title"), j.getString("day"), j.getString("time"), j.getLong("at"), j.optString("author", "Trusted person"),
+        j.optString("zone", MainActivity.HOUSEHOLD_ZONE.id)) }
 
     fun saveEvent(event: DayEvent) = save("event", event.id, JSONObject().put("type", event.type.name)
         .put("title", event.title).put("day", event.day).put("time", event.time).put("at", event.recordedAt)
-        .put("author", helperName))
+        .put("author", helperName).put("zone", event.zone))
 
     fun routines() = rows("routine").map { (id, j) ->
         val steps = j.getJSONArray("steps")
@@ -128,6 +164,20 @@ class LifeStore internal constructor(
 
     fun delete(kind: String, id: String) {
         require(kind in setOf("memory", "event", "routine"))
+        if (kind == "memory") {
+            val db = writableDatabase
+            db.beginTransaction()
+            try {
+                rows("memory-location-history").filter { it.second.optString("memoryId") == id }.forEach { (entry, _) ->
+                    db.delete("entries", "kind = ? AND id = ?", arrayOf("memory-location-history", entry))
+                }
+                db.delete("entries", "kind = ? AND id = ?", arrayOf(kind, id))
+                db.setTransactionSuccessful()
+            } finally {
+                db.endTransaction()
+            }
+            return
+        }
         writableDatabase.delete("entries", "kind = ? AND id = ?", arrayOf(kind, id))
         if (kind == "routine") LifeNotifications(context, space).removeReminder(id)
     }
@@ -148,19 +198,39 @@ class LifeStore internal constructor(
     fun removeAudio(name: String?) { audio(name)?.delete() }
 
     val hasPin: Boolean get() = prefs.contains("family-pin-hash")
+    internal val usesPassword: Boolean get() = prefs.getBoolean("family-uses-password", false)
+    internal val allowsDeviceUnlock: Boolean get() = prefs.getBoolean("family-device-unlock", false)
     val lockedUntil: Long get() = prefs.getLong("family-pin-lock", 0)
 
     val helperName: String get() = prefs.getString("helper-name", null) ?: "Trusted person"
 
     fun setPin(pin: String, name: String) {
-        require(!hasPin && pin.matches(Regex("[0-9]{6}")) && name.length in 1..40)
-        val salt = ByteArray(24).also { SecureRandom().nextBytes(it) }
-        prefs.edit().putString("family-pin-salt", Base64.encodeToString(salt, Base64.NO_WRAP))
-            .putString("family-pin-hash", Base64.encodeToString(hashPin(pin, salt), Base64.NO_WRAP))
-            .putString("helper-name", name).apply()
+        require(!hasPin)
+        saveFamilySecret(pin, name, password = false)
     }
 
-    fun checkPin(pin: String): Boolean {
+    internal fun setFamilyPassword(password: String, name: String) {
+        require(!hasPin)
+        saveFamilySecret(password, name, password = true)
+    }
+
+    @Synchronized internal fun changeFamilyAccess(current: String, replacement: String?, password: Boolean, enableDevice: Boolean): Boolean {
+        if (!checkPin(current)) return false
+        if (replacement == null) return prefs.edit().putBoolean("family-device-unlock", enableDevice).commit()
+        saveFamilySecret(replacement, helperName, password, enableDevice)
+        return true
+    }
+
+    private fun saveFamilySecret(pin: String, name: String, password: Boolean, enableDevice: Boolean = false) {
+        require(validFamilySecret(pin, password) && name.length in 1..40)
+        val salt = ByteArray(24).also { SecureRandom().nextBytes(it) }
+        check(prefs.edit().putString("family-pin-salt", Base64.encodeToString(salt, Base64.NO_WRAP))
+            .putString("family-pin-hash", Base64.encodeToString(hashPin(pin, salt), Base64.NO_WRAP))
+            .putBoolean("family-uses-password", password).putBoolean("family-device-unlock", enableDevice)
+            .putString("helper-name", name).commit())
+    }
+
+    @Synchronized fun checkPin(pin: String): Boolean {
         if (System.currentTimeMillis() < lockedUntil) return false
         val expected = prefs.getString("family-pin-hash", null) ?: return false
         val salt = prefs.getString("family-pin-salt", null) ?: return false
@@ -193,6 +263,22 @@ class LifeStore internal constructor(
     var autoSpeak: Boolean
         get() = prefs.getBoolean("auto-speak", true)
         set(value) { prefs.edit().putBoolean("auto-speak", value).apply() }
+
+    internal var datePreference: DatePreference
+        get() = prefs.getString("date-preference", null)?.let(DatePreference::valueOf)
+            ?: if (zonePreference == "Asia/Kolkata" || java.util.Locale.getDefault().country == "IN") DatePreference.INDIA else DatePreference.PHONE
+        set(value) { prefs.edit().putString("date-preference", value.name).apply() }
+
+    internal var clockPreference: ClockPreference
+        get() = prefs.getString("clock-preference", null)?.let(ClockPreference::valueOf) ?: ClockPreference.PHONE
+        set(value) { prefs.edit().putString("clock-preference", value.name).apply() }
+
+    internal var zonePreference: String
+        get() = prefs.getString("zone-preference", null) ?: if (setupStage == SetupStage.COMPLETE) "Asia/Kolkata" else "phone"
+        set(value) { prefs.edit().putString("zone-preference", value).apply() }
+
+    internal val regionalZone: java.time.ZoneId
+        get() = if (zonePreference == "phone") java.time.ZoneId.systemDefault() else java.time.ZoneId.of(zonePreference)
 
     internal var setupStage: SetupStage
         get() = prefs.getString("setup-stage", null)?.let(SetupStage::valueOf)
@@ -227,6 +313,7 @@ class LifeStore internal constructor(
     internal fun finishSetup(name: String? = null) {
         val edit = prefs.edit().putString("setup-stage", SetupStage.COMPLETE.name)
             .remove("setup-practice").remove("setup-practice-actions").remove("setup-name")
+        if (!prefs.contains("zone-preference")) edit.putString("zone-preference", zonePreference)
         if (!name.isNullOrBlank()) edit.putString("profile-name", name)
         edit.apply()
     }

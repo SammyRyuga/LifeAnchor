@@ -14,7 +14,14 @@ internal fun MainActivity.dictation(
     val feedback = status("Ready.").apply {
         minLines = if (resources.configuration.fontScale > 1.35f) 3 else 2
     }
+    val interim = copy("").apply {
+        minLines = 2
+        maxLines = 2
+        ellipsize = android.text.TextUtils.TruncateAt.END
+        accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_NONE
+    }
     lateinit var start: Button
+    lateinit var finish: Button
     lateinit var cancel: Button
     lateinit var inspect: Button
     fun updateControls(capturing: Boolean) {
@@ -29,19 +36,23 @@ internal fun MainActivity.dictation(
             status = { if (isAttachedToWindow) feedback.text = it },
             onPhase = { phase ->
                 if (isAttachedToWindow) {
-                    if (phase == VoiceInputPhase.PREPARING) transcript = null
+                    if (phase == VoiceInputPhase.PREPARING) { transcript = null; interim.text = "" }
+                    finish.isEnabled = phase == VoiceInputPhase.LISTENING
                     updateControls(phase != null)
                 }
             },
+            onPartial = { if (isAttachedToWindow) interim.text = it },
             onNoSpeech = { if (isAttachedToWindow) feedback.text = "Couldn’t hear you. Try again or type instead." },
         ) { words, _ ->
             if (isAttachedToWindow && start.isAttachedToWindow) {
                 transcript = words
+                interim.text = words
                 inspect.isEnabled = true
                 feedback.text = "Ready to review."
             }
         }
     }
+    finish = action("Finish listening") { voice.stopListening() }.apply { isEnabled = false }
     cancel = action("Cancel dictation", Tone.TEXT) {
         voice.cancelPendingPermission()
         voice.cancelListening()

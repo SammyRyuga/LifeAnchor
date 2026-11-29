@@ -221,25 +221,29 @@ fun MainActivity.chooseDate(initial: LocalDate, language: Language = Language.EN
 
 fun MainActivity.chooseTime(initial: LocalTime, onSelect: (LocalTime) -> Unit) {
     openPanel("Choose a time") { dialog ->
-        copy("Use 24-hour time in IST. For example, 13:00 is 1:00 pm.")
-        val hour = field("Hour (00–23)", initial = "%02d".format(Locale.ROOT, initial.hour),
+        copy(if (use24Hour) "Choose a time in 24-hour format." else "Choose a time and check AM or PM.")
+        val use24 = use24Hour
+        var period = if (initial.hour < 12) "AM" else "PM"
+        val hour = field(if (use24) "Hour (00–23)" else "Hour (1–12)",
+            initial = if (use24) "%02d".format(Locale.ROOT, initial.hour) else ((initial.hour + 11) % 12 + 1).toString(),
             inputType = InputType.TYPE_CLASS_NUMBER)
         val minute = field("Minute (00–59)", initial = "%02d".format(Locale.ROOT, initial.minute),
             inputType = InputType.TYPE_CLASS_NUMBER)
         for (input in listOf(hour, minute)) input.filters = arrayOf(InputFilter.LengthFilter(2))
+        if (!use24) options(listOf("AM" to "AM", "PM" to "PM"), period) { period = it }
         val feedback = status()
         action("Use this time", Tone.PRIMARY) {
             val hours = hour.text.toString().toIntOrNull()
             val minutes = minute.text.toString().toIntOrNull()
-            if (hours == null || hours !in 0..23) {
-                feedback.text = "Enter an hour from 00 to 23."
+            if (hours == null || hours !in (if (use24) 0..23 else 1..12)) {
+                feedback.text = if (use24) "Enter an hour from 00 to 23." else "Enter an hour from 1 to 12."
                 hour.requestFocus()
             } else if (minutes == null || minutes !in 0..59) {
                 feedback.text = "Enter minutes from 00 to 59."
                 minute.requestFocus()
             } else {
                 dialog.dismiss()
-                onSelect(LocalTime.of(hours, minutes))
+                onSelect(LocalTime.of(if (use24) hours else hours % 12 + if (period == "PM") 12 else 0, minutes))
             }
         }
         action("Cancel") { dialog.cancel() }

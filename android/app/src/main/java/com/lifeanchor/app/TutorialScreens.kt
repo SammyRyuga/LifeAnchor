@@ -16,7 +16,7 @@ private val practiceTitles = listOf("Ask and listen", "When there’s no saved a
 
 internal fun MainActivity.renderTutorial(session: TutorialSession) = with(content) {
     if (session.step < 0) {
-        setupHeading("How to use Life Anchor", "Try a question and follow a familiar routine. These examples stay in practice.",
+        setupHeading("How to use LifeAnchor", "Try a question and follow a familiar routine. These examples stay in practice.",
             R.drawable.illustration_tutorial)
         gap(12)
         action("Start tutorial", Tone.PRIMARY) { moveTutorial(0) }
@@ -69,7 +69,7 @@ private fun MainActivity.practiceQuestion(host: LinearLayout, session: TutorialS
         val answer = if (store.language == Language.HINDI) "चश्मा मेज़ पर है।" else "The glasses are on the table."
         copy(answer)
         val playback = status()
-        action("Listen again", Tone.TEXT) { speak(answer, playback) }
+        listenControl("Listen", playback) { answer }
     }.apply {
         visibility = if (PracticeAction.ANSWER in session.actions) View.VISIBLE else View.GONE
         accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
@@ -81,7 +81,9 @@ private fun MainActivity.practiceMissing(host: LinearLayout, session: TutorialSe
     gap(4)
     heading("Did I have lunch today?")
     gap(8)
-    copy("Life Anchor has no lunch record. You can ask someone you trust or keep the question private.")
+    val instruction = "LifeAnchor has no lunch record. You can ask someone you trust or keep the question private."
+    copy(instruction)
+    listenControl("Listen to instructions", status()) { instruction }
     fun response(choice: PracticeAction) = when (choice) {
         PracticeAction.ASK -> "You would review your question before sharing. No one was contacted in this practice."
         else -> "The example question stayed private."

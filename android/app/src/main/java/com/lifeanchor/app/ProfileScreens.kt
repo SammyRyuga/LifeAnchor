@@ -63,10 +63,10 @@ fun MainActivity.renderProfile() {
             profileLink("Plans & Subscription") { navigate(Screen.PLANS_PREVIEW) }
             if (!isTutorialVisible) {
                 profileDivider()
-                profileLink("How to use Life Anchor") { startTutorial(Screen.PROFILE) }
+                profileLink("How to use LifeAnchor") { startTutorial(Screen.PROFILE) }
             }
             profileDivider()
-            profileLink("About Life Anchor") { navigate(Screen.ABOUT) }
+            profileLink("About LifeAnchor") { navigate(Screen.ABOUT) }
         }
     }
 }
@@ -95,6 +95,7 @@ private fun LinearLayout.profileLink(label: String, open: () -> Unit) {
 fun MainActivity.renderSettings() {
     content.apply {
         heading("Settings")
+        action("Region and time") { openRegionalPreferences() }
         card {
             heading("Voice input")
             copy(when {
@@ -152,7 +153,7 @@ private fun MainActivity.notificationSettings() = with(content) {
                     val saved = allowed && cloud.alertScope == scope && notifications.enableFamilyAlerts(scope)
                     family.isChecked = saved
                     familyStatus.text = when {
-                        !allowed -> "Allow Life Anchor notifications in Android Settings to receive family alerts."
+                        !allowed -> "Allow LifeAnchor notifications in Android Settings to receive family alerts."
                         !saved -> "Family alerts couldn’t be turned on. Try again."
                         else -> ""
                     }
@@ -171,7 +172,7 @@ private fun MainActivity.notificationSettings() = with(content) {
                 requestNotifications { allowed ->
                     routine.isChecked = allowed
                     notifications.setRoutineReminders(allowed)
-                    if (!allowed) routineStatus.text = "Allow Life Anchor notifications in Android Settings to receive reminders."
+                    if (!allowed) routineStatus.text = "Allow LifeAnchor notifications in Android Settings to receive reminders."
                 }
             } else {
                 notifications.setRoutineReminders(false)
@@ -208,16 +209,18 @@ internal fun <T> LinearLayout.options(entries: List<Pair<T, String>>, current: T
 
 fun MainActivity.renderAbout() {
     content.apply {
-        heading("About Life Anchor")
+        heading("About LifeAnchor")
         card(Palette.mint) {
             illustration(R.drawable.illustration_mission, if (resources.configuration.fontScale > 1.3f) 76 else 104)
             gap(8)
             eyebrow("Our mission")
             heading("Support everyday independence")
-            copy("Life Anchor helps people with early-stage dementia or other memory difficulties check everyday details and follow familiar routines with support from someone they trust.")
+            copy("LifeAnchor helps people with early-stage dementia or other memory difficulties check everyday details and follow familiar routines with support from someone they trust.")
         }
         card(Palette.lavender) {
             heading("What’s new")
+            eyebrow("More ways to ask and remember")
+            copy("Ask everyday questions in your own words, review quick memory drafts, or listen to an answer. Set the region and clock in Settings.")
             eyebrow("Connect with family")
             copy("Create an account from Family sharing. Scan a QR code or enter an invitation code, then review who invited you before joining.")
             gap(8)
@@ -240,13 +243,13 @@ fun MainActivity.renderAbout() {
             copy("Use memories, your day, and routines with a phone profile. Each connected account has its own space.")
             gap(8)
             eyebrow("Keep the text in view")
-            copy("Type a question or correct the words Life Anchor heard. You can read the answer if the phone can’t speak it.")
+            copy("Type a question or correct the words LifeAnchor heard. You can read the answer if the phone can’t speak it.")
             gap(8)
-            status("Build version ${BuildConfig.VERSION_NAME}")
+            status(if (BuildConfig.BUILD_TYPE == "qa") "Testing build ${BuildConfig.VERSION_NAME}" else "Version ${BuildConfig.VERSION_NAME}")
         }
         card(Palette.blue) {
             heading("Answers you can trace")
-            copy("See what was saved, who answered, and when. If there’s no record, Life Anchor says so.")
+            copy("See what was saved, who answered, and when. If there’s no record, LifeAnchor says so.")
         }
         card {
             heading("You choose what to share")
