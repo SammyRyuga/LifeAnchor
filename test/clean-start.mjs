@@ -133,7 +133,8 @@ async function checkProductSite(browser) {
       await page.keyboard.press('Enter');
       await expectFocus(page, 'main');
     }
-    assert.equal(await page.locator('a[href="/plans.html"]').count(), 0);
+    const plansLink = page.locator('footer').getByRole('link', { name: 'Plans', exact: true });
+    assert.equal(await plansLink.getAttribute('href'), '/plans.html');
     const gallery = page.locator('.release-picture img');
     assert.equal(await gallery.count(), 3);
     for (const screenshot of await gallery.all()) {
@@ -144,14 +145,15 @@ async function checkProductSite(browser) {
       }));
     }
     await page.setViewportSize({ width: 320, height: 820 });
-    await page.goto(origin + '/plans.html');
+    await plansLink.click();
     assert.ok(await fits(page));
     await text(page, '#free-title', 'Life Anchor Free');
     await text(page, '#family-plus-title', 'Life Anchor Family Plus');
     assert.match(await page.locator('main').innerText(), /Proposed price ₹149\/month/);
+    assert.match(await page.locator('main').innerText(), /Family Plus is unavailable for purchase/);
     assert.equal(await page.getByRole('button', { name: /buy|subscribe/i }).count(), 0);
     assert.deepEqual(errors, []);
-    console.log('PASS  Product site reflows, skip link moves focus, gallery loads, and plans are unlinked.');
+    console.log('PASS  Product site reflows, skip link moves focus, gallery loads, and the footer opens non-transactional plans.');
   } finally {
     await page.close();
   }

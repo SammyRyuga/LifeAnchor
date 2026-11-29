@@ -110,7 +110,7 @@ a:focus-visible {
 }
 
 .masthead nav { gap: .2rem 1.05rem; }
-.masthead nav a, .footer > a:last-child, .text-link {
+.masthead nav a, .footer nav a, .text-link {
   font-weight: 700;
   text-underline-offset: .23em;
 }
@@ -581,6 +581,8 @@ h1 {
 .footer { border-top: var(--rule); }
 .footer p { color: var(--muted); }
 .footer > a { min-height: 2.75rem; display: inline-flex; align-items: center; }
+.footer nav { display: flex; flex-wrap: wrap; gap: 1rem; }
+.footer nav a { display: inline-flex; align-items: center; min-height: 2.75rem; }
 .footer-wordmark { background: transparent; border: 0; box-shadow: none; padding-inline: 0; }
 
 @media (max-width: 53rem) {
