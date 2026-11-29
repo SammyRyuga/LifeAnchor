@@ -34,9 +34,11 @@ internal fun MainActivity.renderSetupLanguage() = with(content) {
     options(listOf(Language.ENGLISH to "English", Language.HINDI to "हिन्दी"), store.language) {
         store.language = it
     }
-    action("Region and time", Tone.TEXT) { openRegionalPreferences() }
     gap(8)
-    action("Next", Tone.PRIMARY) { startTutorial(Screen.LOCAL_PROFILE) }
+    action("Next", Tone.PRIMARY) {
+        store.setupStage = SetupStage.PROFILE
+        navigate(Screen.LOCAL_PROFILE)
+    }
     backAndSkip(::navigateBack)
 }
 
@@ -54,7 +56,7 @@ internal fun MainActivity.renderLocalProfile() = with(content) {
     action("Open LifeAnchor", Tone.PRIMARY) {
         getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(name.windowToken, 0)
         store.finishSetup(name.text.toString().trim())
-        resumeLocalSpace()
+        startTutorial(Screen.HOME)
     }
     backAndSkip(::navigateBack)
 }
@@ -87,12 +89,15 @@ private fun LinearLayout.accountFields(creating: Boolean = false): AccountFields
     return AccountFields(email, password, project, key)
 }
 
-fun MainActivity.renderSignUp(fromWelcome: Boolean, fromInvitation: Boolean) {
-    val source = if (fromInvitation) FAMILY_INVITE_SIGN_IN else if (fromWelcome) "welcome" else null
+fun MainActivity.renderSignUp(fromWelcome: Boolean, fromInvitation: Boolean, fromStart: Boolean = false) {
+    val source = if (fromInvitation) FAMILY_INVITE_SIGN_IN else if (fromStart) FAMILY_START_SIGN_IN else if (fromWelcome) "welcome" else null
     content.heading("Create an account")
     if (showUnavailableAccountEntry(fromWelcome)) return
-    content.copy(if (fromInvitation) "Create an account to review your family invitation."
-        else "Family sharing uses an account. Records saved in your phone profile stay there.")
+    content.copy(when {
+        fromInvitation -> "Create an account to review your family invitation."
+        fromStart -> "Create an account to start a family."
+        else -> "Family sharing uses an account. Records saved in your phone profile stay there."
+    })
     content.card {
         val fields = accountFields(creating = true)
         val repeat = field("Confirm password", inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
@@ -131,7 +136,7 @@ fun MainActivity.renderSignUp(fromWelcome: Boolean, fromInvitation: Boolean) {
                             fields.password.text.clear()
                             repeat.text.clear()
                             if (registration == RegistrationResult.SIGNED_IN) {
-                                finishAccountEntry(fromInvitation)
+                                finishAccountEntry(fromInvitation, fromStart)
                             } else {
                                 feedback.text = "Check your email and follow the confirmation link. Then return here and log in."
                             }
@@ -155,7 +160,7 @@ fun MainActivity.renderSignUp(fromWelcome: Boolean, fromInvitation: Boolean) {
     }
 }
 
-fun MainActivity.renderSignIn(fromWelcome: Boolean, fromInvitation: Boolean) {
+fun MainActivity.renderSignIn(fromWelcome: Boolean, fromInvitation: Boolean, fromStart: Boolean = false) {
     val host = content
     host.heading("Log in")
     if (showUnavailableAccountEntry(fromWelcome)) return
@@ -166,6 +171,8 @@ fun MainActivity.renderSignIn(fromWelcome: Boolean, fromInvitation: Boolean) {
             heading(CloudRole.PRIYA.title)
             copy("Review the invitation after signing in.")
         }
+    } else if (fromStart) {
+        host.copy("Log in to continue starting your family.")
     } else {
         host.copy("This opens your account’s own space. To return to your phone profile later, sign out in Family sharing.")
     }
@@ -194,7 +201,7 @@ fun MainActivity.renderSignIn(fromWelcome: Boolean, fromInvitation: Boolean) {
                 connect.isEnabled = true
                 result.onSuccess {
                     password.text.clear()
-                    finishAccountEntry(fromInvitation)
+                    finishAccountEntry(fromInvitation, fromStart)
                 }.onFailure { feedback.text = cloudFeedback(it) }
             }
         }
@@ -210,7 +217,7 @@ fun MainActivity.renderSignIn(fromWelcome: Boolean, fromInvitation: Boolean) {
         }
     }
     host.action("Create account", Tone.TEXT) {
-        navigate(Screen.SIGN_UP, if (fromInvitation) FAMILY_INVITE_SIGN_IN else if (fromWelcome) "welcome" else null)
+        navigate(Screen.SIGN_UP, if (fromInvitation) FAMILY_INVITE_SIGN_IN else if (fromStart) FAMILY_START_SIGN_IN else if (fromWelcome) "welcome" else null)
     }
     host.action(if (fromWelcome) "Back to welcome" else "Back to Family sharing", Tone.TEXT) {
         if (fromWelcome) openWelcomeSetup() else navigate(Screen.CONNECTED)
@@ -226,22 +233,16 @@ private fun MainActivity.showUnavailableAccountEntry(fromWelcome: Boolean): Bool
     return true
 }
 
-private fun MainActivity.finishAccountEntry(fromInvitation: Boolean) {
+private fun MainActivity.finishAccountEntry(fromInvitation: Boolean, fromStart: Boolean) {
     store.finishSetup()
     lastQuestion = ""
     lastAnswer = null
     lastAnswerLanguage = null
-    val invitation = pendingFamilyInvitation
     val assignedRole = cloud.role
     when {
-        assignedRole == null -> {
-            navigate(Screen.HOUSEHOLD, if (fromInvitation) CloudRole.PRIYA.name else null)
-            if (fromInvitation) reviewFamilyInvitation(invitation)
-        }
-        fromInvitation -> {
-            navigate(Screen.CONNECTED)
-            showError("This account already belongs to a family. Use an account without a family to accept the invitation.")
-        }
+        fromInvitation -> navigate(Screen.HOUSEHOLD, FAMILY_INVITE_SIGN_IN)
+        fromStart && assignedRole == null -> navigate(Screen.HOUSEHOLD, CloudRole.ASHA.name)
+        fromStart || assignedRole == null -> navigate(Screen.CONNECTED)
         assignedRole == CloudRole.PRIYA -> navigate(Screen.SHARED_LUNCH)
         else -> navigate(Screen.HOME)
     }

@@ -34,24 +34,18 @@ class VisualCheckpointTest {
             tap("Get started")
             capture("02-answer-language")
             tap("Next")
-            capture("03-tutorial-intro")
-            tap("Start tutorial")
-            capture("04a-ask-before-answer")
-            tap("Where are the example glasses?")
-            capture("04b-ask-after-answer")
-            tap("Next", "Next practice")
-            capture("05-missing-record")
-            tap("Keep this private")
-            tap("Next", "Next practice")
-            capture("06-follow-a-routine")
-            tap("Next routine step")
-            tap("Next", "Next practice")
-            capture("07-find-home")
-            tap("Home", "Try Home")
-            tap("Finish tutorial")
-            assertTrue(device.findObject(UiSelector().text("Add your name")).waitForExists(5_000))
-            capture("08-optional-name")
+            capture("03-optional-name")
             tap("Open LifeAnchor")
+            capture("04-tour-home")
+            tap("Next")
+            capture("05-tour-remember")
+            tap("Next")
+            capture("06-tour-day")
+            tap("Next")
+            capture("07-tour-guide")
+            tap("Next")
+            capture("08-tour-family")
+            tap("Finish tutorial")
             capture("09-home")
         }
     }
@@ -83,7 +77,6 @@ class VisualCheckpointTest {
                 capture(name)
             }
             scenario.onActivity { it.navigate(Screen.HOME) }
-            tap("Type instead")
             capture("16-typed-question")
             device.findObject(UiSelector().className("android.widget.EditText")).setText("Where are my glasses?")
             tap("Ask")
@@ -112,6 +105,7 @@ class VisualCheckpointTest {
                 days.take(2).all { it.visibleBounds.width() >= minimum && it.visibleBounds.height() >= minimum })
             capture("18-calendar")
             tap("Today")
+            tap("Use this date")
             scenario.onActivity { it.navigate(Screen.LOCAL_MEMORY) }
             capture("19-add-memory")
             scenario.onActivity { it.navigate(Screen.GUIDE_DETAIL, "qa-get-ready") }
@@ -140,7 +134,6 @@ class VisualCheckpointTest {
                 capture(name)
             }
             scenario.onActivity { it.navigate(Screen.HOME) }
-            tap("Type instead")
             device.findObject(UiSelector().className("android.widget.EditText")).setText("Where is my bag?")
             tap("Ask")
             assertTrue(device.findObject(UiSelector().text("Share question")).waitForExists(5_000))
@@ -302,25 +295,24 @@ class VisualCheckpointTest {
                     it.store.autoSpeak = false
                     it.navigate(Screen.HOME)
                 }
-                tap("Type instead")
+                device.findObject(UiSelector().className("android.widget.EditText")).click()
                 var keyboardVisible = false
                 for (attempt in 1..30) {
                     scenario.onActivity {
-                        keyboardVisible = it.activePanel?.window?.decorView?.rootWindowInsets
+                        keyboardVisible = it.window.decorView.rootWindowInsets
                             ?.isVisible(WindowInsets.Type.ime()) == true
                     }
                     if (keyboardVisible) break
                     Thread.sleep(120)
                 }
-                assertTrue("Expected the on-screen keyboard in the question dialog", keyboardVisible)
+                assertTrue("Expected the on-screen keyboard for the question field", keyboardVisible)
                 Thread.sleep(350)
                 capture("33-typed-question-with-keyboard")
                 val field = device.findObject(UiSelector().className("android.widget.EditText"))
                 assertTrue(field.setText("What’s on today?"))
                 assertTrue("The typed question should be visible in the form", field.text == "What’s on today?")
                 tap("Ask")
-                assertTrue("Expected the question dialog to close after Ask",
-                    device.findObject(UiSelector().text("Type your question")).waitUntilGone(5_000))
+
                 val answer = device.findObject(UiSelector().textContains("saved for today"))
                 if (!answer.waitForExists(1_000)) {
                     UiScrollable(UiSelector().className("android.widget.ScrollView").scrollable(true)).scrollIntoView(answer)
@@ -349,7 +341,7 @@ class VisualCheckpointTest {
     }
 
     private fun verifyHomeControls() {
-        for (label in listOf("Home", "Remember", "My day", "Guide", "Profile", "Type instead")) {
+        for (label in listOf("Home", "Remember", "My day", "Guide", "Profile", "Ask")) {
             val control = device.findObject(UiSelector().text(label).clickable(true))
             assertTrue("Expected $label in the current viewport", control.waitForExists(2_000))
             val bounds = control.visibleBounds

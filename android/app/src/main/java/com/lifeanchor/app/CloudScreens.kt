@@ -23,10 +23,12 @@ import android.widget.LinearLayout
 fun MainActivity.renderConnectedSharing() {
     val role = cloud.role
     content.apply {
-        heading("Family sharing")
+        illustratedHeading("Family sharing", R.drawable.illustration_family_invite)
         copy("Connect with someone you trust and see the questions shared between you.")
         status("Only questions you choose to send and their replies are shared. Your saved records stay on this phone.")
 
+        val protection = status()
+        deviceUnlockControl(this, protection)
         if (!familyConnectionAvailable && !cloud.signedIn) {
             card { copy(FAMILY_CONNECTION_UNAVAILABLE) }
             if (!cloud.reconnectRequired) return@apply
@@ -36,12 +38,16 @@ fun MainActivity.renderConnectedSharing() {
             card {
                 heading(cloud.displayName?.let { "Signed in as $it" } ?: "Signed in")
                 if (role == null) {
-                    copy("Choose a role to turn on Family sharing.")
-                    action("Choose your family role", Tone.PRIMARY) { navigate(Screen.HOUSEHOLD) }
+                    copy("Start a family to receive help, or join with an invitation from someone you support.")
+                    action("Start a family", Tone.PRIMARY) { navigate(Screen.HOUSEHOLD, CloudRole.ASHA.name) }
+                    action("Join a family") { navigate(Screen.HOUSEHOLD, CloudRole.PRIYA.name) }
                 } else {
                     familyRole(role)
                     action("Shared questions", Tone.PRIMARY) { navigate(Screen.SHARED_LUNCH) }
-                    if (role == CloudRole.ASHA) action("Invite someone you trust") { openInvitation() }
+                    if (role == CloudRole.ASHA) {
+                        action("Invite someone you trust") { openInvitation() }
+                        action("Join a family instead") { navigate(Screen.HOUSEHOLD, CloudRole.PRIYA.name) }
+                    }
                 }
             }
             val feedback = status()
@@ -67,10 +73,10 @@ fun MainActivity.renderConnectedSharing() {
                     copy("Your shared questions are available when you log in again.")
                 }
                 if (familyConnectionAvailable) {
+                    action("Start a family", Tone.PRIMARY) { navigate(Screen.HOUSEHOLD, CloudRole.ASHA.name) }
+                    action("Join a family") { navigate(Screen.HOUSEHOLD, CloudRole.PRIYA.name) }
                     action(if (cloud.reconnectRequired) "Log in again" else "Log in", Tone.PRIMARY) { navigate(Screen.SIGN_IN) }
                     if (!cloud.reconnectRequired) action("Create account") { navigate(Screen.SIGN_UP) }
-                    action("Scan a family invitation") { scanFamilyInvitation() }
-                    action("Enter an invitation code", Tone.TEXT) { openInvitationEntry() }
                 }
                 val feedback = status()
                 if (cloud.reconnectRequired) action("Disconnect and use this phone", Tone.TEXT) {
@@ -91,23 +97,40 @@ internal fun LinearLayout.familyRole(role: CloudRole) {
     copy(role.description)
 }
 
-fun MainActivity.renderHouseholdSetup(preferredRole: CloudRole?) {
+fun MainActivity.renderHouseholdSetup(destination: String?) {
     content.apply {
-        if (preferredRole == CloudRole.PRIYA) {
+        if (destination == CloudRole.PRIYA.name || destination == FAMILY_INVITE_SIGN_IN) {
             heading("Join a family")
             copy("Use an invitation to join as the trusted person.")
             card(Palette.blue) {
                 action("Scan a family invitation", Tone.PRIMARY) { scanFamilyInvitation() }
                 action("Enter an invitation code") { openInvitationEntry() }
             }
-            action("Back to family roles", Tone.TEXT) { navigate(Screen.HOUSEHOLD) }
+            if (destination == FAMILY_INVITE_SIGN_IN && cloud.signedIn) pendingFamilyInvitation?.let { code ->
+                action("Review invitation") { openFamilySetup(code) }
+                content.post { if (isAttachedToWindow && pendingFamilyInvitation == code) openFamilySetup(code) }
+            }
+            action("Back to Family sharing", Tone.TEXT) { navigate(Screen.CONNECTED) }
+        } else if (destination == CloudRole.ASHA.name) {
+            heading("Start a family")
+            copy("Create a family and share a QR code or invitation code with someone you trust.")
+            if (cloud.signedIn && cloud.role == null) {
+                action("Set up my family", Tone.PRIMARY) { openFamilySetup() }
+                content.post { if (isAttachedToWindow && cloud.role == null) openFamilySetup() }
+            } else if (!cloud.signedIn) {
+                action("Log in to continue", Tone.PRIMARY) { navigate(Screen.SIGN_IN, FAMILY_START_SIGN_IN) }
+                action("Create account") { navigate(Screen.SIGN_UP, FAMILY_START_SIGN_IN) }
+            } else {
+                copy("This account already belongs to a family.")
+            }
+            action("Back to Family sharing", Tone.TEXT) { navigate(Screen.CONNECTED) }
         } else {
             heading("Choose your family role")
             copy("Choose how you want to use LifeAnchor together.")
             card(Palette.mint) {
                 heading("I use LifeAnchor")
                 copy(CloudRole.ASHA.description)
-                action("Start a family", Tone.PRIMARY) { openFamilySetup() }
+                action("Start a family", Tone.PRIMARY) { navigate(Screen.HOUSEHOLD, CloudRole.ASHA.name) }
             }
             card(Palette.blue) {
                 heading("I’m helping someone")
@@ -127,8 +150,6 @@ private fun MainActivity.scanFamilyInvitation() {
 internal fun MainActivity.reviewFamilyInvitation(code: String?) {
     if (code == null) {
         openInvitationEntry()
-    } else if (cloud.role != null) {
-        showError("This account is already connected to a family.")
     } else if (!cloud.signedIn) {
         openPanel("Family invitation found", animateEntry = true) { dialog ->
             invitationSummary("Review before joining", "Log in or create an account, then review the invitation before you join as the trusted person.")
@@ -143,7 +164,8 @@ internal fun MainActivity.reviewFamilyInvitation(code: String?) {
             action("Cancel", Tone.TEXT) { dialog.dismiss() }
         }
     } else {
-        openFamilySetup(code)
+        pendingFamilyInvitation = code
+        navigate(Screen.HOUSEHOLD, FAMILY_INVITE_SIGN_IN)
     }
 }
 
@@ -186,6 +208,7 @@ private fun MainActivity.openFamilySetup(code: String? = null) {
         val feedback = status()
         lateinit var confirm: Button
         lateinit var cancel: Button
+        var reviewed: InvitationPreview? = null
         confirm = action(if (joining) "Join family" else "Create family", Tone.PRIMARY) {
             val display = name.text.toString().trim()
             if (display.isEmpty()) {
@@ -197,7 +220,8 @@ private fun MainActivity.openFamilySetup(code: String? = null) {
             cancel.isEnabled = false
             dialog.setCancelable(false)
             feedback.text = if (joining) "Joining the family…" else "Creating your family…"
-            cloudWork(feedback, { cloud.connectHousehold(display, code) }) { result ->
+            val preview = reviewed
+            cloudWork(feedback, { cloud.connectHousehold(display, code, preview) }) { result ->
                 confirm.isEnabled = true
                 cancel.isEnabled = true
                 dialog.setCancelable(true)
@@ -206,7 +230,7 @@ private fun MainActivity.openFamilySetup(code: String? = null) {
                     if (joining) openPanel("You joined the family", animateEntry = true) { confirmation ->
                         copy("You’re connected as the trusted person. Shared questions will appear here.")
                         action("See shared questions", Tone.PRIMARY) { confirmation.dismiss() }
-                    }
+                    } else openInvitation()
                 }
                     .onFailure { feedback.text = cloudFeedback(it) }
             }
@@ -219,7 +243,12 @@ private fun MainActivity.openFamilySetup(code: String? = null) {
                 previewStatus.text = "Checking who invited you…"
                 cloudWork(previewStatus, { cloud.invitationPreview(code) }) { result ->
                     result.onSuccess { preview ->
+                        reviewed = preview
                         inviter.invitationIdentity("Invited by", preview.name, preview.avatar, preview.expiresAt)
+                        if (preview.previousHousehold != null) {
+                            inviter.copy("Joining will close your unused family and cancel its invitation. Your account and records on this phone stay yours.")
+                            confirm.text = "Close my unused family and join"
+                        }
                         previewStatus.text = ""
                         confirm.isEnabled = true
                     }.onFailure { error ->
@@ -265,7 +294,7 @@ private fun MainActivity.openInvitation() {
                     addInviteQr(code)
                     copy("One use · Expires in 24 hours").gravity = Gravity.CENTER_HORIZONTAL
                 }
-                display.copy("On the other phone, open Family sharing and choose Scan a family invitation.")
+                display.copy("On the other phone, open Family sharing, choose Join a family, then scan this invitation.")
                 display.card {
                     heading("Joining from another location?")
                     val codeLabel = copy(code).apply {
@@ -325,33 +354,55 @@ fun MainActivity.renderSharedQuestions() {
     val host = content
     val role = cloud.role
     cloud.displayName?.let { host.eyebrow(it) }
-    host.heading("Shared questions")
+    host.illustratedHeading("Shared questions", R.drawable.illustration_trusted)
     if (role == null) {
-        host.copy("Log in to see shared questions.")
-        host.action("Family sharing") { navigate(Screen.CONNECTED) }
+        host.copy(if (cloud.signedIn) "Start or join a family to share questions."
+            else "Log in to reconnect and see your family’s questions.")
+        host.action(if (cloud.signedIn) "Start or join a family" else "Reconnect in Family sharing") {
+            navigate(Screen.CONNECTED)
+        }
         return
     }
-    host.copy("Only questions someone chose to share appear here.")
+    host.copy(if (role == CloudRole.ASHA) "See questions you sent and replies from your trusted person."
+        else "Review questions the person you help chose to send.")
     val feedback = host.status()
+    val connection = host.status()
     val records = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
     lateinit var refresh: Button
 
     fun loadRequests() {
         refresh.isEnabled = false
         feedback.text = "Checking for shared questions…"
-        cloudWork(feedback, { cloud.questions() }) { result ->
+        cloudWork(feedback, { cloud.familyPartner() to cloud.questions() }) { result ->
             refresh.isEnabled = true
-            result.onSuccess { requests ->
+            result.onSuccess { (partner, requests) ->
                 feedback.text = ""
+                connection.text = when {
+                    partner == null -> "Waiting for the other person to join."
+                    role == CloudRole.ASHA -> "Trusted person: $partner"
+                    else -> "Helping $partner"
+                }
                 records.removeAllViews()
                 if (requests.isEmpty()) records.card {
                     heading("No shared questions yet")
+                    copy("Questions appear here after someone chooses to send them.")
                 }
                 val review: ((Question) -> Unit)? = if (role == CloudRole.PRIYA) {
                     { request -> renderFamilyReply(request, connected = true) }
                 } else null
-                renderRequestCards(records, requests, review)
-            }.onFailure { feedback.text = cloudFeedback(it) }
+                val (answered, pending) = requests.partition { it.replyAt != null }
+                if (pending.isNotEmpty()) {
+                    records.heading(if (role == CloudRole.ASHA) "Questions sent" else "Waiting for your reply")
+                    renderRequestCards(records, pending, review)
+                }
+                if (answered.isNotEmpty()) {
+                    records.heading(if (role == CloudRole.ASHA) "Received replies" else "Answered questions")
+                    renderRequestCards(records, answered, null, listenToReplies = true)
+                }
+            }.onFailure {
+                feedback.text = cloudFeedback(it)
+                if (!cloud.signedIn) navigate(Screen.CONNECTED)
+            }
         }
     }
 

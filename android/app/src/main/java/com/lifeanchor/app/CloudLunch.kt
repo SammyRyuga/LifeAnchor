@@ -38,7 +38,13 @@ enum class CloudRole(val title: String, val description: String) {
 class CloudProblem(message: String) : Exception(message)
 internal enum class RegistrationResult { SIGNED_IN, CHECK_EMAIL }
 
-internal data class InvitationPreview(val name: String, val avatar: ProfileAvatar? = null, val expiresAt: Long? = null)
+internal data class InvitationPreview(
+    val household: String,
+    val name: String,
+    val avatar: ProfileAvatar,
+    val expiresAt: Long,
+    val previousHousehold: String?,
+)
 
 private class CloudHttpError(val status: Int, val code: String) : IOException()
 
@@ -143,7 +149,7 @@ class CloudLunch private constructor(private val context: Context) {
 
     private fun loadMembership(current: LunchSession): LunchSession {
         val rows = JSONArray(request(current, "/rest/v1/lifeanchor_members?select=household_id,role,display_name&limit=2"))
-        if (rows.length() == 0) return current
+        if (rows.length() == 0) return current.copy(household = null, role = null, displayName = null)
         if (rows.length() != 1) throw CloudProblem("This account needs one household assignment.")
         val membership = rows.getJSONObject(0)
         val role = when (membership.getString("role")) {
@@ -155,24 +161,38 @@ class CloudLunch private constructor(private val context: Context) {
             displayName = membership.getString("display_name").trim())
     }
 
-    fun connectHousehold(name: String, invite: String?) {
+    internal fun connectHousehold(name: String, invite: String?, preview: InvitationPreview?) {
         if (name.trim().length !in 1..40) throw CloudProblem("Enter a name between 1 and 40 characters.")
         val code = invite?.let {
             FamilyInvitation.parseCode(it) ?: throw CloudProblem("Enter the invitation code you received.")
         }
-        try {
-            withSession { current ->
-                request(current, "/rest/v1/rpc/lifeanchor_connect_household", "POST", JSONObject()
-                    .put("display_name", name.trim()).put("invite_code", code ?: JSONObject.NULL))
+        if (code != null && preview == null) throw CloudProblem("Review the invitation before joining.")
+        val previousScope = alertScope
+        val updated = withSession { current ->
+            val expected = try {
+                val response = request(current, "/rest/v1/rpc/lifeanchor_change_household", "POST", JSONObject()
+                    .put("display_name", name.trim()).put("invite_code", code ?: JSONObject.NULL)
+                    .put("expected_household", preview?.household ?: JSONObject.NULL)
+                    .put("replace_household", preview?.previousHousehold ?: JSONObject.NULL))
+                JSONArray("[$response]").getString(0)
+            } catch (error: CloudHttpError) {
+                throw familyConnectionError(error)
             }
-        } catch (error: CloudHttpError) {
-            if (error.code !in setOf("22023", "23505")) throw error
-            if (error.code == "22023") throw CloudProblem("This invitation is invalid or has expired.")
-            // A previous attempt may have connected the account before its response was lost.
+            val membership = loadMembership(current)
+            val expectedRole = if (code == null) CloudRole.ASHA else CloudRole.PRIYA
+            if (membership.household != expected || membership.role != expectedRole ||
+                (preview != null && expected != preview.household)
+            ) throw CloudProblem("The family connection couldn’t be confirmed. Log in again to check your account.")
+            membership
         }
-        val updated = withSession(::loadMembership)
-        if (updated.household == null) throw CloudProblem("Couldn’t connect this household. Check the invitation and try again.")
         save(updated)
+        val updatedScope = alertScope
+        if (previousScope != null && previousScope != updatedScope) {
+            val alerts = LifeNotifications(context)
+            if (alerts.familyAlerts(previousScope)) {
+                if (updatedScope != null) alerts.enableFamilyAlerts(updatedScope) else alerts.disableFamilyAlerts()
+            }
+        }
     }
 
     fun createInvite(): String = withSession { current ->
@@ -194,28 +214,24 @@ class CloudLunch private constructor(private val context: Context) {
     internal fun invitationPreview(invite: String): InvitationPreview = withSession { current ->
         val code = FamilyInvitation.parseCode(invite)
             ?: throw CloudProblem("Enter the invitation code you received.")
-        val body = JSONObject().put("invite_code", code)
         try {
-            try {
-                val details = JSONObject(request(current, "/rest/v1/rpc/lifeanchor_invitation_details", "POST", body))
-                InvitationPreview(
-                    details.getString("display_name"),
-                    ProfileAvatar.fromKey(details.optString("avatar")),
-                    details.optLong("expires_at").takeIf { it > 0 },
-                )
-            } catch (error: CloudHttpError) {
-                if (error.code !in setOf("PGRST202", "42883")) throw error
-                val result = request(current, "/rest/v1/rpc/lifeanchor_preview_invitation", "POST", body)
-                InvitationPreview(JSONArray("[$result]").getString(0))
-            }
+            val details = JSONObject(request(current, "/rest/v1/rpc/lifeanchor_family_invitation", "POST",
+                JSONObject().put("invite_code", code)))
+            if (details.getString("role") != "priya") throw CloudProblem("This invitation is for a different role.")
+            InvitationPreview(details.getString("household_id"), details.getString("display_name"),
+                ProfileAvatar.fromKey(details.optString("avatar")), details.getLong("expires_at"),
+                details.optString("previous_household").takeUnless { details.isNull("previous_household") })
         } catch (error: CloudHttpError) {
-            when (error.code) {
-                "22023" -> throw CloudProblem("This invitation is invalid or has expired. Ask for a new one.")
-                "23505" -> throw CloudProblem("This account is already connected to a family.")
-                "42501" -> throw CloudProblem("Sign in with a confirmed account to review this invitation.")
-                else -> throw error
-            }
+            throw familyConnectionError(error)
         }
+    }
+
+    private fun familyConnectionError(error: CloudHttpError): Exception = when (error.code) {
+        "22023" -> CloudProblem("This invitation could not be used. Check the code or ask for a new invitation.")
+        "23505" -> CloudProblem("This account already belongs to a family that can’t be replaced here. To use another account, go to Family sharing and sign out.")
+        "42501" -> CloudProblem("Log in with a confirmed email account to connect a family.")
+        "PGRST202", "42883" -> CloudProblem("This Family sharing update isn’t available on the server yet.")
+        else -> error
     }
 
     fun signOut() {
@@ -250,6 +266,11 @@ class CloudLunch private constructor(private val context: Context) {
             emptyList()
         }
         (lunch + shared).sortedByDescending { it.askedAt }.take(100)
+    }
+
+    internal fun familyPartner(): String? = withSession { current ->
+        val response = request(current, "/rest/v1/rpc/lifeanchor_family_partner", "POST", JSONObject())
+        JSONArray("[$response]").let { if (it.isNull(0)) null else it.getString(0) }
     }
 
     fun share(key: String, text: String, day: LocalDate, language: Language): Question? {

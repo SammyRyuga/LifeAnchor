@@ -62,19 +62,22 @@ fun MainActivity.renderFamilyLock() {
     val form = content
     form.apply {
         eyebrow("Family space")
-        heading(if (setup) "Set a family passcode" else "Unlock family space")
+        heading(if (setup && !store.allowsDeviceUnlock) "Protect Family space" else "Unlock Family space")
         gap()
-        copy(if (setup) "Choose a PIN or password to protect Family space."
-            else "Enter your family passcode to manage caregiver records and shared requests.")
-        val name = if (setup) field("Your name", "Name shown on records you save").limited(40) else null
-        var password = store.usesPassword
-        val pin = secretField("Family passcode", password || setup)
-        val repeated = if (setup) secretField("Confirm passcode", true) else null
-        if (setup) options(listOf(false to "Six-digit PIN", true to "Password with letters and numbers"), false) { password = it }
         val feedback = status()
+        copy("Use your phone’s screen lock to protect caregiver records and settings.")
+        if (!store.hasPin || store.allowsDeviceUnlock) deviceUnlockControl(this, feedback)
+        if (setup && store.allowsDeviceUnlock) {
+            action("Back to Home", Tone.TEXT) { navigate(Screen.HOME) }
+            return@apply
+        }
+        val name = if (setup) field("Your name", "Name shown on records you save").limited(40) else null
+        val password = store.usesPassword
+        val pin = secretField(if (setup) "Six-digit LifeAnchor PIN" else "Family passcode", password)
+        val repeated = if (setup) secretField("Confirm PIN", false) else null
         gap(5)
         lateinit var unlock: android.widget.Button
-        unlock = action(if (setup) "Set passcode and continue" else "Unlock", Tone.PRIMARY) {
+        unlock = action(if (setup) "Set a LifeAnchor PIN" else "Unlock", if (setup) Tone.SECONDARY else Tone.PRIMARY) {
             val value = pin.text.toString()
             val author = name?.text?.toString()?.trim().orEmpty()
             if (setup && author.isEmpty()) {
@@ -99,11 +102,10 @@ fun MainActivity.renderFamilyLock() {
             unlock.isEnabled = false
             feedback.text = if (setup) "Setting passcode…" else "Checking passcode…"
             val profile = store
-            val passwordMethod = password
             Thread {
                 val check = runCatching {
                     if (setup) {
-                        if (passwordMethod) profile.setFamilyPassword(value, author) else profile.setPin(value, author)
+                        profile.setPin(value, author)
                         true
                     } else profile.checkPin(value)
                 }
@@ -129,7 +131,6 @@ fun MainActivity.renderFamilyLock() {
                 }
             }.start()
         }
-        if (!setup) deviceUnlockControl(this, feedback)
         action("Back to Home", Tone.TEXT) { navigate(Screen.HOME) }
     }
 }
@@ -397,11 +398,12 @@ fun MainActivity.renderFamilyInbox() {
                 copy("Shared questions will appear here.")
             }
         }
-        renderRequestCards(this, requests) { renderFamilyReply(it) }
+        renderRequestCards(this, requests, { renderFamilyReply(it) })
     }
 }
 
-fun renderRequestCards(host: LinearLayout, requests: List<Question>, review: ((Question) -> Unit)?) {
+fun renderRequestCards(host: LinearLayout, requests: List<Question>, review: ((Question) -> Unit)?,
+    listenToReplies: Boolean = false) {
     for (request in requests.sortedBy { it.replyAt != null }) {
         host.card {
             eyebrow(if (request.replyAt == null) "Awaiting reply" else "Reply saved")
@@ -412,13 +414,17 @@ fun renderRequestCards(host: LinearLayout, requests: List<Question>, review: ((Q
             if (replyAt == null && review != null) {
                 action("Review and reply", Tone.PRIMARY) { review(request) }
             } else if (replyAt != null) {
-                copy(when {
+                val reply = when {
                     request.unconfirmed -> "Couldn’t confirm."
                     request.lunchTime != null -> "Lunch at ${timeLabel(request.lunchTime)}."
                     else -> request.reply.orEmpty()
-                })
+                }
+                copy(reply)
                 eyebrow("Reported by ${request.author}")
                 copy(timestamp(replyAt))
+                if (listenToReplies) listenControl("Listen to reply", status()) {
+                    "$reply. Reported by ${request.author}. ${timestamp(replyAt)}."
+                }
             }
         }
     }
@@ -450,11 +456,14 @@ fun MainActivity.renderFamilyReply(request: Question, connected: Boolean = false
                 feedback.text = "This request is no longer waiting for a reply."
                 return
             }
-            val input = reply.text.toString().trim()
+            val typed = reply.text.toString().trim()
+            val input = if (lunch) readTime(typed)?.toString() ?: typed else typed
             val at = System.currentTimeMillis()
+            val questionNow = java.time.ZonedDateTime.now(if (connected) MainActivity.HOUSEHOLD_ZONE else localZone)
             val error = when {
                 unconfirmed -> null
-                lunch -> eventError(DayEvent(newId(), EventType.LUNCH, "Lunch", current.day, input, at), today(), now())
+                lunch -> eventError(DayEvent(newId(), EventType.LUNCH, "Lunch", current.day, input, at, zone = questionNow.zone.id),
+                    questionNow.toLocalDate(), questionNow.toLocalTime())
                 input.isBlank() -> "Enter a confirmed answer or choose I can’t confirm."
                 isMedication(input) -> "Use this space for everyday, non-medical information."
                 else -> null

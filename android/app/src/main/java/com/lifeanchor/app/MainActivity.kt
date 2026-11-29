@@ -30,7 +30,9 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 internal const val FAMILY_INVITE_SIGN_IN = "family-invite"
+internal const val FAMILY_START_SIGN_IN = "family-start"
 private const val NOTIFICATION_PERMISSION = 719
+private const val FAMILY_DEVICE_CREDENTIAL = 720
 
 enum class Screen {
     HOME, REMEMBER, QUICK_MEMORY, LOCAL_MEMORY, DAY, LOCAL_ACTIVITY, GUIDE_LIST, GUIDE_DETAIL, LOCAL_ROUTINE, QUESTIONS,
@@ -65,9 +67,12 @@ class MainActivity : Activity() {
     private var currentId: String? = null
     private var tutorial: TutorialSession? = null
     val isTutorialVisible: Boolean get() = tutorial != null
+    internal val tutorialScreen: Screen? get() = tutorial?.let { tourSteps[it.step].screen }
     internal var activePanel: Dialog? = null
     internal var pendingFamilyInvitation: String? = null
+    internal var deviceAuthenticationPending = false
     private var notificationPermissionResult: ((Boolean) -> Unit)? = null
+    private var deviceCredentialResult: ((Boolean) -> Unit)? = null
     private var removeBackCallback: (() -> Unit)? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -86,10 +91,8 @@ class MainActivity : Activity() {
         val restored = state?.getString("screen")?.let(::restoreScreen)
         pendingFamilyInvitation = state?.getString("pending-family-invitation")
         state?.getString("tutorial-destination")?.let {
-            val savedActions = state.getStringArrayList("tutorial-actions").orEmpty()
             restoreScreen(it)?.let { destination ->
-                tutorial = TutorialSession(destination, state.getInt("tutorial-step", -1),
-                    PracticeAction.entries.filterTo(mutableSetOf()) { action -> action.name in savedActions })
+                tutorial = TutorialSession(destination, state.getInt("tutorial-step").coerceIn(tourSteps.indices))
             }
         }
         if (restored != null && (restored != Screen.TUTORIAL || tutorial != null)) {
@@ -144,7 +147,6 @@ class MainActivity : Activity() {
         tutorial?.let {
             outState.putString("tutorial-destination", it.destination.name)
             outState.putInt("tutorial-step", it.step)
-            outState.putStringArrayList("tutorial-actions", it.actions.mapTo(ArrayList()) { action -> action.name })
         }
         super.onSaveInstanceState(outState)
     }
@@ -159,10 +161,7 @@ class MainActivity : Activity() {
             else -> when (store.setupStage) {
                 SetupStage.WELCOME -> navigate(Screen.WELCOME)
                 SetupStage.LANGUAGE -> navigate(Screen.LANGUAGE)
-                SetupStage.TUTORIAL -> {
-                    tutorial = TutorialSession(Screen.LOCAL_PROFILE, store.setupPractice, store.setupPracticeActions)
-                    navigate(Screen.TUTORIAL)
-                }
+                SetupStage.TUTORIAL -> navigate(Screen.LOCAL_PROFILE)
                 SetupStage.PROFILE -> navigate(Screen.LOCAL_PROFILE)
                 SetupStage.COMPLETE -> navigate(Screen.HOME)
             }
@@ -170,46 +169,24 @@ class MainActivity : Activity() {
     }
 
     fun startTutorial(destination: Screen) {
-        tutorial = TutorialSession(destination, -1)
-        if (destination == Screen.LOCAL_PROFILE) {
-            store.setupPractice = -1
-            store.setupPracticeActions = emptySet()
-            store.setupStage = SetupStage.TUTORIAL
-        }
+        tutorial = TutorialSession(destination, 0)
         navigate(Screen.TUTORIAL)
     }
 
     internal fun moveTutorial(step: Int) {
         val session = tutorial ?: return
-        if (step < -1) {
-            tutorial = null
-            if (session.destination == Screen.LOCAL_PROFILE) {
-                store.setupStage = SetupStage.LANGUAGE
-                navigate(Screen.LANGUAGE)
-            } else navigate(session.destination)
+        if (step !in tourSteps.indices) {
+            finishTutorial()
             return
         }
         tutorial = session.copy(step = step)
-        if (session.destination == Screen.LOCAL_PROFILE) store.setupPractice = step
         navigate(Screen.TUTORIAL)
     }
 
     internal fun finishTutorial() {
         val completed = tutorial ?: return
         tutorial = null
-        if (completed.destination == Screen.LOCAL_PROFILE) store.setupStage = SetupStage.PROFILE
         navigate(completed.destination)
-    }
-
-    internal fun markPractice(action: PracticeAction) {
-        val session = tutorial ?: return
-        val actions = when (action) {
-            PracticeAction.ASK -> session.actions - PracticeAction.PRIVATE + action
-            PracticeAction.PRIVATE -> session.actions - PracticeAction.ASK + action
-            else -> session.actions + action
-        }
-        tutorial = session.copy(actions = actions)
-        if (session.destination == Screen.LOCAL_PROFILE) store.setupPracticeActions = actions
     }
 
     fun showError(message: String) {
@@ -270,7 +247,12 @@ class MainActivity : Activity() {
             resumeLocalSpace()
             return
         }
-        if (screen !in setOf(Screen.SIGN_IN, Screen.SIGN_UP) || id != FAMILY_INVITE_SIGN_IN) pendingFamilyInvitation = null
+        if (tutorial != null && screen != Screen.TUTORIAL) {
+            val step = tourSteps.indexOfFirst { it.screen == screen }
+            if (step >= 0) moveTutorial(step)
+            return
+        }
+        if (id != FAMILY_INVITE_SIGN_IN) pendingFamilyInvitation = null
         activePanel?.dismiss()
         voice.cancelPendingPermission()
         voice.cancelListening()
@@ -306,12 +288,12 @@ class MainActivity : Activity() {
             Screen.WELCOME -> renderWelcome()
             Screen.LANGUAGE -> renderSetupLanguage()
             Screen.LOCAL_PROFILE -> renderLocalProfile()
-            Screen.SIGN_IN -> renderSignIn(fromWelcome = id == "welcome", fromInvitation = id == FAMILY_INVITE_SIGN_IN)
-            Screen.SIGN_UP -> renderSignUp(fromWelcome = id == "welcome", fromInvitation = id == FAMILY_INVITE_SIGN_IN)
+            Screen.SIGN_IN -> renderSignIn(fromWelcome = id == "welcome", fromInvitation = id == FAMILY_INVITE_SIGN_IN, fromStart = id == FAMILY_START_SIGN_IN)
+            Screen.SIGN_UP -> renderSignUp(fromWelcome = id == "welcome", fromInvitation = id == FAMILY_INVITE_SIGN_IN, fromStart = id == FAMILY_START_SIGN_IN)
             Screen.PROFILE -> renderProfile()
             Screen.SETTINGS -> renderSettings()
             Screen.ABOUT -> renderAbout()
-            Screen.HOUSEHOLD -> renderHouseholdSetup(CloudRole.entries.firstOrNull { it.name == id })
+            Screen.HOUSEHOLD -> renderHouseholdSetup(id)
             Screen.TUTORIAL -> tutorial?.let(::renderTutorial)
             Screen.PLANS_PREVIEW -> renderPlansPreview()
         }
@@ -319,6 +301,7 @@ class MainActivity : Activity() {
     }
 
     private fun renderShell() {
+        val surface = tutorialScreen ?: current
         var navigation: View? = null
         val paper = PaperTexture(this)
         val root = LinearLayout(this).apply {
@@ -356,7 +339,7 @@ class MainActivity : Activity() {
         val compact = config.screenWidthDp < 350 || config.fontScale > 1.35f
         val showHome = current.isFamily || (current.isAccountEntry && currentId != "welcome" &&
             (store.setupStage == SetupStage.COMPLETE || cloud.localAccountSpace != null))
-        val hasHeaderAction = showHome || (!current.isEntry && current != Screen.PROFILE)
+        val hasHeaderAction = showHome || (!surface.isEntry && surface != Screen.PROFILE)
         header.addView(brand, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
         if (hasHeaderAction) {
             val switch = Button(this).apply {
@@ -381,7 +364,7 @@ class MainActivity : Activity() {
             header.addView(switch, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
         }
         val gutter = dp(if (config.screenWidthDp < 350) 16 else 20)
-        val guided = current.isSetup || current == Screen.TUTORIAL
+        val guided = current.isSetup
         val width = if (guided) SETUP_WIDTH_DP else SCREEN_WIDTH_DP
         root.addView(contentColumn(header, width).apply {
             themed { setBackgroundColor(Palette.paper.color) }
@@ -398,7 +381,7 @@ class MainActivity : Activity() {
             setPadding(gutter, 0, gutter, 0)
         }, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         root.addView(scroll, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
-        if (!current.isFamily && !current.isEntry) navigation = addNavigation(root)
+        if (!surface.isFamily && !surface.isEntry) navigation = addNavigation(root)
         setContentView(root)
         root.requestApplyInsets()
         applyAppearance()
@@ -413,7 +396,7 @@ class MainActivity : Activity() {
         val config = resources.configuration
         val largeLabels = config.fontScale > 1.3f
         val columns = if (largeLabels && config.screenWidthDp < 430) 2 else 4
-        val active = when (current) {
+        val active = tutorialScreen ?: when (current) {
             Screen.GUIDE_DETAIL, Screen.LOCAL_ROUTINE -> Screen.GUIDE_LIST
             Screen.LOCAL_MEMORY, Screen.QUICK_MEMORY -> Screen.REMEMBER
             Screen.LOCAL_ACTIVITY -> Screen.DAY
@@ -482,13 +465,18 @@ class MainActivity : Activity() {
                 resumeLocalSpace()
             }
             Screen.LOCAL_PROFILE -> {
-                store.setupStage = SetupStage.TUTORIAL
+                store.setupStage = SetupStage.LANGUAGE
                 resumeLocalSpace()
             }
-            Screen.SIGN_IN -> if (currentId == "welcome") openWelcomeSetup() else navigate(Screen.CONNECTED)
+            Screen.SIGN_IN -> when (currentId) {
+                "welcome" -> openWelcomeSetup()
+                FAMILY_START_SIGN_IN -> navigate(Screen.HOUSEHOLD, CloudRole.ASHA.name)
+                FAMILY_INVITE_SIGN_IN -> navigate(Screen.HOUSEHOLD, CloudRole.PRIYA.name)
+                else -> navigate(Screen.CONNECTED)
+            }
             Screen.SIGN_UP -> if (currentId == "welcome") openWelcomeSetup()
                 else navigate(Screen.SIGN_IN, currentId)
-            Screen.TUTORIAL -> moveTutorial((tutorial?.step ?: -1) - 1)
+            Screen.TUTORIAL -> moveTutorial((tutorial?.step ?: 0) - 1)
             Screen.LOCAL_MEMORY, Screen.QUICK_MEMORY -> navigate(Screen.REMEMBER)
             Screen.LOCAL_ACTIVITY -> navigate(Screen.DAY)
             Screen.SETTINGS, Screen.ABOUT, Screen.CONNECTED, Screen.PLANS_PREVIEW -> navigate(Screen.PROFILE)
@@ -496,7 +484,7 @@ class MainActivity : Activity() {
             Screen.FAMILY, Screen.FAMILY_LOCK -> navigate(Screen.HOME)
             Screen.FAMILY_MEMORY, Screen.FAMILY_EVENTS, Screen.FAMILY_GUIDES, Screen.FAMILY_INBOX -> navigate(Screen.FAMILY)
             Screen.SHARED_LUNCH -> navigate(Screen.CONNECTED)
-            Screen.HOUSEHOLD -> if (currentId == CloudRole.PRIYA.name) navigate(Screen.HOUSEHOLD) else navigate(Screen.CONNECTED)
+            Screen.HOUSEHOLD -> navigate(Screen.CONNECTED)
             else -> navigate(Screen.HOME)
         }
     }
@@ -529,11 +517,29 @@ class MainActivity : Activity() {
     @Deprecated("Handles results from the app’s private scanner activity.")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == FAMILY_DEVICE_CREDENTIAL) {
+            val complete = deviceCredentialResult
+            deviceCredentialResult = null
+            complete?.invoke(resultCode == RESULT_OK)
+            if (current.isFamily && current != Screen.FAMILY_LOCK && !familyUnlocked) navigate(Screen.FAMILY_LOCK)
+            return
+        }
         if (requestCode != FamilyInviteScannerActivity.REQUEST || resultCode != RESULT_OK || data == null) return
         if (current != Screen.HOUSEHOLD && current != Screen.CONNECTED) return
         val scanned = data.getStringExtra(FamilyInviteScannerActivity.INVITE_CODE)?.let(FamilyInvitation::parseCode)
         if (scanned != null || data.getBooleanExtra(FamilyInviteScannerActivity.ENTER_CODE, false)) {
             reviewFamilyInvitation(scanned)
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    internal fun launchFamilyCredential(intent: Intent, complete: (Boolean) -> Unit) {
+        deviceCredentialResult = complete
+        try {
+            startActivityForResult(intent, FAMILY_DEVICE_CREDENTIAL)
+        } catch (_: android.content.ActivityNotFoundException) {
+            deviceCredentialResult = null
+            complete(false)
         }
     }
 
@@ -552,12 +558,29 @@ class MainActivity : Activity() {
         if (openCurrentStore()) resumeLocalSpace()
     }
 
+    override fun onResume() {
+        super.onResume()
+        relockFamilySpace()
+    }
+
+    override fun onPause() {
+        familyUnlocked = false
+        super.onPause()
+    }
+
+    private fun relockFamilySpace() {
+        if (!familyUnlocked && current.isFamily && current != Screen.FAMILY_LOCK && !deviceAuthenticationPending) {
+            navigate(Screen.FAMILY_LOCK)
+        }
+    }
+
     override fun onStop() {
         visible = false
         voice.cancelPendingPermission()
         voice.cancelListening()
         voice.cancelRecording()
         voice.stopPlayback()
+        relockFamilySpace()
         super.onStop()
     }
 

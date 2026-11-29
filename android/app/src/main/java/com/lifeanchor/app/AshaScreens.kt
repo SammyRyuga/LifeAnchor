@@ -17,7 +17,6 @@ import android.widget.TextView
 import java.time.LocalDate
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 private fun MainActivity.words(english: String, hindi: String): String =
     if (store.language == Language.HINDI) hindi else english
@@ -92,113 +91,88 @@ private fun MainActivity.homeQuestionControls(
     host: LinearLayout,
     submit: (String, Language) -> Unit,
 ): TextView {
-    val askLabel = words("Ask aloud", "बोलकर पूछें")
-    val cancelLabel = words("Cancel listening", "सुनना रद्द करें")
-    val meter = MicLevelMeter(this)
-    lateinit var mic: Button
-    lateinit var feedback: TextView
-    lateinit var panel: LinearLayout
-    lateinit var phaseLabel: TextView
-    lateinit var hint: TextView
-    lateinit var interim: TextView
-    lateinit var finish: Button
-
-    fun showPhase(phase: VoiceInputPhase?) {
-        val (title, instruction) = when (phase) {
-            null -> {
-                panel.visibility = View.GONE
-                mic.text = askLabel
-                return
-            }
-            VoiceInputPhase.PREPARING -> words("Getting ready", "तैयार हो रहा है") to
-                words("Wait for “Listening” before you speak.", "बोलने से पहले “सुन रहा है” का इंतज़ार करें।")
-            VoiceInputPhase.LISTENING -> words("Listening…", "सुन रहा है…") to
-                words("Say your question, then pause when you’re done.", "अपना सवाल बोलें, फिर रुक जाएँ।")
-            VoiceInputPhase.PROCESSING -> words("Checking your words…", "आपके शब्द समझ रहा है…") to ""
-        }
-        if (phase == VoiceInputPhase.PREPARING) interim.text = ""
-        finish.isEnabled = phase == VoiceInputPhase.LISTENING
-        mic.text = cancelLabel
-        feedback.text = ""
-        hint.text = instruction
-        hint.visibility = if (instruction.isEmpty()) View.GONE else View.VISIBLE
-        panel.visibility = View.VISIBLE
-        phaseLabel.text = title
+    val input = host.field(words("Your question", "आपका सवाल"), words("Type a question", "सवाल लिखें"))
+    input.filters = arrayOf(InputFilter.LengthFilter(300))
+    input.imeOptions = EditorInfo.IME_ACTION_SEND
+    host.removeView(input)
+    val row = LinearLayout(this).apply {
+        gravity = Gravity.CENTER_VERTICAL
+        isBaselineAligned = false
     }
-
-    fun startListening() {
-        voice.listen(
-            store.language, store.speechMode,
-            status = { message ->
-                if (!host.isAttachedToWindow) voice.cancelListening()
-                else if (panel.visibility != View.VISIBLE) feedback.text = message
-            },
-            onLevel = meter::showLevel,
-            onPhase = { phase -> if (host.isAttachedToWindow) showPhase(phase) },
-            onPartial = { if (host.isAttachedToWindow) interim.text = it },
-            onUncertain = { spoken, language ->
-                if (host.isAttachedToWindow) {
-                    openTypedQuestion(spoken) { submit(it, speechLanguage(null, it, language)) }
-                }
-            },
-            onNoSpeech = {
-                if (host.isAttachedToWindow) {
-                    feedback.text = ""
-                    openPanel(
-                        words("I didn’t catch your question.", "मुझे आपका सवाल सुनाई नहीं दिया।"),
-                        onCancel = { mic.requestFocus() },
-                    ) { dialog ->
-                        copy(words("Wait for “Listening”, then speak and pause.", "“सुन रहा है” का इंतज़ार करें, फिर बोलकर रुक जाएँ।"))
-                        action(words("Try again", "फिर से कोशिश करें"), Tone.PRIMARY) {
-                            dialog.dismiss()
-                            mic.requestFocus()
-                            startListening()
-                        }
-                        action(words("Type instead", "लिखकर पूछें"), Tone.KEYBOARD) {
-                            dialog.dismiss()
-                            openTypedQuestion { submit(it, store.language) }
-                        }
-                        action(words("Not now", "अभी नहीं"), Tone.TEXT) { dialog.cancel() }
-                    }
-                }
-            },
-        ) { spoken, language ->
-            if (host.isAttachedToWindow) submit(spoken, language)
-        }
-    }
+    host.addView(row)
+    row.addView(input, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+    if (isTutorialVisible) input.practiceHighlight()
     val speechAvailable = voice.canRecognize
-    mic = host.action(askLabel, Tone.MIC) {
-        if (panel.visibility == View.VISIBLE) {
-            voice.cancelPendingPermission()
-            voice.cancelListening()
-        } else startListening()
-    }.apply { visibility = if (speechAvailable) View.VISIBLE else View.GONE }
-    host.action(words("Type instead", "लिखकर पूछें"), if (speechAvailable) Tone.KEYBOARD else Tone.PRIMARY) {
-        voice.cancelPendingPermission()
-        voice.cancelListening()
-        feedback.text = ""
-        openTypedQuestion { submit(it, store.language) }
+    lateinit var mic: MicrophoneControl
+    lateinit var cancel: Button
+    lateinit var feedback: TextView
+    lateinit var interim: TextView
+
+    fun askTyped() {
+        if (speechAvailable) mic.cancel()
+        getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(input.windowToken, 0)
+        submit(input.text.toString(), store.language)
     }
-    if (!speechAvailable) host.status(words("Listening is unavailable on this phone.",
-        "इस फ़ोन पर सुनने की सुविधा उपलब्ध नहीं है।"))
-    panel = host.card {
-        phaseLabel = heading("").apply {
-            minLines = if (resources.configuration.fontScale > 1.3f) 2 else 1
-            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+
+    if (speechAvailable) {
+        mic = MicrophoneControl(row, voice, words("Ask aloud", "बोलकर पूछें"),
+            words("Finish listening", "सुनना पूरा करें"), iconOnly = true) {
+            voice.listen(
+                store.language, store.speechMode,
+                status = { message -> if (host.isAttachedToWindow) feedback.text = message },
+                onPhase = { phase -> if (host.isAttachedToWindow) {
+                    mic.update(phase)
+                    cancel.visibility = if (phase == null) View.INVISIBLE else View.VISIBLE
+                    if (phase == null || phase == VoiceInputPhase.PREPARING) interim.text = ""
+                    feedback.text = when (phase) {
+                        null -> ""
+                        VoiceInputPhase.PREPARING -> words("Getting ready…", "तैयार हो रहा है…")
+                        VoiceInputPhase.LISTENING -> words("Listening…", "सुन रहा है…")
+                        VoiceInputPhase.PROCESSING -> words("Checking your words…", "आपके शब्द समझ रहा है…")
+                    }
+                } },
+                onPartial = { if (host.isAttachedToWindow) interim.text = it },
+                onUncertain = { spoken, language -> if (host.isAttachedToWindow) {
+                    openTypedQuestion(spoken) { submit(it, speechLanguage(null, it, language)) }
+                } },
+                onNoSpeech = { if (host.isAttachedToWindow) {
+                    feedback.text = words("I didn’t catch that. Try again or type your question.", "मैं सुन नहीं पाया। फिर कोशिश करें या अपना सवाल लिखें।")
+                } },
+            ) { spoken, language ->
+                if (host.isAttachedToWindow) submit(spoken, language)
+            }
         }
-        finish = action(words("Finish listening", "सुनना पूरा करें")) { voice.stopListening() }
-        hint = status().apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_NONE }
-        interim = copy("").apply {
-            minLines = 2
-            maxLines = 2
-            ellipsize = android.text.TextUtils.TruncateAt.END
-            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_NONE
-        }
-        addView(meter, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(32)))
-    }.apply { visibility = View.GONE }
-    feedback = host.status()
+        mic.button.layoutParams = LinearLayout.LayoutParams(dp(56), LinearLayout.LayoutParams.WRAP_CONTENT)
+            .apply { marginStart = dp(8) }
+        mic.button.minimumHeight = dp(48)
+        mic.button.minHeight = dp(48)
+        mic.button.setPadding(dp(16), 0, 0, 0)
+        if (isTutorialVisible) mic.button.practiceHighlight()
+    }
+    input.setOnEditorActionListener { _, id, _ ->
+        if (id != EditorInfo.IME_ACTION_SEND) false else { askTyped(); true }
+    }
+    val controls = LinearLayout(this).apply { isBaselineAligned = false }
+    host.addView(controls)
+    val ask = controls.action(words("Ask", "पूछें"), Tone.PRIMARY, ::askTyped)
+    ask.layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { topMargin = dp(8) }
+    if (speechAvailable) cancel = controls.action(words("Cancel listening", "सुनना रद्द करें"), Tone.TEXT) {
+        mic.cancel()
+        feedback.text = words("Listening cancelled.", "सुनना रद्द किया गया।")
+    }.apply {
+        visibility = View.INVISIBLE
+        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { topMargin = dp(8) }
+    }
+    feedback = host.status().apply { minLines = 2 }
+    interim = host.copy("").apply {
+        minLines = 1
+        maxLines = 1
+        ellipsize = android.text.TextUtils.TruncateAt.END
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
     return feedback
 }
+
 
 fun MainActivity.renderHome() {
     val host = content
@@ -242,6 +216,10 @@ fun MainActivity.renderHome() {
             return
         }
         voice.cancelListening()
+        if (isTutorialVisible) {
+            practiceQuestion()
+            return
+        }
         lastQuestion = question
         val sequence = ++askSequence
         val submittedAt = ZonedDateTime.now(localZone)
@@ -411,7 +389,7 @@ fun MainActivity.renderHome() {
         }
     }
 
-    if (lastQuestion.isNotBlank() && lastAnswer != null) {
+    if (!isTutorialVisible && lastQuestion.isNotBlank() && lastAnswer != null) {
         val privateResponse = lastAnswer?.message in setOf("Your question wasn’t shared.", "आपका सवाल साझा नहीं किया गया।")
         if (!privateResponse) {
             val local = resolveQuestion(lastQuestion, language = lastAnswerLanguage ?: store.language)
@@ -421,21 +399,21 @@ fun MainActivity.renderHome() {
         refreshReceipt()
     }
 
-    host.action(words("Save a memory", "याद सहेजें")) { navigate(Screen.QUICK_MEMORY) }
+    host.action(words("Save a memory", "याद सहेजें")) {
+        if (isTutorialVisible) practiceMemory() else navigate(Screen.QUICK_MEMORY)
+    }
     host.gap(16)
     host.eyebrow(words("Try a question", "एक सवाल आज़माएँ"))
     val day = words("What’s on today?", "आज क्या है?")
     val glasses = words("Where are my glasses?", "मेरा चश्मा कहाँ है?")
     host.exampleQuestionActions(day, glasses) { submitQuestion(it) }
 
+    if (isTutorialVisible) return
     host.gap(14)
     if (cloud.role != null) {
         host.action(words("Shared questions", "साझा सवाल")) { navigate(Screen.SHARED_LUNCH) }
     } else {
-        host.action(words("Questions shared on this phone", "इस फ़ोन पर साझा किए गए सवाल")) { navigate(Screen.QUESTIONS) }
-    }
-    host.action(words("How to use LifeAnchor", "लाइफ एंकर कैसे इस्तेमाल करें"), Tone.TEXT) {
-        startTutorial(Screen.HOME)
+        host.action(words("Questions on this phone", "इस फ़ोन के सवाल")) { navigate(Screen.QUESTIONS) }
     }
 }
 
@@ -488,8 +466,13 @@ fun MainActivity.renderRemember() {
     host.eyebrow(displayName)
     host.heading(words("Remember", "यादें"))
     host.copy(words("Find saved details about people, places, and things.", "लोगों, जगहों और चीज़ों की सहेजी गई जानकारी देखें।"))
-    host.action("Quick memory", Tone.PRIMARY) { navigate(Screen.QUICK_MEMORY) }
-    host.action(words("Add a memory", "याद जोड़ें")) { navigate(Screen.LOCAL_MEMORY) }
+    host.action("Quick memory", Tone.PRIMARY) {
+        if (isTutorialVisible) practiceMemory() else navigate(Screen.QUICK_MEMORY)
+    }.apply { if (isTutorialVisible) practiceHighlight() }
+    host.action(words("Add a memory", "याद जोड़ें")) {
+        if (isTutorialVisible) practiceMemory() else navigate(Screen.LOCAL_MEMORY)
+    }
+    if (isTutorialVisible) return
     val memories = store.memories()
     if (memories.isEmpty()) {
         host.gap()
@@ -577,16 +560,20 @@ fun MainActivity.renderDay(selection: String? = null) {
     val isToday = date == current
     val dayKey = date.toString()
     host.eyebrow(displayName)
-    host.heading(words("My day", "मेरा दिन"))
+    host.illustratedHeading(words("My day", "मेरा दिन"), R.drawable.illustration_calendar)
     host.card {
         eyebrow(if (isToday) words("Today", "आज") else words("Selected date", "चुनी हुई तारीख"))
-        heading(date.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.forLanguageTag(store.language.tag))))
+        heading(date.format(DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.FULL)))
         action(words("Choose a date", "तारीख चुनें"), Tone.BLUE) {
-            chooseDate(date, store.language) { navigate(Screen.DAY, it.toString()) }
-        }
+            chooseDate(date, store.language) {
+                if (isTutorialVisible) showError("Selected ${displayDate(it)}. Practice did not change your calendar.")
+                else navigate(Screen.DAY, it.toString())
+            }
+        }.apply { if (isTutorialVisible) practiceHighlight() }
         action(words("Record an activity", "गतिविधि दर्ज करें")) { navigate(Screen.LOCAL_ACTIVITY) }
         if (!isToday) action(words("Back to today", "आज पर लौटें"), Tone.TEXT) { navigate(Screen.DAY) }
     }
+    if (isTutorialVisible) return
     val time = openedAt.toLocalTime()
     val all = localEvents().filter { eventError(it, current, time) == null }.sortedWith(compareBy({ it.day }, { it.time }))
     val events = all.filter { it.day == dayKey }
@@ -636,8 +623,8 @@ private fun MainActivity.renderDayEvent(event: DayEvent, conflicting: Boolean) {
 fun MainActivity.renderQuestions() {
     val host = content
     host.eyebrow(displayName)
-    host.heading(words("Questions shared on this phone", "इस फ़ोन पर साझा किए गए सवाल"))
-    host.copy(words("Only questions you chose to share appear here.", "यहाँ केवल वही सवाल दिखते हैं जिन्हें आपने साझा किया।"))
+    host.heading(words("Questions on this phone", "इस फ़ोन के सवाल"))
+    host.copy(words("These questions and replies stayed on this phone.", "ये सवाल और जवाब इसी फ़ोन पर रहे।"))
     val questions = store.questions().sortedByDescending { it.askedAt }
     val playbackStatus = host.status()
     host.gap()
@@ -655,7 +642,7 @@ fun MainActivity.renderQuestions() {
             eyebrow(if (repliedAt == null) words("Question shared", "सवाल साझा किया") else words("Reply received", "जवाब मिला"))
             copy(item.text)
             if (repliedAt == null) {
-                copy(words("Sent on ${recordedTime(item.askedAt)}", "${recordedTime(item.askedAt)} को भेजा"))
+                copy(words("Saved on ${recordedTime(item.askedAt)}", "${recordedTime(item.askedAt)} को सहेजा"))
             } else {
                 val reply = when {
                     item.unconfirmed -> words("${item.author} couldn’t confirm this.", "${item.author} इसकी पुष्टि नहीं कर पाए।")
