@@ -11,6 +11,7 @@ import android.graphics.PixelFormat
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.RippleDrawable
 import android.graphics.drawable.StateListDrawable
 import android.os.Build
@@ -43,7 +44,7 @@ internal object UiSpace {
     const val XXL = 32
     const val TARGET = 48
     const val PRIMARY = 56
-    const val RADIUS = 14
+    const val RADIUS = 11
 }
 
 internal object UiType {
@@ -76,32 +77,47 @@ internal fun Context.contentColumn(child: View, widthDp: Int = SCREEN_WIDTH_DP, 
         addView(child, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, alignment))
     }
 
-fun Context.surface(fill: Int, border: Int = Palette.border.color, thickness: Int = 1): GradientDrawable =
+fun Context.surface(fill: Int, border: Int = Palette.border.color, thickness: Int = 2): GradientDrawable =
     GradientDrawable().apply {
         setColor(fill)
         cornerRadius = dp(UiSpace.RADIUS).toFloat()
         setStroke(dp(thickness), border)
     }
 
-internal fun Context.controlBackground(fill: Palette, border: Int = 1): Drawable {
+// Keep both layers inside the view so the shadow needs no external layout space.
+private fun Context.stampedSurface(
+    fill: Int, offset: Int, border: Int = Palette.border.color, thickness: Int = 2,
+): Drawable = LayerDrawable(arrayOf(
+    surface(Palette.shadow.color, thickness = 0),
+    surface(fill, border, thickness),
+)).apply {
+    val depth = dp(offset)
+    setLayerInset(0, depth, depth, 0, 0)
+    setLayerInset(1, 0, 0, depth, depth)
+}
+
+internal fun Context.controlBackground(fill: Palette, offset: Int = 0, border: Int = 1): Drawable {
     val edge = if (fill.accent) Palette.onAccent.color else Palette.border.color
     val focus = if (fill.accent && Palette.dark) Palette.onAccent.color else Palette.focus.color
     val states = StateListDrawable().apply {
-        addState(intArrayOf(-android.R.attr.state_enabled), surface(Palette.disabled.color, Palette.divider.color, border))
-        addState(intArrayOf(android.R.attr.state_focused), surface(fill.color, focus, 3))
-        addState(intArrayOf(), surface(fill.color, edge, border))
+        addState(intArrayOf(-android.R.attr.state_enabled), surface(Palette.paper.color, Palette.quiet.color, border))
+        addState(intArrayOf(android.R.attr.state_focused),
+            if (offset == 0) surface(fill.color, focus, 3) else stampedSurface(fill.color, offset, focus, 3))
+        addState(intArrayOf(), if (offset == 0) surface(fill.color, edge, border) else stampedSurface(fill.color, offset, edge))
     }
     return RippleDrawable(ColorStateList.valueOf(if (Palette.dark) 0x36BAC7B8 else 0x261859A5),
-        states, surface(Color.WHITE, thickness = 0))
+        states, surface(Color.WHITE, thickness = 0)).apply {
+        if (offset > 0) setLayerInset(findIndexByLayerId(android.R.id.mask), 0, 0, dp(offset), dp(offset))
+    }
 }
 
-internal fun Button.themeControl(fill: Palette, border: Int = 1, tintIcon: Boolean = true) =
+internal fun Button.themeControl(fill: Palette, offset: Int = 0, border: Int = 1, tintIcon: Boolean = true) =
     themed {
         val colors = ColorStateList(
             arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf()),
             intArrayOf(Palette.quiet.color, if (fill.accent) Palette.onAccent.color else Palette.ink.color),
         )
-        background = context.controlBackground(fill, border)
+        background = context.controlBackground(fill, offset, border)
         setTextColor(colors)
         compoundDrawableTintList = if (tintIcon) colors else null
     }
@@ -122,8 +138,7 @@ class PaperTexture(private val context: Context) : Drawable() {
 
     override fun draw(canvas: Canvas) {
         canvas.drawColor(Palette.paper.color)
-        grain.color = Color.argb(if (Palette.dark) 12 else 14,
-            Color.red(Palette.ink.color), Color.green(Palette.ink.color), Color.blue(Palette.ink.color))
+        grain.color = Color.argb(22, Color.red(Palette.ink.color), Color.green(Palette.ink.color), Color.blue(Palette.ink.color))
         barPaint.color = Palette.navBar.color
         val step = context.dp(17)
         for (y in bounds.top + step / 2 until bounds.bottom step step) {
@@ -254,9 +269,9 @@ fun LinearLayout.heading(text: String): TextView = typeLine(text, if (tag == "ca
 
 internal fun LinearLayout.sectionTitle(text: String): TextView = typeLine(text, UiType.SECTION, true)
     .apply { if (Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true }
-fun LinearLayout.eyebrow(text: String): TextView = typeLine(text, UiType.SUPPORT, true, Palette.quiet)
+fun LinearLayout.eyebrow(text: String): TextView = typeLine(text, UiType.SUPPORT, true, Palette.support)
 fun LinearLayout.copy(text: String): TextView = typeLine(text, UiType.BODY)
-internal fun LinearLayout.supporting(text: String): TextView = typeLine(text, UiType.SUPPORT, color = Palette.quiet)
+internal fun LinearLayout.supporting(text: String): TextView = typeLine(text, UiType.SUPPORT, color = Palette.support)
 fun LinearLayout.status(text: String = ""): TextView = supporting(text).apply {
     accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
     visibility = if (text.isEmpty()) View.GONE else View.VISIBLE
@@ -351,7 +366,7 @@ fun LinearLayout.toggle(label: String, active: Boolean, onChange: (Boolean) -> U
 fun LinearLayout.card(fill: Palette = Palette.surface, block: LinearLayout.() -> Unit): LinearLayout = LinearLayout(context).apply {
     orientation = LinearLayout.VERTICAL
     tag = "card"
-    themed { background = context.surface(fill.cardColor, Palette.divider.color) }
+    themed { background = context.stampedSurface(fill.cardColor, 2) }
     val inset = context.dp(UiSpace.L)
     setPadding(inset, inset, inset, inset)
     val params = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
@@ -365,7 +380,7 @@ fun LinearLayout.action(text: String, tone: Tone = Tone.SECONDARY, onClick: () -
         Tone.MIC -> Palette.yellow
         Tone.PRIMARY -> Palette.mint
         Tone.SECONDARY -> Palette.surface
-        Tone.TEXT -> Palette.transparent
+        Tone.TEXT -> Palette.paper
         Tone.LAVENDER -> Palette.lavender
         Tone.BLUE, Tone.KEYBOARD -> Palette.blue
     }
@@ -379,7 +394,8 @@ fun LinearLayout.action(text: String, tone: Tone = Tone.SECONDARY, onClick: () -
         minWidth = context.dp(UiSpace.TARGET)
         minimumHeight = minHeight
         stateListAnimator = null
-        themeControl(fill, border = if (tone in setOf(Tone.TEXT, Tone.PRIMARY, Tone.MIC)) 0 else 1)
+        themeControl(fill, offset = if (tone == Tone.PRIMARY || tone == Tone.MIC) 2 else 0,
+            border = if (tone == Tone.TEXT) 0 else 1)
         setPadding(context.dp(UiSpace.M), context.dp(UiSpace.S), context.dp(UiSpace.M), context.dp(UiSpace.S))
         if (tone == Tone.KEYBOARD) {
             setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_type_question, 0, 0, 0)
@@ -406,7 +422,7 @@ fun LinearLayout.field(
         if (optional != null) themed {
             setTextColor(Palette.ink.color)
             text = SpannableString(label).apply {
-                setSpan(ForegroundColorSpan(Palette.quiet.color), optional, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                setSpan(ForegroundColorSpan(Palette.support.color), optional, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                 setSpan(TypefaceSpan("sans-serif"), optional, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             }
         }
@@ -427,8 +443,7 @@ fun LinearLayout.field(
         minHeight = context.dp(UiSpace.TARGET)
         setPadding(context.dp(UiSpace.M), context.dp(UiSpace.S), context.dp(UiSpace.M), context.dp(UiSpace.S))
         fun fieldBackground(focused: Boolean) =
-            context.surface(Palette.surface.color, if (focused) Palette.focus.color else Palette.border.color,
-                thickness = if (focused) 2 else 1)
+            context.surface(Palette.surface.color, if (focused) Palette.focus.color else Palette.border.color)
         themed {
             setTextColor(Palette.ink.color)
             setHintTextColor(Palette.quiet.color)

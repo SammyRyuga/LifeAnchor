@@ -54,7 +54,7 @@ fun MainActivity.openPanel(
             super.onMeasure(widthMeasureSpec, resolved)
         }
     }.apply {
-        themed { background = surface(Palette.surface.color, Palette.divider.color) }
+        themed { background = surface(Palette.surface.color) }
         clipToOutline = true
         isFillViewport = true
         isFocusable = false

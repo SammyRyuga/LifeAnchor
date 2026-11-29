@@ -2,6 +2,10 @@ package com.lifeanchor.app
 
 import android.graphics.Rect
 import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
+import android.graphics.drawable.RippleDrawable
+import android.graphics.drawable.StateListDrawable
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
@@ -30,6 +34,67 @@ class UiOverhaulEvidenceTest {
     private val device = UiDevice.getInstance(instrumentation)
     private val fixtures = File(instrumentation.targetContext.filesDir, "ui-overhaul")
     private val demoInvitation = "0123456789abcdef0123456789abcdef"
+
+    @Test fun primaryAndMicKeepTheirStampWhenFocusedOrPressed() {
+        val context = instrumentation.targetContext
+        instrumentation.runOnMainSync {
+            for (fill in listOf(Palette.mint, Palette.yellow)) {
+                val ripple = context.controlBackground(fill, offset = 2) as RippleDrawable
+                val states = ripple.getDrawable(0) as StateListDrawable
+                val enabled = android.R.attr.state_enabled
+                for (state in listOf(intArrayOf(enabled), intArrayOf(enabled, android.R.attr.state_focused),
+                    intArrayOf(enabled, android.R.attr.state_pressed))) {
+                    ripple.state = state
+                    val stamp = states.current as LayerDrawable
+                    val depth = context.dp(2)
+                    assertEquals(depth, stamp.getLayerInsetLeft(0))
+                    assertEquals(depth, stamp.getLayerInsetTop(0))
+                    assertEquals(depth, stamp.getLayerInsetRight(1))
+                    assertEquals(depth, stamp.getLayerInsetBottom(1))
+                    assertEquals(context.dp(11).toFloat(), (stamp.getDrawable(1) as GradientDrawable).cornerRadius, 0f)
+                }
+            }
+        }
+    }
+
+    @Test fun capturesHomeWithoutTutorial() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                activity.store.finishSetup("Alex")
+                activity.store.autoSpeak = false
+                activity.navigate(Screen.HOME)
+            }
+            capture("17-home")
+        }
+    }
+
+    @Test fun capturesCompactMicrophoneAppearance() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                activity.openPanel("Compact microphone controls") {
+                    val examples = listOf("Ready to listen" to null, "Listening" to VoiceInputPhase.LISTENING,
+                        "Reviewing words" to VoiceInputPhase.PROCESSING)
+                    examples.forEach { (label, phase) ->
+                        eyebrow(label)
+                        val input = field("Question", "Type a question")
+                        val row = accessoryRow(input)
+                        MicrophoneControl(row, activity.voice, "Ask aloud", iconOnly = true) {}.update(phase)
+                        gap(UiSpace.S)
+                    }
+                }
+            }
+            capture("18-compact-microphone")
+            scenario.onActivity { activity ->
+                val decor = checkNotNull(activity.activePanel?.window?.decorView)
+                val ready = decor.control("Ask aloud")
+                assertEquals(activity.dp(48), ready.measuredWidth)
+                assertEquals(activity.dp(48), ready.measuredHeight)
+                assertTrue(ready.isEnabled)
+                assertTrue(decor.control("Finish listening").isEnabled)
+                assertTrue(!decor.control("Checking your words…").isEnabled)
+            }
+        }
+    }
 
     @Test fun capturesMarkedSurfacesAndVerifiesActionBounds() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->

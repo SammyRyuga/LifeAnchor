@@ -2,7 +2,8 @@
 
 ## Android UI overhaul
 
-- The separate `design/ui-overhaul` branch covers the sixteen physical review screenshots using shared Android typography, spacing, inputs, actions, dialogs, and selection cards. The review APK is `1.3.2-ui-qa`. [Design and verification notes](ANDROID_UI_OVERHAUL.md)
+- `design/ui-overhaul` restores the v1.3.1 visual style while keeping the Android UI QA layouts. QA build `1.3.2-ui-qa.2` (13012) verifies with the existing QA certificate. [Restoration and verification](ANDROID_VISUAL_IDENTITY.md)
+- The initial UI overhaul covers the sixteen physical review screenshots using shared Android typography, spacing, inputs, actions, dialogs, and selection cards. [Initial QA review](ANDROID_UI_OVERHAUL.md)
 
 ## v1.3.1 physical QA candidate
 

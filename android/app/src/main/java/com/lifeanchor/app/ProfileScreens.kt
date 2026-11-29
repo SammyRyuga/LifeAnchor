@@ -15,7 +15,7 @@ fun MainActivity.renderProfile() {
     val role = cloud.role
     content.apply {
         heading("Profile")
-        card {
+        card(Palette.mint) {
             val compact = resources.configuration.fontScale > 1.35f ||
                 resources.configuration.screenWidthDp < 350
             val identity = LinearLayout(context).apply {
@@ -219,13 +219,14 @@ internal fun <T> LinearLayout.options(entries: List<Pair<T, String>>, current: T
             minHeight = context.dp(54)
             compoundDrawablePadding = context.dp(UiSpace.M)
             themed {
-                setTextColor(Palette.ink.color)
-                buttonTintList = ColorStateList(
+                val colors = ColorStateList(
                     arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
-                    intArrayOf(Palette.ink.color, Palette.quiet.color),
+                    intArrayOf(Palette.onAccent.color, Palette.ink.color),
                 )
+                setTextColor(colors)
+                buttonTintList = colors
                 background = android.graphics.drawable.StateListDrawable().apply {
-                    addState(intArrayOf(android.R.attr.state_checked), context.controlBackground(Palette.selected, border = 2))
+                    addState(intArrayOf(android.R.attr.state_checked), context.controlBackground(Palette.mint, border = 2))
                     addState(intArrayOf(), context.controlBackground(Palette.surface))
                 }
                 setPaddingRelative(context.dp(UiSpace.L), context.dp(UiSpace.S), context.dp(UiSpace.L), context.dp(UiSpace.S))
@@ -247,7 +248,7 @@ fun MainActivity.renderAbout() {
             gap(UiSpace.S)
             supporting("LifeAnchor helps people experiencing memory difficulties find saved details, check their day, and follow familiar routines. They can invite someone they trust to help.")
         }
-        card {
+        card(Palette.lavender) {
             sectionTitle("What’s new")
             gap(UiSpace.L)
             updateEntry("Ask from one place", "Type or speak on Home. Review a transcript before using dictated notes, activities, or routines.")

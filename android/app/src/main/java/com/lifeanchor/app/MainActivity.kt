@@ -370,7 +370,7 @@ class MainActivity : Activity() {
             themed { setBackgroundColor(Palette.paper.color) }
             setPadding(gutter, 0, gutter, 0)
         }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-        root.addView(View(this).themed { setBackgroundColor(Palette.divider.color) }, LinearLayout.LayoutParams(MATCH_PARENT, dp(1)))
+        root.addView(View(this).themed { setBackgroundColor(Palette.quiet.color) }, LinearLayout.LayoutParams(MATCH_PARENT, dp(1)))
 
         val scroll = ScrollView(this).apply { isFillViewport = true }
         content = LinearLayout(this).apply {
@@ -392,7 +392,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             themed { setBackgroundColor(Palette.paper.color) }
         }
-        nav.addView(View(this).themed { setBackgroundColor(Palette.divider.color) }, LinearLayout.LayoutParams(MATCH_PARENT, dp(1)))
+        nav.addView(View(this).themed { setBackgroundColor(Palette.border.color) }, LinearLayout.LayoutParams(MATCH_PARENT, dp(2)))
         val config = resources.configuration
         val largeLabels = config.fontScale > 1.3f
         val columns = if (largeLabels && config.screenWidthDp < 430) 2 else 4
