@@ -20,7 +20,6 @@
   --disabled: #e6e4da;
   --field: #fff;
   --source: #def1cd;
-  --appearance-surface: var(--paper);
   --line: 2px solid var(--border);
 }
 

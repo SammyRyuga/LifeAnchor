@@ -46,7 +46,7 @@ The Docker demo needs **no environment variables, `.env` file, or Supabase crede
 
 Set up your answer language, regional preferences, and optional name. Try the tutorial or skip it and start using the app. English and Hindi speech availability depends on the Android device and its installed offline models and voices.
 
-In the RC 4 development build, open **Profile → Settings → Appearance** and choose **Light**, **Dark**, or **Use device settings**. The setting applies immediately and is saved on the device. The website and browser demo offer the same choices through **Appearance** in the header.
+In the RC 4 development build, open **Profile → Settings → Appearance** and choose **Light**, **Dark**, or **Use device settings**. The setting applies immediately and is saved on the device. The website and browser demo follow your device theme on first visit. Use the sun or moon button in the header to switch themes and save your preference.
 
 ### Android screens
 
