@@ -1,12 +1,21 @@
-# Life Anchor changelog
+# LifeAnchor changelog
+
+## 1.3.0 RC 4 · Local review candidate
+
+- Use the LifeAnchor name across Android and the candidate site.
+- Ask about people, objects, the agenda, or routines with more everyday phrases. An unclear name, spelling, or meal can prompt clarification.
+- Speak or type a quick memory, or use the detailed editor. Explicitly update an object’s last recorded location and retain history.
+- Review dictated appointments, including relative dates and spoken times. Android can show interim speech and offers a Finish listening action.
+- Listen to answers on demand. Guide adds labeled icons, safer command confirmation and access to local daily reminders from Family space.
+- Choose regional date and clock preferences. Protect Family space with its existing PIN or a password and optionally opt in to device unlock.
 
 ## 1.3.0 RC 3 · Family connection, dictation and plans
 
 - Create an account or log in directly from Family sharing. Scan an invitation or enter its code before signing in, then review who invited you, the role, and expiry before joining.
 - Public QA builds require the approved hosted client configuration. Android builds without it offer a phone profile and explain that connected Family sharing is unavailable.
 - Activity and routine dictation keep their controls in place and ask you to review the text. Routine recording has separate finish and cancel actions.
-- Open Plans & Subscription from Profile or Plans in the website footer. Life Anchor Free is ₹0. The proposed ₹149/month Family Plus is unavailable for purchase.
-- Life Anchor QA remains a separate installation. The stable APK remains v1.2.5.
+- Open Plans & Subscription from Profile or Plans in the website footer. LifeAnchor Free is ₹0. The proposed ₹149/month Family Plus is unavailable for purchase.
+- LifeAnchor testing build remains a separate installation. The stable APK remains v1.2.5.
 
 ## 1.3.0 RC 2 · Android layout and accessibility
 
@@ -19,7 +28,7 @@
 
 ## 1.3.0 RC 1 · testing checkpoint
 
-- The separate **Life Anchor QA** app can coexist with the stable installation and uses its own records. The testing APK uses a debug certificate.
+- The separate **LifeAnchor testing build** app can coexist with the stable installation and uses its own records. The testing APK uses a debug certificate.
 
 - Choose your answer language and try the interactive tutorial before setting up a phone profile. Tutorial examples stay inside practice, and you can resume onboarding after closing the app.
 - Use Home, Remember, My day and Guide on this phone. Phone profiles and connected accounts each have their own local records.
@@ -27,11 +36,11 @@
 - Type when listening is unavailable, check a transcript when the speech service is unsure, and read the answer when spoken playback fails.
 - Keep Home and the other main destinations readable at larger text sizes. Reopen the tutorial directly from Home.
 - The local product site loads its release screenshots and moves keyboard focus into the page when Skip to content is activated.
-- An unlinked plan preview describes Life Anchor Free at ₹0 and the proposed Family Plus at ₹149/month.
+- An unlinked plan preview describes LifeAnchor Free at ₹0 and the proposed Family Plus at ₹149/month.
 
 ## 1.2.5
 
-- Sign up with an email and password after the welcome walkthrough, or log in with an existing account. Family setup explains the **I use Life Anchor** and **I’m helping someone** roles.
+- Sign up with an email and password after the welcome walkthrough, or log in with an existing account. Family setup explains the **I use LifeAnchor** and **I’m helping someone** roles.
 - Ask **“What’s on today?”** to hear saved appointments and completed activities. If the app misses a question, the recovery prompt offers **Try again**, **Type instead**, and **Not now**.
 - In **Guide**, use **Say a command** to repeat a step, move forward, pause, or resume.
 - **Family sharing** supports everyday questions and named, dated replies. Existing check-ins appear in the same inbox.
@@ -42,7 +51,7 @@
 - **Ask aloud** shows when the microphone is getting ready, listening, and checking your words. A live meter shows input while listening.
 - **Cancel listening** returns to the idle controls without an extra message. Switching to typing or a suggested question stops listening.
 - **Ask aloud** and **Type instead** have matching edges and centered labels.
-- **Family questions and replies** can send private Android alerts. Life Anchor checks for updates periodically in the background and opens Shared lunch requests when you tap an alert.
+- **Family questions and replies** can send private Android alerts. LifeAnchor checks for updates periodically in the background and opens Shared lunch requests when you tap an alert.
 - **Routine reminders** let you pick a daily time from any saved routine in Guide. Tap a reminder to open that routine.
 - Both types of notifications start off. Manage them separately in **Profile → Settings → Notifications**. Android can delay background alerts and reminders.
 - **Profile → Log in to a connected account** opens the family account screen directly. Profile also explains which records stay on the phone.

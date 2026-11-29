@@ -38,7 +38,7 @@ let latestAnswer;
 const micAvailable = Boolean(navigator.mediaDevices?.getUserMedia && window.MediaRecorder);
 const voiceMessages = {
   loading: 'Voice is warming up. You can type a question now.',
-  unavailable: 'Local voice is unavailable. You can type while Life Anchor reconnects.',
+  unavailable: 'Local voice is unavailable. You can type while LifeAnchor reconnects.',
   ready: 'Voice is ready. Ask in English.',
 };
 
@@ -190,7 +190,7 @@ function showAnswer(result, question, play = true) {
     recorded: 'Lunch recorded',
     unconfirmed: 'Lunch unconfirmed',
     declined: 'Question kept private',
-  }[result.kind] || 'Life Anchor’s answer';
+  }[result.kind] || 'LifeAnchor’s answer';
   consent.hidden = result.kind !== 'unknown';
   shareStatus.textContent = '';
   byId('source').hidden = !result.source;

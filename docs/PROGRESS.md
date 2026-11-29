@@ -1,4 +1,11 @@
-# Life Anchor stabilization progress
+# LifeAnchor stabilization progress
+
+## RC 4 candidate
+
+- Development branch `feature/rc4-natural-assistance` starts from `3e669f8781955101135f3a0a2f2780a05e0de279`. RC 4 is for local review. The deployed site and stable release still serve RC 3 and v1.2.5 respectively.
+- Android now interprets more everyday questions, offers editable quick memories and activity drafts, keeps location history, and provides on-demand speech. Guide has labeled icons, safer voice-command confirmation, and daily reminder controls in Family space.
+- Region and clock preferences affect local display and event entry. Existing events retain their original India-time interpretation. Connected sharing keeps the established household date. The helper editing area still accepts existing PINs and supports password changes and optional Android device unlock.
+- See [QA evidence](QA_REPORT.md) and the [RC 4 device procedure](RELEASE_READINESS.md#physical-rc-4-review).
 
 ## Completed in RC 3
 

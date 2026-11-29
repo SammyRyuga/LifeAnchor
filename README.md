@@ -1,26 +1,43 @@
-# Life Anchor
+# LifeAnchor
 
 **A voice-first Android companion for the everyday details that are easy to forget.**
 
-Life Anchor helps people living with early-stage dementia or other memory difficulties find saved information, check their day, and follow familiar routines. A trusted person can help set up the phone or answer a question the user chooses to share. Answers show who saved or reported the information and when. When a record is missing, Life Anchor says so.
+LifeAnchor helps people living with early-stage dementia or other memory difficulties find saved information, check their day, and follow familiar routines. A trusted person can help set up the phone or answer a question the user chooses to share. Answers show who saved or reported the information and when. When a record is missing, LifeAnchor says so.
 
 ![Stable Android release v1.2.5](https://img.shields.io/badge/stable-v1.2.5-486941) ![Android 8 and later](https://img.shields.io/badge/Android-8%2B-48714c) ![Kotlin](https://img.shields.io/badge/Android-Kotlin-6651a2) [![MIT license](https://img.shields.io/badge/license-MIT-455c71)](LICENSE)
 
 | Channel | Where to find it |
 | --- | --- |
 | Stable · v1.2.5 | [Android APK](https://github.com/SammyRyuga/LifeAnchor/releases/download/v1.2.5/LifeAnchor-1.2.5.apk) · [Release notes](https://github.com/SammyRyuga/LifeAnchor/releases/tag/v1.2.5) |
-| Testing · v1.3.0-rc.3 | [Life Anchor QA APK](https://github.com/SammyRyuga/LifeAnchor/releases/download/v1.3.0-rc.3/LifeAnchor-1.3.0-rc.3-qa.apk) · [Testing notes and checksum](https://github.com/SammyRyuga/LifeAnchor/releases/tag/v1.3.0-rc.3). A separate installation for fictional data. |
-| Development | [GitHub main](https://github.com/SammyRyuga/LifeAnchor/tree/main) · [Changelog](CHANGELOG.md) · [Product website](https://life-anchor.onrender.com/) |
+| Testing · v1.3.0-rc.3 | [RC 3 testing APK](https://github.com/SammyRyuga/LifeAnchor/releases/download/v1.3.0-rc.3/LifeAnchor-1.3.0-rc.3-qa.apk) · [Testing notes and checksum](https://github.com/SammyRyuga/LifeAnchor/releases/tag/v1.3.0-rc.3). A separate installation for fictional data. |
+| Development | RC 4 local review candidate · [Changelog](CHANGELOG.md) · [Public RC 3 website](https://life-anchor.onrender.com/) |
 
 ## Everyday assistance
 
 - **Welcome and practice.** Try an example question, a sharing choice, and a routine before setting up a phone profile. You can skip or replay the walkthrough without changing your saved records.
-- **Home and Remember.** Ask aloud or type. Look up saved people, places, and objects, such as where you left your glasses.
-- **My day and Guide.** Check recorded activities and upcoming appointments. Follow a routine one step at a time, pause, and pick up where you left off.
-- **Family space on this phone.** Use a passcode to help manage records, review dictated drafts before saving, and reply to questions shared locally.
-- **Offline access.** In Life Anchor QA, a phone profile works without an account or internet connection. Installed offline speech models and voices determine which spoken features are available.
+- **Home and Remember.** Ask “Maya who?” or “Glasses where?” by voice or typing. Use **Listen** to hear a response. When a name or spelling is unclear, choose the intended record.
+- **Quick and detailed memories.** Speak or type a short memory, review it, and then save. The detailed editor keeps categories, alternative names and optional expiry. Object answers identify the last recorded location. Explicit updates keep the previous location in history.
+- **My day and Guide.** Ask “What do I need to do today?” for appointments, reminders and completed activities. Guide uses labeled icons for routine steps and can play a saved familiar-voice recording.
+- **Family space on this phone.** Use a PIN or password to manage records, review dictated activities, and set routine reminders. A helper can explicitly allow supported Android device unlock.
+- **Regional preferences.** Choose a date format, time zone, and 12- or 24-hour clock. Connected Family sharing uses the India household date.
+- **Offline access.** In LifeAnchor testing build, a phone profile works without an account or internet connection. Installed offline speech models and voices determine which spoken features are available.
 
-### Life Anchor QA screenshots
+### RC 4 preview images
+
+<p>
+  <a href="site/screenshots/rc4-welcome.webp"><img src="site/screenshots/rc4-welcome.webp" width="138" alt="LifeAnchor welcome and first-run setup"></a>
+  <a href="site/screenshots/rc4-quick-memory.webp"><img src="site/screenshots/rc4-quick-memory.webp" width="138" alt="Quick memory entry showing two editable prompts"></a>
+  <a href="site/screenshots/rc4-update-location.webp"><img src="site/screenshots/rc4-update-location.webp" width="138" alt="Review the previous and proposed object locations before saving"></a>
+  <a href="site/screenshots/rc4-guide.webp"><img src="site/screenshots/rc4-guide.webp" width="138" alt="Guide step with labeled icons for repeat, next, and pause"></a>
+  <a href="site/screenshots/rc4-region.webp"><img src="site/screenshots/rc4-region.webp" width="138" alt="Date and clock format choices in Region and time"></a>
+</p>
+<p>
+  <a href="site/screenshots/rc4-natural-query.webp"><img src="site/screenshots/rc4-natural-query.webp" width="138" alt="A typed Glasses where question returns the last recorded location"></a>
+  <a href="site/screenshots/rc4-voice-memory-draft.webp"><img src="site/screenshots/rc4-voice-memory-draft.webp" width="138" alt="A reviewed fictional speech transcript and editable proposed memory"></a>
+  <a href="site/screenshots/rc4-agenda.webp"><img src="site/screenshots/rc4-agenda.webp" width="138" alt="My day shows a fictional appointment at 4 PM"></a>
+</p>
+
+### RC 3 reference images
 
 <p>
   <a href="site/screenshots/welcome.webp"><img src="site/screenshots/welcome.webp" width="138" alt="Welcome screen introduces memories, the day, and routines before setup"></a>
@@ -47,7 +64,7 @@ Captured on Android 16 with fictional records. The connected walkthrough used a 
 ## Connect with someone you trust
 
 1. On the main phone, open **Profile → Family sharing → Create account** or **Log in**. Use your email and password. Follow the confirmation email if prompted.
-2. Choose **I use Life Anchor → Start a family**, enter the name your trusted person will see, then choose **Invite someone you trust** to show a QR code.
+2. Choose **I use LifeAnchor → Start a family**, enter the name your trusted person will see, then choose **Invite someone you trust** to show a QR code.
 3. On the other phone, open **Profile → Family sharing → Scan a family invitation** or **Enter an invitation code**. Create a separate account or log in when prompted.
 4. Check who sent the invitation, the trusted-person role, and the expiry. Choose **Join family** to confirm. Invitations work once and expire after 24 hours.
 5. On the main phone, ask a question without a saved answer and explicitly choose **Share question**. The trusted person replies from **Shared questions**. Ask again on the main phone to see the reply with the person’s name and timestamp.
@@ -56,9 +73,9 @@ Captured on Android 16 with fictional records. The connected walkthrough used a 
 
 ## Plans
 
-**Life Anchor Free · ₹0** includes personal memories, voice and typed questions, a daily timeline, guided routines, basic family sharing, accessibility features, and essential reminders.
+**LifeAnchor Free · ₹0** includes personal memories, voice and typed questions, a daily timeline, guided routines, basic family sharing, accessibility features, and essential reminders.
 
-**Life Anchor Family Plus · proposed ₹149/month** is a planned option for multiple trusted caregivers, optional secure backups, expanded family synchronization, extended care summaries, and additional family administration. Family Plus is unavailable for purchase. Essential assistance stays free.
+**LifeAnchor Family Plus · proposed ₹149/month** is a planned option for multiple trusted caregivers, optional secure backups, expanded family synchronization, extended care summaries, and additional family administration. Family Plus is unavailable for purchase. Essential assistance stays free.
 
 ## Run locally
 
@@ -77,6 +94,6 @@ Open the [Ask view](http://localhost:3000/demo) and the [reply view](http://loca
 - **Android** uses Kotlin, Android SDK 36, SQLite, Android’s on-device speech and text-to-speech, and ZXing for QR. Build with JDK 17 and the Gradle wrapper. Configure the approved client endpoint and publishable key for a connected QA build. [Android development instructions](docs/android.md)
 - **Connected sharing** uses Supabase Auth and PostgreSQL with row-level access rules. **Browser demo** uses Node.js, Docker Compose, whisper.cpp, and local speech synthesis. **Product website** uses static HTML, CSS, and JavaScript. [Backend setup](docs/backend.md)
 - **Verification** covers Android local assistance and release coexistence, browser voice and sharing with synthetic audio, and disposable PostgreSQL household isolation and invitation rules. See the recorded results and commands. [QA report](docs/QA_REPORT.md) · [Release readiness](docs/RELEASE_READINESS.md)
-- **Known limits.** Android 8 or later supports the app. On-device recognition requires Android 12 or later and a compatible English or Hindi model. Automatic switching depends on the speech service. Spoken replies require a compatible installed offline voice. Typing and reading remain available. Verify physical microphone behaviour, TalkBack, and camera pairing on the target phone. The original-signature stable upgrade is still pending.
+- **Known limits.** Android 8 or later supports the app. On-device recognition requires Android 12 or later and a compatible English or Hindi model. Automatic switching and interim text depend on the speech service. Spoken replies require a compatible installed offline voice. Saved text retains its original language. Android can delay reminders. Verify physical speech, TalkBack, and device unlock on the target phone. [Android speech API](https://developer.android.com/reference/android/speech/RecognizerIntent#EXTRA_PARTIAL_RESULTS)
 
 Built by **Team Honey Potato**. [MIT License](LICENSE)

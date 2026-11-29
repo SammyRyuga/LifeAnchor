@@ -9,14 +9,23 @@
 | In-place upgrade | A debug-to-debug update using the same test signer preserved a synthetic memory and paused routine. Repeat against the published v1.2.5 and a candidate with the established signing identity and versionCode 5. Check the older phone profile, same-account reopen, different-account empty space, sign-out, expired session and offline reopen. |
 | Android devices | RC 2 passed phone-only smoke tests on APIs 26, 31, 33 and 34 and the Android 16 screen matrix. See the RC 3 QA report for this checkpoint. Complete English, Hindi, Automatic, low-volume and hesitant speech, TalkBack, reduced motion, notifications and end-to-end camera QR pairing on physical test devices. |
 | Account security | Two synthetic users passed isolated Auth and sharing API tests. Android recovery uses a one-time email code when the approved project is configured. The public QA build leaves it off while the owner approves and stages the hosted reset template and mail settings. [Backend setup](backend.md) |
-| Plans | Profile and the website footer link to the plans. Life Anchor Free is ₹0. Family Plus is proposed at ₹149/month and is unavailable for purchase. |
+| Plans | Profile and the website footer link to the plans. LifeAnchor Free is ₹0. Family Plus is proposed at ₹149/month and is unavailable for purchase. |
 | Release and deployment | Public RC 3 uses versionCode 13003 and the QA application ID. The live website serves the RC 3 pages and assets, links to Plans, and offers separate v1.2.5 and QA downloads verified against their published checksums. Use v1.3.0 and versionCode 5 for the stable build after its signature and upgrade checks pass. |
 
 Use the [accessibility audit](ACCESSIBILITY_AUDIT.md) for the scope of device checks and a consent-based usability protocol.
 
+## Physical RC 4 review
+
+1. Enable USB debugging on the owner’s test phone and confirm it with `adb devices`. Check that it already has the `com.lifeanchor.app.qa` package if verifying the upgrade. Keep an export or note of the fictional records for comparison.
+2. Verify the candidate checksum and run `adb -s SERIAL install -r LifeAnchor-1.3.0-rc.4-qa.apk`. Open About and confirm **Testing build 1.3.0-rc.4**. Check the earlier memories, activities, recorded routine audio and paused progress.
+3. Try “Maya who?”, “What do I need to do today?”, “Glasses where?”, and “Where did I put them?” with and without a recent object. Verify the named record and source. Say “I moved my glasses to the kitchen”, review and save. Check that the old location appears in history.
+4. Dictate “I want to meet Sammy tomorrow at 1600”, review its date, and correct the transcript or time before saving. Repeat with silence, long pauses, a denied microphone, and navigation while recording. Try English and Hindi offline models and listen in both languages if the voices are installed.
+5. In Guide try next, repeat, pause and resume with the manual icons and spoken commands. Verify unconfirmed commands leave progress intact. Record, preview, cancel and replace one step. Set a near-term daily reminder from Family space and verify its delivery and deep link after restarting. Android alarms can arrive late.
+6. In Family space, verify the legacy PIN, reject an incorrect current PIN, change to a test password, and opt in to device unlock. Confirm it works only after opt-in on a secured API 30+ device. Test TalkBack, 200% text, landscape, keyboard insets and reduced motion. Two-phone pairing remains deferred.
+
 ## Physical RC 3 checks
 
-Use the separate Life Anchor QA installation on two Android phones and fictional test accounts.
+Use the separate LifeAnchor testing build installation on two Android phones and fictional test accounts.
 
 1. Open Family sharing on the first phone, create an account or log in, and start a family. Scan the displayed QR on the second phone before signing in. Review the name, role, and expiry, then join. Repeat with code entry and check that a redeemed or expired code is refused.
 2. Decline to share one unknown question. Share a different question from the first phone, reply from the second, and verify the first phone shows the answer, name, and timestamp after restarting.

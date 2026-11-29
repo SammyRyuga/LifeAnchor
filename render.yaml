@@ -2,6 +2,6 @@ services:
   - type: web
     name: life-anchor
     runtime: static
-    buildCommand: 'test -s site/index.html && test -s site/plans.html && test -s site/product.css && test -s site/demo-links.js && test -s site/screenshots/home.webp && test -s site/screenshots/guide.webp && test -s site/screenshots/account.webp'
+    buildCommand: 'test -s site/index.html && test -s site/plans.html && test -s site/product.css && test -s site/demo-links.js && test -s site/screenshots/rc4-home.webp && test -s site/screenshots/rc4-guide.webp && test -s site/screenshots/rc4-region.webp'
     staticPublishPath: ./site
     autoDeployTrigger: 'off'

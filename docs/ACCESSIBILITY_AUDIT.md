@@ -2,6 +2,12 @@
 
 29 November 2026. The review used WCAG 2.1 AA contrast, reflow, keyboard and semantic criteria, plus W3C’s cognitive accessibility patterns for clear steps, recovery and help. [W3C cognitive accessibility guidance](https://www.w3.org/WAI/WCAG2/supplemental/)
 
+## RC 4 review
+
+- Guide pairs pictorial controls with text and a 48 dp minimum target. The step instruction reserves space for two lines and expands if necessary. Dictation keeps fixed Finish, Cancel and Review actions and caps the interim preview to two lines. The reviewed transcript remains editable.
+- Android Home has a 20-combination width and font-scale matrix plus landscape. The browser checks keyboard focus and reflow through 200% native zoom. Verify the full Android surface inventory with TalkBack and the owner’s font and display settings before stable release.
+- Interim speech updates avoid a live region. Home automatic speech is suppressed when touch exploration is active. Verify speech focus and announcements with TalkBack on a physical phone.
+
 ## Findings
 
 | ID | Criterion or pattern | Baseline evidence | Stabilization change |

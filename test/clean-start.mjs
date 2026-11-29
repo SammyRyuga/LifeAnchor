@@ -147,8 +147,8 @@ async function checkProductSite(browser) {
     await page.setViewportSize({ width: 320, height: 820 });
     await plansLink.click();
     assert.ok(await fits(page));
-    await text(page, '#free-title', 'Life Anchor Free');
-    await text(page, '#family-plus-title', 'Life Anchor Family Plus');
+    await text(page, '#free-title', 'LifeAnchor Free');
+    await text(page, '#family-plus-title', 'LifeAnchor Family Plus');
     assert.match(await page.locator('main').innerText(), /Proposed price ₹149\/month/);
     assert.match(await page.locator('main').innerText(), /Family Plus is unavailable for purchase/);
     assert.equal(await page.getByRole('button', { name: /buy|subscribe/i }).count(), 0);

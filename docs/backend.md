@@ -1,8 +1,10 @@
 # Supabase backend development
 
-The connected Android flow shares everyday questions and replies between two accounts in a household. The [original check-in schema](../supabase/lunch-sharing.sql), [display names](../supabase/household-names.sql), [household pairing](../supabase/household-pairing.sql), [invitation preview](../supabase/invitation-preview.sql), [invitation details](../supabase/invitation-details.sql), and [shared questions](../supabase/shared-questions.sql) are applied in that order in the Life Anchor Supabase project in Mumbai. The Docker browser version uses its local store and needs no configured credentials.
+The connected Android flow shares everyday questions and replies between two accounts in a household. The [original check-in schema](../supabase/lunch-sharing.sql), [display names](../supabase/household-names.sql), [household pairing](../supabase/household-pairing.sql), [invitation preview](../supabase/invitation-preview.sql), [invitation details](../supabase/invitation-details.sql), and [shared questions](../supabase/shared-questions.sql) are applied in that order in the LifeAnchor Supabase project in Mumbai. The Docker browser version uses its local store and needs no configured credentials.
 
 ## Connect Android
+
+RC 4 stores new local activities against the selected local zone. Records without a zone retain their original India interpretation. Connected requests and the browser demo keep the existing India household day and storage contracts. When the phone’s local date differs from the household date, the Home screen keeps local assistance available and explains why the connected lookup is unavailable. There are no production database or Auth configuration changes for this candidate.
 
 Android offers **Create account** and **Log in** through Family sharing. A phone profile can reach Home, Remember, My day, Guide and Family space offline. Connected accounts select a separate local SQLite database, preferences, recordings and reminder settings. Sign-out returns to the phone profile. An expired session keeps its own local space if the installation has a stable account identity.
 

@@ -15,7 +15,7 @@ export async function api(path, options = {}) {
   const response = await fetch(`/api/${path}`, { cache: 'no-store', ...options });
   if (!response.ok) {
     const body = await response.json().catch(() => ({}));
-    const error = new Error(body.error || 'Could not reach Life Anchor. Try again.');
+    const error = new Error(body.error || 'Could not reach LifeAnchor. Try again.');
     error.status = response.status;
     throw error;
   }
