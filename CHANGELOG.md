@@ -6,7 +6,9 @@
 - Ask about people, objects, the agenda, or routines with more everyday phrases. An unclear name, spelling, or meal can prompt clarification.
 - Speak or type a quick memory, or use the detailed editor. Explicitly update an object’s last recorded location and retain history.
 - Review dictated appointments, including relative dates and spoken times. Android can show interim speech and offers a Finish listening action.
-- Listen to answers on demand. Guide adds labeled icons, safer command confirmation and access to local daily reminders from Family space.
+- Listen to answers on demand. Guide adds labeled icons, safer command confirmation and daily reminders from routine playback.
+- Onboarding goes from language and region through the tutorial to an optional name. Both existing phone profile types gain the same everyday tools and keep their records.
+- Save a memory from Home or Remember, record activities from My day and create or record routines in Guide without setting up Family space. Caregiver records retain their attribution and editing protection.
 - Choose regional date and clock preferences. Protect Family space with its existing PIN or a password and optionally opt in to device unlock.
 
 ## 1.3.0 RC 3 · Family connection, dictation and plans

@@ -14,24 +14,30 @@ LifeAnchor helps people living with early-stage dementia or other memory difficu
 
 ## Everyday assistance
 
-- **Welcome and practice.** Try an example question, a sharing choice, and a routine before setting up a phone profile. You can skip or replay the walkthrough without changing your saved records.
-- **Home and Remember.** Ask “Maya who?” or “Glasses where?” by voice or typing. Use **Listen** to hear a response. When a name or spelling is unclear, choose the intended record.
-- **Quick and detailed memories.** Speak or type a short memory, review it, and then save. The detailed editor keeps categories, alternative names and optional expiry. Object answers identify the last recorded location. Explicit updates keep the previous location in history.
-- **My day and Guide.** Ask “What do I need to do today?” for appointments, reminders and completed activities. Guide uses labeled icons for routine steps and can play a saved familiar-voice recording.
-- **Family space on this phone.** Use a PIN or password to manage records, review dictated activities, and set routine reminders. A helper can explicitly allow supported Android device unlock.
+- **Welcome and practice.** Choose your answer language and regional preferences, try the interactive tutorial, then add a name if you like. You can skip or replay the tutorial without changing saved records.
+- **Home and Remember.** Ask “Maya who?” or “Glasses where?” by voice or typing and choose **Listen** to hear the response. **Save a memory** on Home opens Quick memory. Remember offers both **Quick memory** and **Add a memory**, including categories, alternative names and optional expiry in the detailed editor. You can update your own records by speaking or typing. Location updates keep the previous location in history.
+- **My day and Guide.** From My day, choose **Record an activity** to add a completed activity or appointment. Use **Create routine** in Guide to write steps, optionally record them in a familiar voice, and set a daily reminder.
+- **Family space on this phone.** An optional PIN or password protects caregiver-authored records and shared requests. Personal records show “Recorded by you” or “Saved by you.” Caregiver records show the helper’s name.
 - **Regional preferences.** Choose a date format, time zone, and 12- or 24-hour clock. Connected Family sharing uses the India household date.
-- **Offline access.** In LifeAnchor testing build, a phone profile works without an account or internet connection. Installed offline speech models and voices determine which spoken features are available.
+- **Offline access.** The phone profile supports everyday assistance without an account, a family passcode, or internet access. Installed offline speech models and voices determine which spoken features are available.
 
 ### RC 4 preview images
 
 <p>
   <a href="site/screenshots/rc4-welcome.webp"><img src="site/screenshots/rc4-welcome.webp" width="138" alt="LifeAnchor welcome and first-run setup"></a>
-  <a href="site/screenshots/rc4-quick-memory.webp"><img src="site/screenshots/rc4-quick-memory.webp" width="138" alt="Quick memory entry showing two editable prompts"></a>
-  <a href="site/screenshots/rc4-update-location.webp"><img src="site/screenshots/rc4-update-location.webp" width="138" alt="Review the previous and proposed object locations before saving"></a>
-  <a href="site/screenshots/rc4-guide.webp"><img src="site/screenshots/rc4-guide.webp" width="138" alt="Guide step with labeled icons for repeat, next, and pause"></a>
-  <a href="site/screenshots/rc4-region.webp"><img src="site/screenshots/rc4-region.webp" width="138" alt="Date and clock format choices in Region and time"></a>
+  <a href="site/screenshots/rc4-answer-language.webp"><img src="site/screenshots/rc4-answer-language.webp" width="138" alt="Choose English or Hindi and open Region and time settings"></a>
+  <a href="site/screenshots/rc4-tutorial.webp"><img src="site/screenshots/rc4-tutorial.webp" width="138" alt="The tutorial offers practice questions and routines, with a choice to skip"></a>
+  <a href="site/screenshots/rc4-optional-name.webp"><img src="site/screenshots/rc4-optional-name.webp" width="138" alt="Optional name screen after the tutorial, with an Open LifeAnchor button"></a>
 </p>
 <p>
+  <a href="site/screenshots/rc4-home.webp"><img src="site/screenshots/rc4-home.webp" width="138" alt="LifeAnchor Home with a Save a memory shortcut"></a>
+  <a href="site/screenshots/rc4-quick-memory.webp"><img src="site/screenshots/rc4-quick-memory.webp" width="138" alt="Quick memory entry showing two editable prompts"></a>
+  <a href="site/screenshots/rc4-remember.webp"><img src="site/screenshots/rc4-remember.webp" width="138" alt="Remember showing Quick memory and Add a memory above personal records"></a>
+  <a href="site/screenshots/rc4-update-location.webp"><img src="site/screenshots/rc4-update-location.webp" width="138" alt="Review the previous and proposed object locations before saving"></a>
+</p>
+<p>
+  <a href="site/screenshots/rc4-guide.webp"><img src="site/screenshots/rc4-guide.webp" width="138" alt="Guide step with labeled icons for repeat, next, and pause"></a>
+  <a href="site/screenshots/rc4-region.webp"><img src="site/screenshots/rc4-region.webp" width="138" alt="Date and clock format choices in Region and time"></a>
   <a href="site/screenshots/rc4-natural-query.webp"><img src="site/screenshots/rc4-natural-query.webp" width="138" alt="A typed Glasses where question returns the last recorded location"></a>
   <a href="site/screenshots/rc4-voice-memory-draft.webp"><img src="site/screenshots/rc4-voice-memory-draft.webp" width="138" alt="A reviewed fictional speech transcript and editable proposed memory"></a>
   <a href="site/screenshots/rc4-agenda.webp"><img src="site/screenshots/rc4-agenda.webp" width="138" alt="My day shows a fictional appointment at 4 PM"></a>
