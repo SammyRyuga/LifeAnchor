@@ -1,5 +1,15 @@
 # Life Anchor changelog
 
+## Unreleased · proposed 1.3.0
+
+- Choose your answer language and try the interactive tutorial before setting up a phone profile. Tutorial examples stay inside practice, and you can resume onboarding after closing the app.
+- Use Home, Remember, My day and Guide on this phone. Phone profiles and connected accounts each have their own local records.
+- Add a personal memory from Remember. Answers identify who recorded it and keep future or conflicting activity times uncertain.
+- Type when listening is unavailable, check a transcript when the speech service is unsure, and read the answer when spoken playback fails.
+- Keep Home and the other main destinations readable at larger text sizes. Reopen the tutorial directly from Home.
+- The local product site loads its release screenshots and moves keyboard focus into the page when Skip to content is activated.
+- An unlinked plan preview describes Life Anchor Free at ₹0 and the proposed Family Plus at ₹149/month.
+
 ## 1.2.5
 
 - Sign up with an email and password after the welcome walkthrough, or log in with an existing account. Family setup explains the **I use Life Anchor** and **I’m helping someone** roles.

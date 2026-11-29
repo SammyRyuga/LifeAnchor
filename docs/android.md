@@ -8,35 +8,44 @@ Use Java 17 and Android SDK Platform 36. From the repository, run:
 
 ```sh
 cd android
-./gradlew :app:assembleDebug :app:testDebugUnitTest
+./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
 ```
 
-To install a debug preview on a connected Android phone with USB debugging enabled:
+On Windows, set `JAVA_HOME` and `ANDROID_HOME` to your JDK 17 and Android SDK, then run the wrapper:
+
+```powershell
+cd android
+.\gradlew.bat :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
+```
+
+Use a fresh disposable emulator for debug installs and automation. A debug APK and the published APK typically use different signing certificates. Use an isolated emulator for each signer.
 
 ```sh
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb shell am start -n com.lifeanchor.app/.MainActivity
 ```
 
+Run `:app:connectedDebugAndroidTest` with a disposable emulator. The suite changes a synthetic local profile and expects the welcome screen at the start of the onboarding test.
+
 ## Try the app
 
-- The welcome walkthrough introduces memories, daily activities, and routines. **Sign up** and **Log in** appear on its last screen. A signed-in account can start a family for itself or join to support someone else.
-- **Start tutorial** opens a guided walkthrough of the actual screens for asking or replying. The tips sit above the normal controls, and **Next step** opens the next screen. Open **How to use Life Anchor** from **Profile** to revisit it.
+- Follow **Welcome → Answer language → Tutorial → Role → Phone profile → Home**. Back and app restart preserve your place. Home and Profile both open **How to use Life Anchor** again.
+- The tutorial provides a separate practice question, replay, uncertainty and consent choices, a short practice routine, and a Home button. Practice records never enter SQLite.
 - **Home** asks about everyday records. Try “Where are my glasses?”, “What’s on today?”, or “Help me get ready.” The day overview separates appointments from completed activities and reads a short preview from this phone’s records.
 - **Ask aloud** shows when to wait, speak, or pause. The meter follows the live input and uses a static indicator when Android animations are disabled. **Cancel listening** closes the panel.
-- **Remember** searches saved people, places, and objects by name or alternate name. Results include their source. **My day** shows completed events and upcoming appointments. **Guide** shows one step at a time and remembers where you paused. Use **Say a command** to repeat, advance, pause, or resume. The same actions are available as buttons.
+- **Remember** searches saved people, places, and objects by name or alternate name. Use **Add a memory** to save one yourself. Results include who recorded it. **My day** shows recorded activities and scheduled appointments. **Guide** shows one step at a time and remembers where you paused. Use **Say a command** on phones with offline recognition or use the routine buttons.
 - **Share question** creates a request with your consent. In **Family space**, your trusted person sets their name and a local passcode, reviews the question, and saves a reply. Ask again to see the name and timestamp.
 - **Family space** can also save memories, activities, and routines. Review drafts before saving. Optional routine recordings stay in the app’s private files.
 - For sharing between phones, choose **Profile → Family sharing**. The person asking questions can choose **Invite someone you trust** to show a QR code. The other person chooses **Scan a family invitation** in Life Anchor, signs in if needed, and chooses **Join family** after reviewing the prompt. They can also enter the text code. Each invitation works once, expires after 24 hours, and replaces the previous invitation.
 - **Profile** is where you choose a portrait, manage Family sharing, open the local family space, or change **Settings**. The invitation preview shows who invited you, their portrait, and when the invitation expires.
 - **Profile → Settings → Notifications** has separate switches for family alerts and routine reminders. Family alerts require a connected account and are checked periodically. In **Guide**, open a saved routine and choose **Set reminder time** for a daily reminder. Android can delay delivery.
-- **Settings → Voice input → Offline speech models** requests English or Hindi from Android on supported phones. If Android reports low confidence for a Home question, review the transcript before tapping **Ask**.
+- **Settings → Voice input → Offline speech models** requests English or Hindi from Android on supported phones. If Android reports low confidence or leaves confidence unknown, review the transcript before tapping **Ask**.
 
 The app runs on Android 8 and later. Voice input uses Android’s on-device speech service on Android 12 or later and checks installed speech models on Android 13 or later. On Android 14 or later, **Automatic** requests English and Hindi detection and switching when the service supports both languages. It uses the model the phone reports as available when only one is installed. Settings also offers manual English and Hindi. Spoken feedback uses an installed offline voice. [Android language switching](https://developer.android.com/reference/android/speech/RecognizerIntent#EXTRA_ENABLE_LANGUAGE_SWITCH)
 
-See [connected sharing setup](backend.md) to pair accounts. Memories, activities, and routines stay on the phone after sign-out and are available again after login.
+See [connected sharing setup](backend.md) to pair accounts. The app holds the signed-in account’s local records on the phone and opens them again when the same account returns. A phone-only profile keeps its own records. An expired session can keep the account’s existing local records available when the app still knows the account identity.
 
-## Verified locally
+## Evidence from the published v1.2.5 release
 
 Ten Android unit tests passed, including installed-model selection, English/Hindi response routing, QR generation and decoding, rejection of unrelated QR payloads, and normalization of pasted invitation codes.
 

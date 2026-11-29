@@ -4,9 +4,15 @@ The connected Android flow shares everyday questions and replies between two acc
 
 ## Connect Android
 
-In the Android source, new users reach **Sign up** or **Log in** on the last welcome screen. **Sign up** stores the account in Supabase Auth and opens a session with the email and password entered. After an upgrade, people who previously used a phone-only profile also need to create an account or log in. Their existing records stay on the phone.
+Android offers **Sign up** and **Log in** through Family sharing. A phone profile can reach Home, Remember, My day, Guide and Family space offline. Connected accounts select a separate local SQLite database, preferences, recordings and reminder settings. Sign-out returns to the phone profile. An expired session keeps its own local space if the installation has a stable account identity.
 
-The app requests sign-up only when the project allows email registration and immediate log-in. In Authentication settings, this corresponds to email sign-up enabled and **Confirm email** off. This mode does not verify that the person owns the email address. [Supabase password auth](https://supabase.com/docs/guides/auth/passwords)
+The published release uses immediate registration with **Confirm email** off. This setting allows an account without proof that the registrant can receive email at the address. The stabilization branch supports the **Confirm email** flow. Android asks the person to follow the confirmation link and return to log in when Supabase creates the account without a session. [Supabase password auth](https://supabase.com/docs/guides/auth/passwords)
+
+To change the hosted setting, first verify delivery, expiry, resend behavior, and sign-in in an isolated project using synthetic accounts. Configure **Authentication → URL Configuration → Site URL** with a trusted HTTPS landing page, review the confirmation template, and verify the project’s approved mail transport. After owner approval, enable **Confirm email** under the Email provider and repeat the two-account invitation smoke test. Treat previously auto-confirmed accounts as having unverified email ownership until there is a separate remediation plan. [Supabase custom SMTP](https://supabase.com/docs/guides/auth/auth-smtp)
+
+The isolated Auth service passed password recovery through Mailpit, including a generic response for unknown addresses, single-use link redemption and login with the replacement password. The Android sign-in screen has no recovery entry point. Add the reset request and authenticated password-change flow with an owner-approved HTTPS redirect and mail template before exposing recovery to users. [Supabase password recovery](https://supabase.com/docs/guides/auth/passwords#resetting-a-password)
+
+Version 1.2.5 used one local database across sign-ins and stored no ownership link. The upgraded app keeps those files in place in the phone profile. A connected account opens its own local space. Sign out from Family sharing to return to the phone profile and find earlier records. Test this path with the original signing identity before release.
 
 The Android review screen shows **Invited by** after checking the invitation for the signed-in recipient. The preview returns the sender’s display name, selected profile portrait, and expiry. Profile portraits are built into the app. The account stores a preset identifier for display, and role checks use household membership. The invitation is consumed when the recipient chooses **Join family**.
 

@@ -55,17 +55,17 @@ The Kotlin app runs on Android 8 and later and starts with empty records. It inc
 
 *Screens from the Android listening flow, notification settings, and routine reminders.*
 
-- **Get started.** Finish the welcome walkthrough, then choose **Sign up** or **Log in**. Your account opens access to memories, daily activities, and routines on that phone.
+- **Get started from this branch.** Choose an answer language, practice with a short tutorial, and create a profile on this phone. Open **How to use Life Anchor** from Home to practice again.
 - **Use your voice.** Ask **“What’s on today?”** for a short update from your saved records. In **Guide**, say “repeat”, “next”, “pause”, or “resume”. The app offers to retry or type if your question is missed.
 - **Share across phones.** In **Profile → Family sharing**, start a family and send an invitation. The trusted person scans the QR or enters the code, checks the inviter’s portrait and name, and chooses **Join family**. Each invitation works once and expires after 24 hours.
 
-The connected service carries the everyday questions you choose to share and their replies. Routine, memory, and activity records stay on the phone.
+The connected service carries the everyday questions you choose to share and their replies. Routine, memory, and activity records stay on the phone. A connected account opens its own space. To return to the phone profile, sign out from Family sharing.
 
 [Android build and installation](docs/android.md) · [Connected account setup](docs/backend.md) · [Release notes](https://github.com/SammyRyuga/LifeAnchor/releases/tag/v1.2.5)
 
 ## Repeat the clean-start browser test
 
-The automated test uses a separate Compose project and volume. Stop the regular app first if it is occupying port 3000. The test uses macOS-generated audio and requires Node 22 and Chrome on the Mac.
+The automated test uses a separate Compose project and volume. Stop the regular app first if it is occupying port 3000. Use Node.js 22 or 24 and Chrome. The web container generates synthetic test WAVs with eSpeak NG and FFmpeg on Windows, macOS and Linux.
 
 ```sh
 docker compose -p lifeanchor-check up --build -d
@@ -74,13 +74,15 @@ node --test test/lunch.test.mjs
 npm --prefix test test
 ```
 
-The test fills its disposable lunch record. Remove the test project after the run to free the port and start with an empty test volume next time.
+The test fills its disposable lunch record. Stop the test project to free the port. Use a new project name for another empty volume.
 
 ```sh
-docker compose -p lifeanchor-check down -v
+docker compose -p lifeanchor-check down
 ```
 
-## Local verification
+After starting another fresh local Compose project, run `npm --prefix test run test:unconfirmed` to verify an attributed reply with an uncertain outcome. See the [stabilization QA report](docs/QA_REPORT.md) for current results.
+
+## Evidence from the published v1.2.5 release
 
 - **Browser demo.** A clean-volume Compose run verified startup, transcription from synthetic English microphone input, consent, attribution, playback completion, and persistence.
 - **Android QR scan.** A physical Samsung scanned a non-redeemable test QR from a Mac and showed the invitation and sign-in prompt.
