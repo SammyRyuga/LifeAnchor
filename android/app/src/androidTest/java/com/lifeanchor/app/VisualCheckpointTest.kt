@@ -204,11 +204,20 @@ class VisualCheckpointTest {
                     Thread.sleep(120)
                 }
                 assertTrue("Expected the on-screen keyboard in the question dialog", keyboardVisible)
+                Thread.sleep(350)
                 capture("33-typed-question-with-keyboard")
-                device.findObject(UiSelector().className("android.widget.EditText")).setText("What’s on today?")
+                val field = device.findObject(UiSelector().className("android.widget.EditText"))
+                assertTrue(field.setText("What’s on today?"))
+                assertTrue("The typed question should be visible in the form", field.text == "What’s on today?")
                 tap("Ask")
-                assertTrue("Expected the result after submitting with the keyboard open",
-                    device.findObject(UiSelector().textContains("saved for today")).waitForExists(5_000))
+                assertTrue("Expected the question dialog to close after Ask",
+                    device.findObject(UiSelector().text("Type your question")).waitUntilGone(5_000))
+                val answer = device.findObject(UiSelector().textContains("saved for today"))
+                if (!answer.waitForExists(1_000)) {
+                    UiScrollable(UiSelector().className("android.widget.ScrollView").scrollable(true)).scrollIntoView(answer)
+                }
+                assertTrue("Expected the result after submitting with the keyboard open", answer.waitForExists(5_000))
+                capture("35-answer-after-keyboard")
             }
         } finally {
             if (previous == "null") device.executeShellCommand("settings delete secure $setting")
