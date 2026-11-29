@@ -55,7 +55,8 @@ Baseline QR and connected inbox captures use the original baseline Android build
 The gallery contains 16 baseline images and 64 QA images. QA variants cover light and dark at 394 dp and default text, dark at 320 dp and 200% text, and light at 480 dp and 150% text. Chrome decoded all linked captures and verified their widths.
 
 - 39 Android JVM tests and four Node tests passed. Android QA lint reported zero errors and 94 warnings.
-- Android 16 instrumentation passed core onboarding and tutorial behavior, invitation intent through recreation, personal records, theme changes, account entry, Plans, local share consent, the calendar and time picker, and the keyboard at 320 dp and 200% text. The two opt-in legacy-install fixtures were skipped.
+- Android 16 instrumentation passed onboarding, tutorial replay, invitation intent through recreation, personal records, theme changes, account entry, Plans, local share consent, calendar and time selection, microphone cancellation, and routine recording controls. The keyboard passed at 320 dp and 200% text. The two opt-in legacy-install fixtures were skipped.
+- The final Home layout matrix passed 20 portrait width and font-scale combinations and landscape at 150% text. In wide landscape layouts, Ask sits beside the question field so it retains its full touch target.
 - The existing database suite and family recovery rollback passed in disposable PostgreSQL. Production was outside the test environment.
 
 Emulator checks are separate from physical testing. The new build still needs TalkBack, live recognition and transcript review, physical QR scanning and shared questions, keyboard and dialog checks on the owner’s phones, and an in-place update over the previous QA APK.
