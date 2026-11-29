@@ -2,13 +2,13 @@
 
 ## RC 4 candidate
 
-- Revision 5 (version code 13008) is installed in place on the OnePlus review phone. The owner confirmed that “Next” advances directly, “Next or pause” leaves progress alone, and the delivered reminder opens the correct routine. Reminder change, pause, resume and removal also passed. The development branch is ready for owner review. [Physical QA](PHYSICAL_QA_RC4.md)
-- Development branch `feature/rc4-natural-assistance` starts from `3e669f8781955101135f3a0a2f2780a05e0de279`. RC 4 is for local review. The deployed site and stable release still serve RC 3 and v1.2.5 respectively.
+- Revision 5 (version code 13008) is installed in place on the OnePlus review phone. The owner confirmed that “Next” advances directly, “Next or pause” leaves progress alone, and the delivered reminder opens the correct routine. Reminder change, pause, resume and removal also passed. The owner approved consolidating revision 5 into `main`. [Physical QA](PHYSICAL_QA_RC4.md)
+- The approved development work starts from `3e669f8781955101135f3a0a2f2780a05e0de279`. Public downloads are v1.2.5 (stable) and RC 3 (pre-release). Two-phone Family sharing will be tested before public release.
 - Onboarding now goes from language and region through the tutorial to an optional name. Earlier phone profiles keep their setup and data.
 - Home and Remember save personal memories, My day records activities and appointments, and Guide creates, records, plays and schedules routines without a passcode or account. Protected Family space manages caregiver-authored records and shared requests.
-- Android interprets more everyday questions, offers editable memory and activity drafts, keeps location history, and provides on-demand speech. Guide has labeled icons and voice-command confirmation.
+- Android interprets more everyday questions, offers editable memory and activity drafts, keeps location history, and provides on-demand speech. Guide has labeled icons and applies exact voice commands with no competing match directly.
 - Region and clock preferences affect local display and event entry. Existing events retain their original India-time interpretation. Connected sharing keeps the established household date. The helper editing area still accepts existing PINs and supports password changes and optional Android device unlock.
-- QA revision 13005 passed phone-only assistance, both legacy profile fixtures, Family space protection, an in-place update from revision 13004, and the clean-volume Chrome suite. The owner’s physical speech, TalkBack and reminder-delivery review remains open.
+- QA revision 13005 passed phone-only assistance, both legacy profile fixtures, Family space protection, an in-place update from revision 13004, and the clean-volume Chrome suite. Broader physical speech, TalkBack, and reminder delivery after reboot remain open.
 - See [QA evidence](QA_REPORT.md) and the [RC 4 device procedure](RELEASE_READINESS.md#physical-rc-4-review).
 
 ## Completed in RC 3

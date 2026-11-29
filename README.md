@@ -22,6 +22,18 @@ docker compose up --build
 
 Open [Ask](http://localhost:3000/demo) and [Reply](http://localhost:3000/reply) in Chrome. Ask “Did I have lunch today?”, choose **Share question**, then save a reply in the other view with a name and a time that has passed. Ask again to see the reply, who provided it, and when. The first build downloads an English speech model. Typing works if the speech service is still starting. The demo uses fictional data in its own local volume and needs no account, environment variables, or API key. Stop both services with `docker compose stop`.
 
+### Environment variables
+
+The Docker demo needs **no environment variables, `.env` file, or Supabase credentials**. Set the following only for the relevant development workflow.
+
+| Workflow | Variables | Requirement |
+| --- | --- | --- |
+| Android toolchain | `JAVA_HOME`, `ANDROID_HOME` | Set these if Gradle cannot find JDK 17 or Android SDK Platform 36. Java can come from `PATH`, and the SDK path can come from `android/local.properties`. |
+| Connected Android QA | `LIFEANCHOR_SUPABASE_URL`, `LIFEANCHOR_SUPABASE_PUBLISHABLE_KEY` | Required together for the connected QA build. Use the approved project URL and client publishable key. The phone-only debug build and QA builds with `-PlifeAnchorOfflineQa=true` can leave both unset. |
+| Android development options | `LIFEANCHOR_INTERNAL_BACKEND`, `LIFEANCHOR_RECOVERY_CODES` | Optional and off by default. Set the first to `true` for isolated debug backend testing. Enable the second only after the hosted email recovery flow has been approved and verified. |
+| Custom browser service | `DATA_DIR`, `SPEECH_URL` | Optional web process overrides. The checked-in Compose setup uses `/data` and `http://speech:8080`. |
+| Browser regression tests | `LIFEANCHOR_TEST_PROJECT`, `LIFEANCHOR_TEST_ORIGIN`, `LIFEANCHOR_TEST_OVERRIDE`, `LIFEANCHOR_TEST_EVIDENCE` | Optional test-runner settings for the Compose project, browser URL, override file, and evidence directory. |
+
 ## Everyday use
 
 | When you want to… | In LifeAnchor |
@@ -29,7 +41,7 @@ Open [Ask](http://localhost:3000/demo) and [Reply](http://localhost:3000/reply) 
 | Find your glasses or check who Maya is | Ask aloud or type a familiar phrase, such as “Glasses where?” or “Maya who?” |
 | Remember where you left something | Open **Save a memory** on Home, speak or type the detail, and review it before saving. Remember also offers a detailed editor and previous locations. |
 | Check lunch or an appointment | Open **My day** or ask “What do I need to do today?” You can record activities and appointments directly from My day. |
-| Follow a familiar routine | Create steps in **Guide**, optionally record them in a familiar voice, and choose a daily reminder. Say a clear command or use the pictured controls. Pause and return to the saved step. |
+| Follow a familiar routine | Create steps in **Guide**, optionally record them in a familiar voice, and choose a daily reminder. Tap **Say a command** and say “Next” to advance directly when the command is clear. Uncertain matches can ask for confirmation. The pictured controls are always available. |
 | Ask someone for help | Explicitly share an unanswered question and look for their attributed reply. |
 
 Set up your answer language, regional preferences, and optional name. Try the tutorial or skip it and start using the app. English and Hindi speech availability depends on the Android device and its installed offline models and voices.
@@ -83,7 +95,7 @@ Personal memories, activities, routines, and their audio stay in private applica
 | --- | --- |
 | Stable · v1.2.5 | [APK](https://github.com/SammyRyuga/LifeAnchor/releases/download/v1.2.5/LifeAnchor-1.2.5.apk) · [Release notes and checksum](https://github.com/SammyRyuga/LifeAnchor/releases/tag/v1.2.5) |
 | Public testing · v1.3.0 RC 3 | [QA APK](https://github.com/SammyRyuga/LifeAnchor/releases/download/v1.3.0-rc.3/LifeAnchor-1.3.0-rc.3-qa.apk) · [Testing notes and checksum](https://github.com/SammyRyuga/LifeAnchor/releases/tag/v1.3.0-rc.3) |
-| Development · v1.3.0 RC 4 | Local owner review candidate using the separate QA app. [Changelog](CHANGELOG.md) |
+| Development · v1.3.0 RC 4 revision 5 | Owner-approved consolidation candidate using the separate QA app. [Changelog](CHANGELOG.md) |
 
 For the public testing build, use fictional records. The QA package installs separately from the stable app. [Public product website](https://life-anchor.onrender.com/)
 
@@ -92,12 +104,14 @@ For the public testing build, use fictional records. The QA package installs sep
 - **Android** takes JDK 17 and Android SDK Platform 36. From `android/`, run `./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug`. Use `gradlew.bat` on Windows. Connected QA builds require the project's approved publishable client settings. [Build and install](docs/android.md)
 - **Browser and database** checks cover the local demo with synthetic audio and household access rules against disposable PostgreSQL. [Commands and observed results](docs/QA_REPORT.md)
 - **Device testing** records emulator results separately from owner-confirmed speech and playback on the OnePlus. [Physical QA](docs/PHYSICAL_QA_RC4.md) · [Accessibility audit](docs/ACCESSIBILITY_AUDIT.md)
-- **Known limitations.** Android 12 or later and compatible installed models are required for on-device recognition. Automatic language switching and interim transcripts vary by device. Saved text keeps its original language. Android can delay reminders. The paired two-phone workflow still needs a dedicated physical run. [Release checklist](docs/RELEASE_READINESS.md)
+- **Known limitations.** Android 12 or later and compatible installed models are required for on-device recognition. Automatic language switching and interim transcripts vary by device. Saved text keeps its original language. Android can delay reminders. Physical TalkBack and broader Hindi and Automatic speech checks are pending. Two-phone Family sharing will be tested separately before public release. [Release checklist](docs/RELEASE_READINESS.md)
 
 ## Plans and submission
 
 **LifeAnchor Free** includes essential local help, reminders, and basic family sharing. **Family Plus** is proposed at ₹149/month for additional caregivers, optional backup, and broader family tools. Purchases are unavailable. [Plans](https://life-anchor.onrender.com/plans.html)
 
-Team Honey Potato built LifeAnchor for India Runs on Voice, a Scaler × Wispr Flow hackathon. The Android app uses the device’s speech service, and the browser demo uses whisper.cpp. The team’s Wispr Flow development evidence is pending. [Organizer dashboard](https://hackos.scaler.com/wispr/dashboard.html)
+**Honey Potato — Samanyu Pattanayak and Ryan Fernandes.**
+
+The team built LifeAnchor for India Runs on Voice, a Scaler × Wispr Flow hackathon. The Android app uses the device’s speech service, and the browser demo uses whisper.cpp. The team’s Wispr Flow development evidence is pending. [Organizer dashboard](https://hackos.scaler.com/wispr/dashboard.html)
 
 [MIT License](LICENSE)
