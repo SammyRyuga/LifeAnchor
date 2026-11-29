@@ -174,7 +174,7 @@ class VoiceController(private val activity: MainActivity) {
                     override fun onPartialResults(partialResults: Bundle?) = Unit
                     override fun onEvent(eventType: Int, params: Bundle?) = Unit
                     override fun onLanguageDetection(results: Bundle) {
-                        if (!automatic || recognizer !== engine) return
+                        if (Build.VERSION.SDK_INT < 34 || !automatic || recognizer !== engine) return
                         if (results.getInt(SpeechRecognizer.LANGUAGE_DETECTION_CONFIDENCE_LEVEL) >=
                             SpeechRecognizer.LANGUAGE_DETECTION_CONFIDENCE_LEVEL_CONFIDENT) {
                             detectedTag = results.getString(SpeechRecognizer.DETECTED_LANGUAGE)

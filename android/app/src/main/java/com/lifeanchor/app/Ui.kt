@@ -15,12 +15,15 @@ import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.RippleDrawable
 import android.graphics.drawable.StateListDrawable
 import android.os.Build
+import android.text.Editable
 import android.text.InputType
+import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.Switch
@@ -42,6 +45,21 @@ enum class Tone { MIC, KEYBOARD, PRIMARY, SECONDARY, TEXT, LAVENDER, BLUE }
 
 fun Context.dp(value: Int): Int = (value * resources.displayMetrics.density + .5f).toInt()
 
+internal const val SCREEN_WIDTH_DP = 600
+internal const val SETUP_WIDTH_DP = 488
+
+internal fun Context.contentColumn(child: View, widthDp: Int = SCREEN_WIDTH_DP, balance: Boolean = false): FrameLayout =
+    object : FrameLayout(this) {
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+            val available = MeasureSpec.getSize(widthMeasureSpec) - paddingLeft - paddingRight
+            child.layoutParams.width = available.coerceIn(0, context.dp(widthDp))
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+        }
+    }.apply {
+        val alignment = Gravity.CENTER_HORIZONTAL or (if (balance) Gravity.CENTER_VERTICAL else Gravity.TOP)
+        addView(child, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, alignment))
+    }
+
 fun Context.surface(fill: Int, border: Int = Palette.ink, thickness: Int = 2): GradientDrawable =
     GradientDrawable().apply {
         setColor(fill)
@@ -49,13 +67,22 @@ fun Context.surface(fill: Int, border: Int = Palette.ink, thickness: Int = 2): G
         setStroke(dp(thickness), border)
     }
 
-private fun Context.stampedSurface(fill: Int, offset: Int): Drawable = LayerDrawable(arrayOf(
-    surface(Palette.ink),
-    surface(fill),
+private fun Context.stampedSurface(fill: Int, offset: Int, border: Int = Palette.ink): Drawable = LayerDrawable(arrayOf(
+    surface(border),
+    surface(fill, border),
 )).apply {
     val depth = dp(offset)
     setLayerInset(0, depth, depth, 0, 0)
     setLayerInset(1, 0, 0, depth, depth)
+}
+
+internal fun Context.controlBackground(fill: Int, offset: Int = 0, border: Int = 1): Drawable {
+    val states = StateListDrawable().apply {
+        addState(intArrayOf(-android.R.attr.state_enabled), surface(Palette.paper, Palette.quiet, border))
+        addState(intArrayOf(android.R.attr.state_focused), surface(fill, Palette.focus, 3))
+        addState(intArrayOf(), if (offset == 0) surface(fill, thickness = border) else stampedSurface(fill, offset))
+    }
+    return RippleDrawable(ColorStateList.valueOf(0x261859A5), states, surface(Color.WHITE, thickness = 0))
 }
 
 class PaperTexture(private val context: Context) : Drawable() {
@@ -185,13 +212,21 @@ private fun LinearLayout.typeLine(text: String, size: Float, bold: Boolean = fal
         addView(this, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
     }
 
-fun LinearLayout.heading(text: String): TextView = typeLine(text, if ((tag as? String) == "card") 23f else 33f, true)
+fun LinearLayout.heading(text: String): TextView = typeLine(text, if (tag == "card") 22f else 30f, true)
     .apply { if (Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true }
 
 fun LinearLayout.eyebrow(text: String): TextView = typeLine(text, 15f, true, Palette.quiet)
 fun LinearLayout.copy(text: String): TextView = typeLine(text, 17f)
 fun LinearLayout.status(text: String = ""): TextView = typeLine(text, 15f, color = Palette.quiet).apply {
     accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+    visibility = if (text.isEmpty()) View.GONE else View.VISIBLE
+    addTextChangedListener(object : TextWatcher {
+        override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+        override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+            visibility = if (s.isNullOrEmpty()) View.GONE else View.VISIBLE
+        }
+        override fun afterTextChanged(s: Editable?) = Unit
+    })
 }
 
 fun LinearLayout.illustration(resource: Int, size: Int = 72) {
@@ -204,14 +239,42 @@ fun LinearLayout.illustration(resource: Int, size: Int = 72) {
 
 fun LinearLayout.illustratedHeading(text: String, resource: Int) {
     val configuration = resources.configuration
-    if (configuration.screenWidthDp < 340 || configuration.fontScale > 1.3f) {
-        heading(text)
-        return
-    }
     val row = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
     addView(row)
     row.heading(text).layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-    row.illustration(resource)
+    if (configuration.screenWidthDp >= 350 && configuration.fontScale <= 1.3f) row.illustration(resource, 52)
+}
+
+internal fun LinearLayout.setupHeading(title: String, description: String, image: Int? = null) {
+    if (image != null) {
+        illustration(image, 62)
+        gap(12)
+    }
+    heading(title)
+    gap(8)
+    copy(description)
+}
+
+internal fun LinearLayout.backAndSkip(onBack: () -> Unit, onSkip: (() -> Unit)? = null) {
+    if (onSkip == null) {
+        action("Back", Tone.TEXT, onBack)
+        return
+    }
+    val row = LinearLayout(context).apply {
+        orientation = if (resources.configuration.fontScale > 1.45f) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
+        isBaselineAligned = false
+    }
+    addView(row)
+    val back = row.action("Back", Tone.TEXT, onBack)
+    val skip = row.action("Skip tutorial", Tone.TEXT, onSkip)
+    if (row.orientation == LinearLayout.HORIZONTAL) {
+        listOf(back, skip).forEach { control ->
+            control.layoutParams = (control.layoutParams as LinearLayout.LayoutParams).apply {
+                width = 0
+                weight = 1f
+            }
+        }
+    }
 }
 
 fun LinearLayout.gap(dp: Int = 12) {
@@ -251,7 +314,7 @@ fun LinearLayout.toggle(label: String, active: Boolean, onChange: (Boolean) -> U
 fun LinearLayout.card(fill: Int = Palette.surface, block: LinearLayout.() -> Unit): LinearLayout = LinearLayout(context).apply {
     orientation = LinearLayout.VERTICAL
     tag = "card"
-    background = context.stampedSurface(fill, 3)
+    background = context.stampedSurface(fill, 2)
     setPadding(context.dp(15), context.dp(13), context.dp(15), context.dp(15))
     val params = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
     params.topMargin = context.dp(12)
@@ -271,19 +334,16 @@ fun LinearLayout.action(text: String, tone: Tone = Tone.SECONDARY, onClick: () -
     return Button(context).apply {
         this.text = text
         isAllCaps = false
-        textSize = if (tone == Tone.MIC) 22f else 16f
+        textSize = if (tone == Tone.MIC) 20f else 16f
         setTypeface(Typeface.create("sans-serif", Typeface.BOLD))
         setTextColor(Palette.ink)
         gravity = Gravity.CENTER
-        minHeight = context.dp(if (tone == Tone.MIC) 68 else 50)
+        minHeight = context.dp(if (tone == Tone.MIC) 60 else 48)
+        minWidth = context.dp(48)
         minimumHeight = minHeight
         stateListAnimator = null
-        background = RippleDrawable(
-            ColorStateList.valueOf(0x261859A5),
-            if (tone == Tone.TEXT) context.surface(fill, thickness = 0)
-            else context.stampedSurface(fill, if (tone == Tone.MIC || tone == Tone.KEYBOARD) 4 else 2),
-            null,
-        )
+        background = context.controlBackground(fill, offset = if (tone == Tone.PRIMARY || tone == Tone.MIC) 2 else 0,
+            border = if (tone == Tone.TEXT) 0 else 1)
         setPadding(context.dp(12), context.dp(7), context.dp(12), context.dp(7))
         if (tone == Tone.KEYBOARD) {
             setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_type_question, 0, 0, 0)

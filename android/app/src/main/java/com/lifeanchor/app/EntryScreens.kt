@@ -16,8 +16,10 @@ import android.widget.LinearLayout
 internal fun MainActivity.openWelcomeSetup() = navigate(Screen.WELCOME)
 
 internal fun MainActivity.renderWelcome() = with(content) {
-    illustratedHeading("Welcome to Life Anchor", R.drawable.illustration_notes)
-    copy("Find a saved memory, check your day, or follow a familiar routine.")
+    setupHeading("Welcome to Life Anchor",
+        "Find a saved memory, check your day, or follow a familiar routine. You can get started on this phone without an account.",
+        R.drawable.illustration_notes)
+    gap(12)
     action("Get started", Tone.PRIMARY) {
         store.setupStage = SetupStage.LANGUAGE
         resumeLocalSpace()
@@ -26,30 +28,32 @@ internal fun MainActivity.renderWelcome() = with(content) {
 }
 
 internal fun MainActivity.renderSetupLanguage() = with(content) {
-    heading("Choose your answer language")
-    copy("Choose the language for answers and spoken replies. You can change it in Settings.")
+    setupHeading("Choose your answer language",
+        "This sets the language for answers and spoken replies. You can change it in Settings.")
+    gap(12)
     options(listOf(Language.ENGLISH to "English", Language.HINDI to "हिन्दी"), store.language) {
         store.language = it
     }
+    gap(8)
     action("Next", Tone.PRIMARY) { startTutorial(Screen.LOCAL_ROLE) }
-    action("Back", Tone.TEXT, ::navigateBack)
+    backAndSkip(::navigateBack)
 }
 
 internal fun MainActivity.renderLocalRole() = with(content) {
-    heading("Who are you setting up Life Anchor for?")
+    setupHeading("Who is this for?", "Choose how you’ll use Life Anchor on this phone.")
+    gap(12)
     fun choose(role: ProfileRole) {
         store.profileRole = role
         store.setupStage = SetupStage.PROFILE
         resumeLocalSpace()
     }
-    action("I use Life Anchor", Tone.PRIMARY) { choose(ProfileRole.PERSONAL) }
+    action("For myself") { choose(ProfileRole.PERSONAL) }
     action("I’m helping someone") { choose(ProfileRole.HELPER) }
-    action("Back", Tone.TEXT, ::navigateBack)
+    backAndSkip(::navigateBack)
 }
 
 internal fun MainActivity.renderLocalProfile() = with(content) {
-    heading("Set up this phone")
-    copy("Your memories, day, and routines can stay on this phone.")
+    setupHeading("Set up this phone", "Your memories, day, and routines can stay on this phone.")
     val label = if (store.profileRole == ProfileRole.HELPER) "Name of the person you help (optional)" else "Your name (optional)"
     val name = field(label, initial = store.setupName)
     name.filters = arrayOf(InputFilter.LengthFilter(40))
@@ -61,10 +65,11 @@ internal fun MainActivity.renderLocalProfile() = with(content) {
         override fun afterTextChanged(text: Editable?) = Unit
     })
     action("Open Life Anchor", Tone.PRIMARY) {
+        getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(name.windowToken, 0)
         store.finishSetup(name.text.toString().trim())
         resumeLocalSpace()
     }
-    action("Back", Tone.TEXT, ::navigateBack)
+    backAndSkip(::navigateBack)
 }
 
 private data class AccountFields(
@@ -207,6 +212,10 @@ fun MainActivity.renderSignIn(fromWelcome: Boolean, fromInvitation: Boolean) {
                 if (connect.isEnabled) connect.performClick()
                 true
             } else false
+        }
+        if (BuildConfig.LIFE_ANCHOR_RECOVERY_CODES && BuildConfig.LIFE_ANCHOR_URL.isNotBlank() &&
+            BuildConfig.LIFE_ANCHOR_PUBLISHABLE_KEY.isNotBlank()) {
+            action("Forgot password?", Tone.TEXT) { openPasswordRecovery(email.text.toString().trim()) }
         }
     }
     host.action("Sign up", Tone.TEXT) {

@@ -209,6 +209,13 @@ class LifeStore internal constructor(
         get() = prefs.getInt("setup-practice", -1)
         set(value) { prefs.edit().putInt("setup-practice", value).apply() }
 
+    internal var setupPracticeActions: Set<PracticeAction>
+        get() {
+            val saved = prefs.getStringSet("setup-practice-actions", emptySet()).orEmpty()
+            return PracticeAction.entries.filterTo(mutableSetOf()) { it.name in saved }
+        }
+        set(value) { prefs.edit().putStringSet("setup-practice-actions", value.mapTo(mutableSetOf()) { it.name }).apply() }
+
     internal var profileRole: ProfileRole
         get() = ProfileRole.valueOf(prefs.getString("profile-role", null) ?: ProfileRole.PERSONAL.name)
         set(value) { prefs.edit().putString("profile-role", value.name).apply() }
@@ -218,7 +225,8 @@ class LifeStore internal constructor(
         set(value) { prefs.edit().putString("setup-name", value).apply() }
 
     internal fun finishSetup(name: String? = null) {
-        val edit = prefs.edit().putString("setup-stage", SetupStage.COMPLETE.name).remove("setup-practice").remove("setup-name")
+        val edit = prefs.edit().putString("setup-stage", SetupStage.COMPLETE.name)
+            .remove("setup-practice").remove("setup-practice-actions").remove("setup-name")
         if (!name.isNullOrBlank()) edit.putString("profile-name", name)
         edit.apply()
     }

@@ -44,25 +44,33 @@ class StabilizationTest {
             tap("Start tutorial")
             tap("Where are the example glasses?")
             verify("From the example memory")
-            capture("practice-answer")
-            tap("Next")
-            verify("When a record is missing")
             scenario.recreate()
-            verify("When a record is missing")
+            verify("From the example memory")
+            tap("Listen again")
+            verify("The glasses are on the table.")
+            capture("practice-answer")
+            tap("Next practice")
+            verify("When there’s no saved answer")
+            scenario.recreate()
+            verify("When there’s no saved answer")
             tap("Keep this private")
             verify("The example question stayed private.")
             capture("practice-private")
         }
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            verify("When a record is missing")
-            tap("Next")
+            verify("When there’s no saved answer")
+            verify("The example question stayed private.")
+            tap("Next practice")
             tap("Next routine step")
             verify("Step 2 of 2. Put on your shoes.")
-            tap("Next")
+            scenario.recreate()
+            verify("Step 2 of 2. Put on your shoes.")
+            tap("Next practice")
+            tap("Try Home")
             tap("Finish tutorial")
-            tap("I use Life Anchor")
+            tap("For myself")
             tap("Open Life Anchor")
-            verify("What’s on your mind?")
+            verify("Ask a question")
             capture("home")
             tap("Type instead")
             verify("Type your question")
@@ -88,11 +96,13 @@ class StabilizationTest {
             }
             device.waitForIdle()
             tap("Save memory")
+            assertTrue("Expected to return to Remember after saving",
+                device.findObject(UiSelector().text("Add a memory").clickable(true)).waitForExists(5_000))
+            scenario.onActivity { assertTrue(it.store.memories().single().recordedByYou) }
             verify("On the hall shelf")
             verify("Recorded by you")
             capture("personal-memory")
             scenario.onActivity {
-                assertTrue(it.store.memories().single().recordedByYou)
                 val request = it.store.ask(LUNCH_KEY, "Did I have lunch today?", it.today())
                 it.store.saveQuestion(request.copy(
                     replyAt = System.currentTimeMillis(), author = "Test trusted person", unconfirmed = true,
@@ -144,8 +154,9 @@ class StabilizationTest {
 
     private fun verify(text: String) {
         val item = find(text)
-        if (!item.exists()) {
-            UiScrollable(UiSelector().scrollable(true)).scrollIntoView(item)
+        if (!item.waitForExists(500)) {
+            val scroll = UiScrollable(UiSelector().className("android.widget.ScrollView").scrollable(true))
+            if (scroll.exists()) scroll.scrollIntoView(item)
         }
         assertTrue("Expected to see $text", item.waitForExists(5_000))
     }

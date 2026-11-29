@@ -1,5 +1,14 @@
 # Life Anchor changelog
 
+## 1.3.0 RC 2 · Android layout and accessibility
+
+- Short setup screens share a compact header, readable content width, and a vertically balanced layout. Larger text can scroll through the same controls.
+- Answer language uses full-width choices with a clear selection. It controls answers and spoken replies.
+- Practice keeps revealed answers and progress when you return. The sample routine and tutorial have distinct advance actions. Sharing practice offers equally styled choices and sends nothing.
+- Home groups speaking and typing. Suggested questions stack at narrow widths and at larger text sizes. The local inbox describes which questions appear there.
+- Compact date pickers have larger day targets. The invitation scanner adjusts its preview for shorter screens. Phone records stay outside Android cloud backup and device transfer.
+- An optional email-code password reset is available in owner-configured builds after the recovery mail template has been approved and verified. Public QA builds leave recovery disabled.
+
 ## 1.3.0 RC 1 · testing checkpoint
 
 - The separate **Life Anchor QA** app can coexist with the stable installation and uses its own records. The testing APK uses a debug certificate.

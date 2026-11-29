@@ -6,10 +6,8 @@ import android.app.Activity
 import android.app.Dialog
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
-import android.graphics.drawable.RippleDrawable
 import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
@@ -85,7 +83,9 @@ class MainActivity : Activity() {
         val restored = state?.getString("screen")?.let { Screen.valueOf(it) }
         pendingFamilyInvitation = state?.getString("pending-family-invitation")
         state?.getString("tutorial-destination")?.let {
-            tutorial = TutorialSession(Screen.valueOf(it), state.getInt("tutorial-step", -1))
+            val savedActions = state.getStringArrayList("tutorial-actions").orEmpty()
+            tutorial = TutorialSession(Screen.valueOf(it), state.getInt("tutorial-step", -1),
+                PracticeAction.entries.filterTo(mutableSetOf()) { action -> action.name in savedActions })
         }
         if (restored != null && (restored != Screen.TUTORIAL || tutorial != null)) {
             navigate(restored, state.getString("screenId"))
@@ -129,6 +129,7 @@ class MainActivity : Activity() {
         tutorial?.let {
             outState.putString("tutorial-destination", it.destination.name)
             outState.putInt("tutorial-step", it.step)
+            outState.putStringArrayList("tutorial-actions", it.actions.mapTo(ArrayList()) { action -> action.name })
         }
         super.onSaveInstanceState(outState)
     }
@@ -144,7 +145,7 @@ class MainActivity : Activity() {
                 SetupStage.WELCOME -> navigate(Screen.WELCOME)
                 SetupStage.LANGUAGE -> navigate(Screen.LANGUAGE)
                 SetupStage.TUTORIAL -> {
-                    tutorial = TutorialSession(Screen.LOCAL_ROLE, store.setupPractice)
+                    tutorial = TutorialSession(Screen.LOCAL_ROLE, store.setupPractice, store.setupPracticeActions)
                     navigate(Screen.TUTORIAL)
                 }
                 SetupStage.ROLE -> navigate(Screen.LOCAL_ROLE)
@@ -158,6 +159,7 @@ class MainActivity : Activity() {
         tutorial = TutorialSession(destination, -1)
         if (destination == Screen.LOCAL_ROLE) {
             store.setupPractice = -1
+            store.setupPracticeActions = emptySet()
             store.setupStage = SetupStage.TUTORIAL
         }
         navigate(Screen.TUTORIAL)
@@ -183,6 +185,17 @@ class MainActivity : Activity() {
         tutorial = null
         if (completed.destination == Screen.LOCAL_ROLE) store.setupStage = SetupStage.ROLE
         navigate(completed.destination)
+    }
+
+    internal fun markPractice(action: PracticeAction) {
+        val session = tutorial ?: return
+        val actions = when (action) {
+            PracticeAction.ASK -> session.actions - PracticeAction.PRIVATE + action
+            PracticeAction.PRIVATE -> session.actions - PracticeAction.ASK + action
+            else -> session.actions + action
+        }
+        tutorial = session.copy(actions = actions)
+        if (session.destination == Screen.LOCAL_ROLE) store.setupPracticeActions = actions
     }
 
     fun showError(message: String) {
@@ -279,7 +292,7 @@ class MainActivity : Activity() {
             Screen.SETTINGS -> renderSettings()
             Screen.ABOUT -> renderAbout()
             Screen.HOUSEHOLD -> renderHouseholdSetup(CloudRole.entries.firstOrNull { it.name == id })
-            Screen.TUTORIAL -> renderTutorial(tutorial?.step ?: -1)
+            Screen.TUTORIAL -> tutorial?.let(::renderTutorial)
             Screen.PLANS_PREVIEW -> renderPlansPreview()
         }
         content.gap(12)
@@ -308,34 +321,27 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             isBaselineAligned = false
-            setBackgroundColor(Palette.paper)
-            setPadding(dp(16), dp(9), dp(16), dp(9))
+            setPadding(0, dp(3), 0, dp(3))
         }
         val brand = TextView(this).apply {
             text = "Life Anchor"
-            textSize = 17f
-            includeFontPadding = false
-            gravity = Gravity.CENTER
-            minHeight = dp(48)
+            textSize = 18f
+            gravity = Gravity.CENTER_VERTICAL or Gravity.START
             setTextColor(Palette.ink)
             setTypeface(Typeface.DEFAULT, Typeface.BOLD)
-            background = surface(Palette.mint)
-            setPadding(dp(12), dp(6), dp(12), dp(6))
+            minHeight = dp(48)
+            setPadding(0, dp(3), dp(8), dp(3))
         }
         val config = resources.configuration
         val compact = config.screenWidthDp < 350 || config.fontScale > 1.35f
         val showHome = current.isFamily || (current.isAccountEntry && currentId != "welcome" &&
             (store.setupStage == SetupStage.COMPLETE || cloud.localAccountSpace != null))
         val hasHeaderAction = showHome || (!current.isEntry && current != Screen.PROFILE)
-        header.addView(brand, LinearLayout.LayoutParams(if (compact && hasHeaderAction) 0 else WRAP_CONTENT, WRAP_CONTENT,
-            if (compact && hasHeaderAction) 1f else 0f))
-        header.addView(View(this), LinearLayout.LayoutParams(if (compact && hasHeaderAction) dp(8) else 0, 1,
-            if (compact && hasHeaderAction) 0f else 1f))
+        header.addView(brand, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
         if (hasHeaderAction) {
             val switch = Button(this).apply {
                 text = if (showHome) "Home" else "Profile"
-                textSize = 17f
-                includeFontPadding = false
+                textSize = 16f
                 isAllCaps = false
                 setTextColor(Palette.ink)
                 setTypeface(Typeface.DEFAULT, Typeface.BOLD)
@@ -349,21 +355,29 @@ class MainActivity : Activity() {
                 }
                 val horizontalPadding = dp(12)
                 setPadding(horizontalPadding, dp(6), horizontalPadding, dp(6))
-                background = RippleDrawable(ColorStateList.valueOf(0x261859A5), surface(Palette.surface), null)
+                background = controlBackground(Palette.paper, border = 0)
                 stateListAnimator = null
                 setOnClickListener { navigate(if (showHome) Screen.HOME else Screen.PROFILE) }
             }
             header.addView(switch, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
         }
-        root.addView(header)
-        root.addView(View(this).apply { setBackgroundColor(Palette.ink) }, LinearLayout.LayoutParams(MATCH_PARENT, dp(2)))
+        val gutter = dp(if (config.screenWidthDp < 350) 16 else 20)
+        val guided = current.isSetup || current == Screen.TUTORIAL
+        val width = if (guided) SETUP_WIDTH_DP else SCREEN_WIDTH_DP
+        root.addView(contentColumn(header, width).apply {
+            setBackgroundColor(Palette.paper)
+            setPadding(gutter, 0, gutter, 0)
+        }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        root.addView(View(this).apply { setBackgroundColor(Palette.quiet) }, LinearLayout.LayoutParams(MATCH_PARENT, dp(1)))
 
         val scroll = ScrollView(this).apply { isFillViewport = true }
         content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(18), dp(16), dp(12))
+            setPadding(0, dp(18), 0, dp(18))
         }
-        scroll.addView(content, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        scroll.addView(contentColumn(content, width, balance = guided).apply {
+            setPadding(gutter, 0, gutter, 0)
+        }, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         root.addView(scroll, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
         if (!current.isFamily && !current.isEntry) navigation = addNavigation(root)
         setContentView(root)
@@ -411,11 +425,10 @@ class MainActivity : Activity() {
                     minimumWidth = 0
                     minHeight = dp(if (largeLabels) 48 else 62)
                     setSingleLine(false)
-                    maxLines = 2
                     setPadding(dp(2), dp(5), dp(2), dp(5))
                     stateListAnimator = null
-                    background = RippleDrawable(ColorStateList.valueOf(0x261859A5),
-                        surface(if (isSelected) Palette.mint else Palette.paper, thickness = if (isSelected) 2 else 0), null)
+                    background = controlBackground(if (isSelected) Palette.mint else Palette.paper,
+                        border = if (isSelected) 2 else 0)
                     if (!largeLabels) {
                         val icon = NavigationIcon(target).apply { setBounds(0, 0, dp(24), dp(24)) }
                         setCompoundDrawables(null, icon, null, null)
@@ -425,7 +438,7 @@ class MainActivity : Activity() {
                 }
                 row.addView(button, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
             }
-            nav.addView(row)
+            nav.addView(contentColumn(row), LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         }
         root.addView(nav)
         return nav

@@ -2,11 +2,9 @@ package com.lifeanchor.app
 
 import android.animation.ValueAnimator
 import android.app.Dialog
-import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
-import android.graphics.drawable.RippleDrawable
 import android.os.Build
 import android.text.InputFilter
 import android.text.InputType
@@ -74,7 +72,7 @@ fun MainActivity.openPanel(
         setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
         addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
         setDimAmount(0.36f)
-        setLayout(dp((resources.configuration.screenWidthDp - 24).coerceIn(240, 540)), WRAP_CONTENT)
+        setLayout(dp((resources.configuration.screenWidthDp - 32).coerceIn(1, 540)), WRAP_CONTENT)
         setTitle(title)
     }
     if (reveal) {
@@ -107,10 +105,18 @@ fun MainActivity.chooseDate(initial: LocalDate, language: Language = Language.EN
     val locale = Locale.forLanguageTag(language.tag)
     val monthFormat = DateTimeFormatter.ofPattern("MMMM uuuu", locale)
     val dayFormat = DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale)
+    val compactDayFormat = DateTimeFormatter.ofPattern("EEE d", locale)
     val currentDay = today()
     val minMonth = YearMonth.of(1, 1)
     val maxMonth = YearMonth.of(9999, 12)
     var month = YearMonth.from(initial).coerceIn(minMonth, maxMonth)
+    val configuration = resources.configuration
+    val grid = configuration.screenWidthDp >= 400 && configuration.fontScale <= 1.3f
+    val columns = when {
+        grid -> 7
+        configuration.fontScale > 1.3f -> 1
+        else -> 2
+    }
 
     openPanel(if (hindi) "तारीख चुनें" else "Choose a date") { dialog ->
         fun select(day: LocalDate) {
@@ -130,40 +136,39 @@ fun MainActivity.chooseDate(initial: LocalDate, language: Language = Language.EN
             previous.isEnabled = month > minMonth
             next.isEnabled = month < maxMonth
             weeks.removeAllViews()
-            val offset = month.atDay(1).dayOfWeek.value - 1
+            val offset = if (grid) month.atDay(1).dayOfWeek.value - 1 else 0
             val dayCount = month.lengthOfMonth()
-            for (start in 0 until offset + dayCount step 7) {
+            for (start in 0 until offset + dayCount step columns) {
                 val week = LinearLayout(context)
                 weeks.addView(week)
-                for (column in 0 until 7) {
+                for (column in 0 until columns) {
                     val number = start + column + 1 - offset
                     val cell = if (number in 1..dayCount) {
                         val date = month.atDay(number)
                         val selected = date == initial
                         Button(context).apply {
-                            text = number.toString()
+                            text = if (grid) number.toString() else date.format(compactDayFormat)
                             textSize = 15f
+                            isAllCaps = false
                             minWidth = 0
                             minimumWidth = 0
                             minHeight = dp(48)
-                            setPadding(0, 0, 0, 0)
+                            setPadding(0, dp(4), 0, dp(4))
                             setTextColor(Palette.ink)
                             isSelected = selected
                             contentDescription = date.format(dayFormat)
                             if (selected || date == currentDay) setTypeface(typeface, Typeface.BOLD)
                             stateListAnimator = null
-                            background = RippleDrawable(
-                                ColorStateList.valueOf(0x331859A5),
-                                surface(
-                                    if (selected) Palette.mint else Palette.surface,
-                                    thickness = if (selected || date == currentDay) 2 else 0,
-                                ),
-                                surface(Color.WHITE, thickness = 0),
+                            background = controlBackground(
+                                if (selected) Palette.mint else Palette.surface,
+                                border = if (selected || date == currentDay) 2 else if (grid) 0 else 1,
                             )
                             setOnClickListener { select(date) }
                         }
                     } else View(context)
-                    week.addView(cell, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+                    week.addView(cell, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply {
+                        if (!grid) setMargins(dp(3), dp(3), dp(3), dp(3))
+                    })
                 }
             }
         }
@@ -183,21 +188,34 @@ fun MainActivity.chooseDate(initial: LocalDate, language: Language = Language.EN
         }
         previous.contentDescription = if (hindi) "पिछला महीना" else "Previous month"
         next.contentDescription = if (hindi) "अगला महीना" else "Next month"
-        val weekdays = LinearLayout(context)
-        for (day in DayOfWeek.entries) {
-            weekdays.addView(TextView(context).apply {
-                text = day.getDisplayName(TextStyle.NARROW, locale)
-                contentDescription = day.getDisplayName(TextStyle.FULL, locale)
-                gravity = Gravity.CENTER
-                setTextColor(Palette.quiet)
-            }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        val shortcuts = LinearLayout(context)
+        addView(shortcuts)
+        val today = shortcuts.action(if (hindi) "आज" else "Today", Tone.BLUE) { select(currentDay) }
+        val cancel = shortcuts.action(if (hindi) "रद्द करें" else "Cancel", Tone.TEXT) { dialog.cancel() }
+        for (button in listOf(today, cancel)) {
+            button.layoutParams = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply {
+                setMargins(dp(4), dp(4), dp(4), dp(4))
+            }
         }
-        gap(8)
-        addView(weekdays)
+        if (!grid) {
+            val selectedDate = initial.format(dayFormat)
+            status(if (hindi) "चुनी हुई तारीख · $selectedDate" else "Selected date · $selectedDate")
+        }
+        if (grid) {
+            val weekdays = LinearLayout(context)
+            for (day in DayOfWeek.entries) {
+                weekdays.addView(TextView(context).apply {
+                    text = day.getDisplayName(TextStyle.NARROW, locale)
+                    contentDescription = day.getDisplayName(TextStyle.FULL, locale)
+                    gravity = Gravity.CENTER
+                    setTextColor(Palette.quiet)
+                }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+            }
+            gap(8)
+            addView(weekdays)
+        }
         addView(weeks)
         updateCalendar()
-        action(if (hindi) "आज" else "Today", Tone.BLUE) { select(currentDay) }
-        action(if (hindi) "रद्द करें" else "Cancel") { dialog.cancel() }
     }
 }
 

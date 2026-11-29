@@ -190,9 +190,19 @@ internal fun <T> LinearLayout.options(entries: List<Pair<T, String>>, current: T
             text = label
             textLocale = Locale.forLanguageTag(if (label == "हिन्दी") "hi-IN" else "en-IN")
             textSize = 17f
-            minHeight = context.dp(48)
+            setTextColor(Palette.ink)
+            minHeight = context.dp(52)
+            setPaddingRelative(context.dp(12), context.dp(8), context.dp(12), context.dp(8))
+            compoundDrawablePadding = context.dp(10)
+            buttonTintList = android.content.res.ColorStateList.valueOf(Palette.ink)
+            background = android.graphics.drawable.StateListDrawable().apply {
+                addState(intArrayOf(android.R.attr.state_checked), context.controlBackground(Palette.mint, border = 2))
+                addState(intArrayOf(), context.controlBackground(Palette.surface))
+            }
             isChecked = value == current
             setOnClickListener { update(value) }
+        }, RadioGroup.LayoutParams(RadioGroup.LayoutParams.MATCH_PARENT, RadioGroup.LayoutParams.WRAP_CONTENT).apply {
+            bottomMargin = context.dp(6)
         })
     }
     addView(group)
@@ -210,7 +220,11 @@ fun MainActivity.renderAbout() {
         }
         card(Palette.lavender) {
             heading("What’s new")
-            eyebrow("Stabilization preview")
+            eyebrow("Easier to follow")
+            copy("The setup screens have clearer steps. Practice remembers the example answer and routine step when you return.")
+            gap(12)
+            eyebrow("Ask from one place")
+            copy("Home keeps speaking and typing together. Suggested questions have more room at larger text sizes.")
             gap(8)
             eyebrow("Learn before setting up")
             copy("Try a practice question or routine first. Find the tutorial again on Home.")

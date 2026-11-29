@@ -15,6 +15,9 @@
 | LA-018 | Non-text contrast | API 36 screenshots showed white Android navigation controls over a near-paper system bar | The app draws a charcoal backdrop under the system navigation controls. The Android 16 comparison shows white icons over charcoal. |
 | LA-019 | Reflow and prominent primary actions | At 320 dp and 200%, explanatory text obscured the typing action below the fold | The question actions appear directly after the heading, with fallback details below. |
 | LA-021 | Clear information sources | A reply from a trusted person used the same heading as a personal record | The receipt identifies the trusted reply and leaves its author, timestamp and uncertainty visible. |
+| LA-022 | Predictable layout and reflow | The ten physical screenshots show tall blank areas below short setup screens, a repeated bulky brand pill and headings squeezed beside illustrations | Short setup screens balance inside a scroll container. A shared column caps the reading width. Illustrations sit above welcome and practice introduction headings. |
+| LA-023 | Predictable progress and consent | The example answer and routine step existed only in temporary views. Several separate controls competed for the next action | Practice preserves its answer, privacy choice, routine step and Home feedback. The sample routine names its own advance action. Both simulated and actual sharing choices have equal visual weight. |
+| LA-024 | Touch targets and keyboard | A seven-column date grid gave days less than 48 dp on narrow displays. A tall scanner frame competed with its alternative actions in landscape | Compact calendars use a short labeled list and preserve day selection semantics. Scanner height adapts to short screens. Dialog widths and the main scrolling viewport respond to keyboard and screen insets. |
 
 ## Measured contrast
 

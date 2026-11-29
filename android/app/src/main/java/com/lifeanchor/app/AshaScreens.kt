@@ -62,7 +62,7 @@ private fun LinearLayout.recordNote(label: String, detail: String) {
 
 private fun LinearLayout.exampleQuestionActions(day: String, glasses: String, ask: (String) -> Unit) {
     val configuration = resources.configuration
-    val sideBySide = configuration.screenWidthDp >= 360 && configuration.fontScale <= 1.25f
+    val sideBySide = configuration.screenWidthDp >= 390 && configuration.fontScale <= 1.25f
     val group = LinearLayout(context).apply {
         orientation = if (sideBySide) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
     }
@@ -70,7 +70,7 @@ private fun LinearLayout.exampleQuestionActions(day: String, glasses: String, as
     listOf(day to Tone.LAVENDER, glasses to Tone.BLUE).forEachIndexed { index, (question, tone) ->
         val tile = group.action(question, tone) { ask(question) }
         tile.gravity = Gravity.CENTER_VERTICAL or Gravity.START
-        tile.minimumHeight = context.dp(72)
+        tile.minimumHeight = context.dp(60)
         tile.setSingleLine(false)
         if (sideBySide) {
             tile.layoutParams = (tile.layoutParams as LinearLayout.LayoutParams).apply {
@@ -178,9 +178,6 @@ private fun MainActivity.homeQuestionControls(
 
 fun MainActivity.renderHome() {
     val host = content
-    host.eyebrow(displayName)
-    host.illustratedHeading(words("What’s on your mind?", "आपके मन में क्या है?"), R.drawable.illustration_voice)
-    host.gap(5)
 
     val touchExploration = getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true
     val speakAutomatically = store.autoSpeak && !touchExploration
@@ -267,9 +264,15 @@ fun MainActivity.renderHome() {
         }
     }
 
-    micStatus = homeQuestionControls(host, ::submitQuestion)
+    host.card {
+        eyebrow(displayName)
+        gap(4)
+        illustratedHeading(words("Ask a question", "एक सवाल पूछें"), R.drawable.illustration_voice)
+        micStatus = homeQuestionControls(this, ::submitQuestion)
+        gap(6)
+        status(words("Ask about a memory, your day, or a routine.", "किसी याद, आज की गतिविधि या दिनचर्या के बारे में पूछें।"))
+    }
     host.addView(resultArea)
-    host.status(words("Ask about a memory, your day, or a routine.", "किसी याद, आज की गतिविधि या दिनचर्या के बारे में पूछें।"))
 
     refreshReceipt = {
         resultArea.removeAllViews()
@@ -309,7 +312,7 @@ fun MainActivity.renderHome() {
                     lateinit var share: android.widget.Button
                     lateinit var decline: android.widget.Button
                     val shareLabel = words("Share question", "सवाल साझा करें")
-                    share = action(shareLabel, Tone.PRIMARY) {
+                    share = action(shareLabel) {
                         if (requestedAtDay != today()) {
                             micStatus.text = words("A new day started. Ask your question again.", "नया दिन शुरू हुआ है। अपना सवाल फिर पूछें।")
                             return@action
@@ -340,7 +343,7 @@ fun MainActivity.renderHome() {
                             present(resolveQuestion(saved.text, language = language), language)
                         }
                     }
-                    decline = action(words("Keep this private", "इसे निजी रखें"), Tone.TEXT) {
+                    decline = action(words("Keep this private", "इसे निजी रखें")) {
                         lastAnswer = Answer(words("Your question wasn’t shared.", "आपका सवाल साझा नहीं किया गया।"))
                         lastAnswerLanguage = store.language
                         refreshReceipt()
@@ -371,7 +374,7 @@ fun MainActivity.renderHome() {
     if (cloud.role != null) {
         host.action(words("Shared questions", "साझा सवाल")) { navigate(Screen.SHARED_LUNCH) }
     } else {
-        host.action(words("Questions on this phone", "इस फ़ोन पर सवाल")) { navigate(Screen.QUESTIONS) }
+        host.action(words("Questions shared on this phone", "इस फ़ोन पर साझा किए गए सवाल")) { navigate(Screen.QUESTIONS) }
         if (store.profileRole == ProfileRole.HELPER) {
             host.action("Add records on this phone") { navigate(Screen.FAMILY) }
             host.action("Set up Family sharing", Tone.TEXT) { navigate(Screen.CONNECTED) }
@@ -565,7 +568,7 @@ private fun MainActivity.renderDayEvent(event: DayEvent, conflicting: Boolean) {
 fun MainActivity.renderQuestions() {
     val host = content
     host.eyebrow(displayName)
-    host.heading(words("Questions on this phone", "इस फ़ोन पर सवाल"))
+    host.heading(words("Questions shared on this phone", "इस फ़ोन पर साझा किए गए सवाल"))
     host.copy(words("Only questions you chose to share appear here.", "यहाँ केवल वही सवाल दिखते हैं जिन्हें आपने साझा किया।"))
     val questions = store.questions().sortedByDescending { it.askedAt }
     val playbackStatus = host.status()

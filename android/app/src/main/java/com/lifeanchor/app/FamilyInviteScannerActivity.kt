@@ -16,7 +16,9 @@ import android.os.Bundle
 import android.view.View
 import android.view.ViewOutlineProvider
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.WindowInsets
+import android.view.WindowInsetsController
 import android.view.animation.PathInterpolator
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -42,12 +44,21 @@ class FamilyInviteScannerActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         cameraRequested = savedInstanceState?.getBoolean("cameraRequested") ?: false
+        val paper = PaperTexture(this)
+        if (Build.VERSION.SDK_INT >= 30) {
+            window.setDecorFitsSystemWindows(false)
+            window.isNavigationBarContrastEnforced = false
+            @Suppress("DEPRECATION")
+            window.navigationBarColor = android.graphics.Color.TRANSPARENT
+        }
         val page = ScrollView(this).apply {
-            background = PaperTexture(this@FamilyInviteScannerActivity)
+            background = paper
             if (Build.VERSION.SDK_INT >= 30) {
                 setOnApplyWindowInsetsListener { view, insets ->
                     val safe = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
                     view.setPadding(safe.left, safe.top, safe.right, safe.bottom)
+                    val navigation = insets.getInsets(WindowInsets.Type.navigationBars())
+                    paper.setNavigationEdges(navigation.left, navigation.right, navigation.bottom)
                     insets
                 }
             }
@@ -81,7 +92,8 @@ class FamilyInviteScannerActivity : Activity() {
                 }, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
                 visibility = View.GONE
             }
-            addView(preview, LinearLayout.LayoutParams(MATCH_PARENT, dp(280)).apply { topMargin = dp(12) })
+            val frameHeight = (resources.configuration.screenHeightDp * .42f).toInt().coerceIn(120, 280)
+            addView(preview, LinearLayout.LayoutParams(MATCH_PARENT, dp(frameHeight)).apply { topMargin = dp(12) })
             gap(8)
             feedback = status()
             action("Enter a code instead") {
@@ -90,8 +102,13 @@ class FamilyInviteScannerActivity : Activity() {
             }
             action("Cancel", Tone.TEXT) { finish() }
         }
-        page.addView(content)
+        page.addView(contentColumn(content), FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         setContentView(page)
+        page.requestApplyInsets()
+        if (Build.VERSION.SDK_INT >= 30) {
+            val status = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+            window.insetsController?.setSystemBarsAppearance(status, status or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS)
+        }
         scanner.addStateListener(object : CameraPreview.StateListener {
             override fun previewSized() { guide.invalidate() }
             override fun previewStarted() {

@@ -106,6 +106,37 @@ class CloudLunch private constructor(private val context: Context) {
         save(loadMembership(LunchSession(endpoint, publishableKey, null, null, null, auth)))
     }
 
+    internal fun sendRecoveryCode(email: String) {
+        val key = BuildConfig.LIFE_ANCHOR_PUBLISHABLE_KEY
+        val endpoint = accountEndpoint(BuildConfig.LIFE_ANCHOR_URL, key)
+        try {
+            request(endpoint, key, null, "/auth/v1/recover", "POST", JSONObject().put("email", email))
+        } catch (error: CloudHttpError) {
+            if (error.status !in setOf(400, 404, 422, 429)) throw error
+        }
+    }
+
+    internal fun changePasswordWithCode(email: String, code: String, password: String) {
+        val key = BuildConfig.LIFE_ANCHOR_PUBLISHABLE_KEY
+        val endpoint = accountEndpoint(BuildConfig.LIFE_ANCHOR_URL, key)
+        val response = try {
+            JSONObject(request(endpoint, key, null, "/auth/v1/verify", "POST",
+                JSONObject().put("type", "recovery").put("email", email).put("token", code)))
+        } catch (error: CloudHttpError) {
+            if (error.status in setOf(400, 401, 403, 404, 422, 429)) {
+                throw CloudProblem("That code couldn’t be used. Check the code or request a new one.")
+            }
+            throw error
+        }
+        val access = response.optString("access_token")
+        if (access.isBlank()) throw CloudProblem("That code couldn’t be used. Request a new one.")
+        try {
+            request(endpoint, key, access, "/auth/v1/user", "PUT", JSONObject().put("password", password))
+        } catch (_: IOException) {
+            throw CloudProblem("We couldn’t confirm the password change. Try logging in or request a new code.")
+        }
+    }
+
     private fun loadMembership(current: LunchSession): LunchSession {
         val rows = JSONArray(request(current, "/rest/v1/lifeanchor_members?select=household_id,role,display_name&limit=2"))
         if (rows.length() == 0) return current
