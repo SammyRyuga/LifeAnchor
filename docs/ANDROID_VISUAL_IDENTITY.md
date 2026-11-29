@@ -34,3 +34,10 @@ The baseline uses a native ripple for press feedback. It disables the platform e
 - Date and time fields share the same 48 dp accessory button and 8 dp gap. The existing calendar and time pickers open from labeled icons. The instrumentation test checks alignment and confirms that selecting a time updates the form.
 - The QA launcher is labeled LifeAnchor QA, and About displays the QA version and code. The OnePlus and emulator reported version `1.3.2-ui-qa.3` (13013), and both installed APK hashes matched `501d1129dfcb49d5b8fbae5a2bfac84cec44cd88938527b916c38d31bdd1ea2d`. The APK uses the existing QA signing certificate.
 - The OnePlus rendered the original `#B9E9A2` selection fill with dark outlines and offset shadows. The activity editor displayed equally sized calendar and clock buttons in the same column. The clock opened the existing picker and it was dismissed without saving.
+
+## Development baseline verification
+
+- The owner approved QA.3 (13013) for development integration. The rebuilt application and the APK installed on the final-test emulator matched the approved SHA-256 above.
+- The scanner activity opened from Family sharing. Its **Enter a code instead** action handed off to manual entry, a fictional invitation reached the sign-in review, and the code survived recreation. The generated fixture QR decoded to the expected token and preserved its white quiet zone. The installed camera scanner remained private to the QA app.
+- The branch comparison verified identical scanner and QR parsing code, Supabase migrations and rollback, authentication and pairing client, speech engine, local storage, and reminder scheduler. The visible invitation changes are limited to layout, copy, and control styling.
+- Node domain tests, both browser suites with disposable Compose volumes, and the PostgreSQL pairing, isolation, recovery and rollback assertions passed. A live two-phone camera scan, connected-account migration and attributed reply after reconnect remain release checks, along with extended Hindi recognition, physical TalkBack and reminders after reboot.

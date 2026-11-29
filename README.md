@@ -46,26 +46,28 @@ The Docker demo needs **no environment variables, `.env` file, or Supabase crede
 
 Set up your answer language, regional preferences, and optional name. Try the tutorial or skip it and start using the app. English and Hindi speech availability depends on the Android device and its installed offline models and voices.
 
-In LifeAnchor 1.3.0, open **Profile → Settings → Appearance** and choose **Light**, **Dark**, or **Use device settings**. The setting applies immediately and is saved on the device. The website and browser demo follow your device theme on first visit. Use the sun or moon button in the header to switch themes and save your preference.
+Open **Profile → Settings → Appearance** and choose **Light**, **Dark**, or **Use device settings**. The setting applies immediately and is saved on the device. The website and browser demo follow your device theme on first visit. Use the sun or moon button in the header to switch themes and save your preference.
 
-### Android screens
+### Approved Android development baseline
+
+**1.3.2 UI QA.3** (version code **13013**) retains LifeAnchor’s solid offset shadows, dark outlines, and original light and dark palettes. It improves onboarding, the guided tour, large-text layouts, and the organization of Profile and Settings. Compact microphone controls sit beside the field they apply to. Activities and appointments use matching calendar and clock buttons beside their date and time fields.
+
+These screenshots are genuine Android emulator captures from the approved QA APK. Records and the invitation QR use fictional fixtures. [Visual and device verification](docs/ANDROID_VISUAL_IDENTITY.md)
 
 <p>
-  <a href="site/screenshots/rc4-welcome.webp"><img src="site/screenshots/rc4-welcome.webp" width="148" alt="Welcome screen with Get started and log in options"></a>
-  <a href="site/screenshots/rc4-tutorial.webp"><img src="site/screenshots/rc4-tutorial.webp" width="148" alt="Interactive tutorial with an option to skip"></a>
-  <a href="site/screenshots/rc4-phone-quick-memory.webp"><img src="site/screenshots/rc4-phone-quick-memory.webp" width="148" alt="Quick memory with typing and speaking actions near the top"></a>
+  <a href="docs/screenshots/ui-qa-3/welcome.png"><img src="docs/screenshots/ui-qa-3/welcome.png" width="148" alt="Welcome with an illustration and a Get started action"></a>
+  <a href="docs/screenshots/ui-qa-3/tutorial.png"><img src="docs/screenshots/ui-qa-3/tutorial.png" width="148" alt="Remember practice step with Next, Back and Skip tutorial controls"></a>
+  <a href="docs/screenshots/ui-qa-3/home.png"><img src="docs/screenshots/ui-qa-3/home.png" width="148" alt="Home with a typed question field and a Save a memory action"></a>
 </p>
 <p>
-  <a href="site/screenshots/rc4-remember.webp"><img src="site/screenshots/rc4-remember.webp" width="148" alt="Remember with Quick memory, Add a memory and personal attribution"></a>
-  <a href="site/screenshots/rc4-phone-routine.webp"><img src="site/screenshots/rc4-phone-routine.webp" width="148" alt="Guide with a fictional step and controls to repeat, advance or pause"></a>
-  <a href="site/screenshots/family-invitation-review.webp"><img src="site/screenshots/family-invitation-review.webp" width="148" alt="A trusted person reviews an invitation, its sender and expiry"></a>
+  <a href="docs/screenshots/ui-qa-3/remember.png"><img src="docs/screenshots/ui-qa-3/remember.png" width="148" alt="Remember with Quick memory, Add a memory and a fictional saved detail"></a>
+  <a href="docs/screenshots/ui-qa-3/activity.png"><img src="docs/screenshots/ui-qa-3/activity.png" width="148" alt="Activity form with matching calendar and clock buttons beside their fields"></a>
+  <a href="docs/screenshots/ui-qa-3/guide.png"><img src="docs/screenshots/ui-qa-3/guide.png" width="148" alt="A fictional routine with controls to repeat a step, finish or pause"></a>
 </p>
-
-The gallery uses genuine Android captures with fictional data. The invitation example comes from the earlier disposable connected-account walkthrough. [Spoken appointment draft from the OnePlus test](site/screenshots/rc4-phone-appointment.webp)
-
 <p>
-  <a href="site/screenshots/rc4-dark-home.webp"><img src="site/screenshots/rc4-dark-home.webp" width="148" alt="Dark-mode Home with a yellow Ask aloud button and green navigation selection"></a>
-  <a href="site/screenshots/rc4-dark-routine.webp"><img src="site/screenshots/rc4-dark-routine.webp" width="148" alt="Dark-mode Guide retaining the paused second step of a fictional routine"></a>
+  <a href="docs/screenshots/ui-qa-3/invitation.png"><img src="docs/screenshots/ui-qa-3/invitation.png" width="148" alt="An invitation dialog with a fictional inviter, QR code and scan instructions"></a>
+  <a href="docs/screenshots/ui-qa-3/settings-light.png"><img src="docs/screenshots/ui-qa-3/settings-light.png" width="148" alt="Light Settings with mint selection, dark outlines and offset card shadows"></a>
+  <a href="docs/screenshots/ui-qa-3/settings-dark.png"><img src="docs/screenshots/ui-qa-3/settings-dark.png" width="148" alt="Dark Settings with a mint selection and outlined cards"></a>
 </p>
 
 ## Personal and caregiver assistance
@@ -104,14 +106,14 @@ Personal memories, activities, routines, and their audio stay in private applica
 | Earlier stable · v1.2.5 | [Release notes and downloads](https://github.com/SammyRyuga/LifeAnchor/releases/tag/v1.2.5) |
 | Public testing · v1.3.0 RC 3 | [QA APK](https://github.com/SammyRyuga/LifeAnchor/releases/download/v1.3.0-rc.3/LifeAnchor-1.3.0-rc.3-qa.apk) · [Testing notes and checksum](https://github.com/SammyRyuga/LifeAnchor/releases/tag/v1.3.0-rc.3) |
 
-For the public testing build, use fictional records. The QA package installs separately from the stable app. [Public product website](https://life-anchor.onrender.com/)
+The approved **1.3.2 UI QA.3** APK is an internal development build. The QA package installs separately from the stable app. Use fictional records when testing. [Public product website](https://life-anchor.onrender.com/)
 
 ## Development and verification
 
 - **Android** takes JDK 17 and Android SDK Platform 36. From `android/`, run `./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug`. Use `gradlew.bat` on Windows. Connected QA builds require the project's approved publishable client settings. [Build and install](docs/android.md)
 - **Browser and database** checks cover the local demo with synthetic audio and household access rules against disposable PostgreSQL. [Commands and observed results](docs/QA_REPORT.md)
-- **Device testing** records emulator results separately from owner-confirmed speech and playback on the OnePlus. [Physical QA](docs/PHYSICAL_QA_RC4.md) · [Accessibility audit](docs/ACCESSIBILITY_AUDIT.md)
-- **Known limitations.** Android 12 or later and compatible installed models are required for on-device recognition. Automatic language switching and interim transcripts vary by device. Saved text keeps its original language. Android can delay reminders. Physical upgrade, live-account migration, two-phone physical pairing, extended Hindi recognition, physical TalkBack, and reminder behavior after reboot remain pending. [Release checklist](docs/RELEASE_READINESS.md)
+- **Device testing** separates emulator regression results from OnePlus verification and earlier owner-confirmed speech and playback. [QA.3 verification](docs/ANDROID_VISUAL_IDENTITY.md) · [Physical QA history](docs/PHYSICAL_QA_RC4.md)
+- **Known limitations.** Android 12 or later and compatible installed models are required for on-device recognition. Automatic language switching and interim transcripts vary by device. Saved text keeps its original language. Android can delay reminders. Physical upgrade with the stable signer, live-account migration, a QA.3 two-phone camera scan and attributed reply after reconnect, extended Hindi recognition, physical TalkBack, and reminders after reboot remain pending. [Release checklist](docs/RELEASE_READINESS.md)
 
 ## Plans and submission
 

@@ -2,6 +2,7 @@ package com.lifeanchor.app
 
 import android.content.ComponentName
 import android.graphics.Rect
+import android.view.View
 import android.widget.Button
 import android.widget.EditText
 import android.widget.TextView
@@ -70,7 +71,16 @@ class StabilizationTest {
                 it.store.saveMemory(memory)
                 it.navigate(Screen.SETTINGS)
             }
-            tap("How to use LifeAnchor")
+            val visible = Rect()
+            scenario.onActivity { activity ->
+                val matches = arrayListOf<View>()
+                activity.content.findViewsWithText(matches, "How to use LifeAnchor", View.FIND_VIEWS_WITH_TEXT)
+                val replay = matches.filterIsInstance<Button>().single { it.text == "How to use LifeAnchor" }
+                replay.requestRectangleOnScreen(Rect(0, 0, replay.width, replay.height), true)
+                assertTrue(replay.getGlobalVisibleRect(visible))
+                assertTrue(visible.height() >= activity.dp(48))
+            }
+            assertTrue(device.click(visible.centerX(), visible.centerY()))
             verify("Practice 1 of 5")
             tap("Skip tutorial")
             scenario.onActivity {
@@ -95,9 +105,14 @@ class StabilizationTest {
             verify("Log in to continue starting your family.")
             scenario.onActivity { it.navigate(Screen.CONNECTED) }
             tap("Join a family")
-            verify("Scan a family invitation")
+            device.executeShellCommand("pm grant ${instrumentation.targetContext.packageName} android.permission.CAMERA")
+            tap("Scan a family invitation")
+            verify("Line up the QR code from the other phone inside the frame.")
+            tap("Enter a code instead")
             val code = "d".repeat(32)
-            scenario.onActivity { it.reviewFamilyInvitation(code) }
+            assertTrue(device.findObject(UiSelector().className(EditText::class.java.name)).setText(code))
+            tap("Review invitation")
+            verify("Family invitation found")
             tap("Log in to continue")
             scenario.recreate()
             verify("Review the invitation after signing in.")

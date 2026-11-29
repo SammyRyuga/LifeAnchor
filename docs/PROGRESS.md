@@ -1,9 +1,10 @@
 # LifeAnchor stabilization progress
 
-## Android UI overhaul
+## Approved Android development baseline
 
-- `design/ui-overhaul` restores the v1.3.1 visual style while keeping the Android UI QA layouts. The OnePlus report came from the flat 13011 APK. The signed replacement, `1.3.2-ui-qa.3` (13013), is verified on the OnePlus and adds a matching clock button beside time fields. [Root cause and verification](ANDROID_VISUAL_IDENTITY.md)
-- The initial UI overhaul covers the sixteen physical review screenshots using shared Android typography, spacing, inputs, actions, dialogs, and selection cards. [Initial QA review](ANDROID_UI_OVERHAUL.md)
+- The owner approved `1.3.2-ui-qa.3` (13013), built from `31419bf1fd2a436ba999736575332b57de8c979f`, as the development baseline. It restores the original visual styling, keeps the improved layouts, and adds a clock button next to time fields. [QA.3 evidence](ANDROID_VISUAL_IDENTITY.md)
+- The README shows the approved build using genuine emulator captures and fictional data. QA.3 remains an internal build, and v1.3.0 remains the latest public stable release. [Initial UI review](ANDROID_UI_OVERHAUL.md)
+- Final regression verified the approved APK hash, the private scanner launch, manual invitation fallback and restoration after recreation, and QR decoding. The 39 JVM tests, four Node tests, two Compose browser suites, and disposable PostgreSQL assertions passed. Live two-phone camera scanning and the remaining physical release checks stay on the checklist. [Verification](ANDROID_VISUAL_IDENTITY.md#development-baseline-verification)
 
 ## v1.3.1 physical QA candidate
 
