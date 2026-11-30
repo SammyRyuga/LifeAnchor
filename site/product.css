@@ -371,15 +371,12 @@ h1 {
 
 .release-intro .section-heading { margin-bottom: 0; }
 
-.release-versions { margin: 1.35rem 0 0; }
-
-.release-versions div {
-  padding-block: .65rem;
-  border-top: var(--rule);
+.release-highlights {
+  display: grid;
+  gap: .5rem;
+  margin: 1rem 0;
+  padding-inline-start: 1.25rem;
 }
-
-.release-versions dt { color: var(--muted); }
-.release-versions dd { margin: .12rem 0 0; font-weight: 800; }
 
 .release-comparison {
   display: grid;
@@ -393,6 +390,13 @@ h1 {
     radial-gradient(var(--preview-grain) 1px, transparent 1px) 0 0 / 1rem 1rem,
     var(--mint-pale);
   box-shadow: 4px 4px var(--shadow);
+}
+
+.release-preview-label {
+  grid-column: 1 / -1;
+  text-align: center;
+  color: var(--muted);
+  font-size: .9rem;
 }
 
 .release-shot {
@@ -446,6 +450,8 @@ h1 {
 .release-picture-mint { background: var(--mint-pale); }
 .release-picture-blue { background: var(--blue-panel); }
 .release-picture-lavender { background: var(--lavender-panel); }
+
+.release-picture a { display: block; height: 100%; max-width: 100%; }
 
 .release-picture img {
   display: block;
@@ -540,6 +546,7 @@ h1 {
   border: var(--rule);
   border-radius: .9rem;
   background: var(--surface);
+  box-shadow: 3px 3px var(--shadow);
 }
 
 .story-steps li::before {
@@ -555,7 +562,6 @@ h1 {
 }
 .story-steps .story-waiting::before { background: var(--blue); color: var(--on-accent); }
 .story-steps .story-recorded::before { background: var(--mint); color: var(--on-accent); }
-.story-steps .story-recorded { box-shadow: 3px 3px var(--shadow); }
 .story-steps p { margin-top: .45rem; }
 
 .try-section { margin-bottom: clamp(2.2rem, 4vw, 3.8rem); }

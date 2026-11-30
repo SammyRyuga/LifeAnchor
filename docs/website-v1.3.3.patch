@@ -1,0 +1,72 @@
+--- a/site/index.html
++++ b/site/index.html
+@@ -38,7 +38,7 @@
+         <h1 id="hero-title">Ask about the little things.</h1>
+         <p class="hero-description">Find saved details, check your day, and follow familiar routines on your phone. If there’s no answer on record, you can choose to ask someone you trust.</p>
+         <div class="hero-actions">
+-          <a class="button" href="https://github.com/SammyRyuga/LifeAnchor/releases/download/v1.3.2/LifeAnchor-1.3.2.apk">Download Android 1.3.2</a>
++          <a class="button" href="https://github.com/SammyRyuga/LifeAnchor/releases/download/v1.3.3/LifeAnchor-1.3.3.apk">Download Android 1.3.3</a>
+           <a class="text-link" href="#try" data-demo-primary>Set up the browser version</a>
+         </div>
+       </div>
+@@ -87,19 +87,19 @@
+       <div class="wrap">
+         <div class="release-intro">
+           <div class="section-heading">
+-            <h2 id="release-title">What’s new in LifeAnchor 1.3.2</h2>
+-            <p>LifeAnchor is easier to set up, with clearer controls for speaking, checking your day, and inviting someone you trust.</p>
++            <h2 id="release-title">What’s new in LifeAnchor 1.3.3</h2>
++            <p>A more comfortable LifeAnchor, with easier voice input, clearer controls, and simpler family connections.</p>
+             <ul class="release-highlights">
+               <li><strong>Easier family pairing.</strong> Scan an invitation QR code inside LifeAnchor or enter its code.</li>
+-              <li><strong>Clearer controls.</strong> Light and dark modes use the same bold outlines. Dates and times have their own buttons.</li>
+-              <li><strong>Voice input close at hand.</strong> Use the microphone to dictate a memory, activity, or routine draft.</li>
+-              <li><strong>Check what you said.</strong> Review dictated words before saving and listen to answers aloud.</li>
++              <li><strong>Clearer controls.</strong> Outlined buttons and consistent spacing make everyday actions easier to find in either theme.</li>
++              <li><strong>More ways to speak.</strong> Use the microphones beside memory details, activity titles, and routine fields.</li>
++              <li><strong>Clearer voice feedback.</strong> Review dictated words beside the field and start or stop audio on the answer.</li>
+               <li><strong>Simpler setup.</strong> Try the guided tour and check the invitation details before joining a family.</li>
+             </ul>
+-            <p><a class="text-link" href="https://github.com/SammyRyuga/LifeAnchor/releases/tag/v1.3.2">Read the 1.3.2 release notes</a></p>
++            <p><a class="text-link" href="https://github.com/SammyRyuga/LifeAnchor/releases/tag/v1.3.3">Read the 1.3.3 release notes</a></p>
+           </div>
+           <div class="release-comparison" role="group" aria-labelledby="android-preview-label">
+-            <p class="release-preview-label" id="android-preview-label">Preview of the next Android update · Fictional examples</p>
++            <p class="release-preview-label" id="android-preview-label">LifeAnchor 1.3.3 on Android · Fictional examples</p>
+             <figure class="release-shot">
+               <a href="/screenshots/qa-1-home.webp">
+                 <img src="/screenshots/qa-1-home.webp" width="394" height="820" loading="lazy" decoding="async"
+@@ -116,7 +116,7 @@
+             </figure>
+           </div>
+         </div>
+-        <div class="release-gallery" role="group" aria-label="More Android preview screenshots">
++        <div class="release-gallery" role="group" aria-label="More LifeAnchor Android screenshots">
+           <article class="release-card">
+             <figure class="release-picture release-picture-mint">
+               <a href="/screenshots/qa-1-remember.webp">
+@@ -293,11 +293,11 @@
+       <div class="start-layout">
+         <div class="start-download">
+           <h3>Install on Android</h3>
+-          <p class="start-version">Stable 1.3.2 · Android 8 and later</p>
++          <p class="start-version">Stable 1.3.3 · Android 8 and later</p>
+           <div class="start-download-actions">
+-            <a class="button" href="https://github.com/SammyRyuga/LifeAnchor/releases/download/v1.3.2/LifeAnchor-1.3.2.apk">Download the Android APK</a>
+-            <a class="text-link" href="https://github.com/SammyRyuga/LifeAnchor/releases/tag/v1.3.2">Release notes</a>
+-            <a class="text-link" href="https://github.com/SammyRyuga/LifeAnchor/releases/download/v1.3.2/LifeAnchor-1.3.2.apk.sha256">APK checksum (SHA-256)</a>
++            <a class="button" href="https://github.com/SammyRyuga/LifeAnchor/releases/download/v1.3.3/LifeAnchor-1.3.3.apk">Download the Android APK</a>
++            <a class="text-link" href="https://github.com/SammyRyuga/LifeAnchor/releases/tag/v1.3.3">Release notes</a>
++            <a class="text-link" href="https://github.com/SammyRyuga/LifeAnchor/releases/download/v1.3.3/LifeAnchor-1.3.3.apk.sha256">APK checksum (SHA-256)</a>
+           </div>
+           <ol class="start-checklist">
+             <li>On your Android phone, open the downloaded APK to install it.</li>
+@@ -313,7 +313,7 @@
+           </details>
+           <details>
+             <summary>How do I update an earlier version?<span class="start-toggle" aria-hidden="true"></span></summary>
+-            <p>Keep your existing stable app installed. Open the latest APK and choose <strong>Update</strong> if prompted. An in-place upgrade from 1.3.0 kept test records on an emulator. Physical-phone upgrade testing is pending.</p>
++            <p>Keep your existing stable app installed. Open the latest APK and choose <strong>Update</strong> if prompted. See the release notes for the verified upgrade path.</p>
+           </details>
+           <details>
+             <summary>Will voice work on my phone?<span class="start-toggle" aria-hidden="true"></span></summary>
