@@ -76,11 +76,17 @@ body { margin: 0; }
 
 a, .text-button { color: var(--ink); text-underline-offset: .22em; }
 .brand {
+  display: inline-flex;
+  min-height: 2.6rem;
+  align-items: center;
+  gap: 10px;
   padding-block: calc(.15rem + 2px);
   font-weight: 800;
   font-size: 1.2rem;
+  line-height: 1.1;
   text-decoration: none;
 }
+.brand img { flex: none; }
 .view-link { font-size: .92rem; font-weight: 650; }
 
 .intro { padding-block: clamp(1.75rem, 5vw, 3.65rem) 1.55rem; }

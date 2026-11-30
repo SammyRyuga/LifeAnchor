@@ -15,7 +15,10 @@
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
   <header class="wrap masthead">
-    <a class="wordmark" href="/" aria-label="LifeAnchor home">LifeAnchor</a>
+    <a class="wordmark" href="/" aria-label="LifeAnchor home">
+      <img src="/favicon.svg" width="24" height="24" alt="">
+      LifeAnchor
+    </a>
     <nav aria-label="Main navigation">
       <a href="#whats-new">What’s new</a>
       <a href="#features">Features</a>
@@ -59,7 +62,7 @@
               </div>
               <div class="phone-screen">
                 <p class="phone-label">My space</p>
-                <p class="phone-title">What’s on your mind?</p>
+                <p class="phone-title">Ask a question</p>
                 <div class="phone-mic">
                   <svg viewBox="0 0 24 24" fill="none" focusable="false">
                     <rect x="9" y="3" width="6" height="12" rx="3"/>
@@ -82,19 +85,44 @@
 
     <section id="whats-new" class="section-block release-section" aria-labelledby="release-title">
       <div class="wrap">
-        <div class="section-heading">
-          <h2 id="release-title">What’s new in LifeAnchor 1.3.0</h2>
-          <p>Save a memory by speaking or typing, check a dictated appointment before saving it, and follow your routines with clearly labeled controls. Your everyday records stay on the phone.</p>
-          <p><a class="text-link" href="/screenshots/rc4-phone-appointment.webp">See a spoken appointment draft</a></p>
-          <p>LifeAnchor 1.3.0 is the stable Android release. The public RC 3 testing build installs separately.</p>
-          <p>The website follows your device theme on your first visit. Use the sun or moon button to switch themes. Android 1.3.0 adds an Appearance setting. <a class="text-link" href="/screenshots/rc4-dark-home.webp">See Android in dark mode</a></p>
-          <p><a class="text-link" href="https://github.com/SammyRyuga/LifeAnchor/releases/download/v1.3.0-rc.3/LifeAnchor-1.3.0-rc.3-qa.apk">Download RC 3 testing APK</a> · <a class="text-link" href="https://github.com/SammyRyuga/LifeAnchor/releases/tag/v1.3.0-rc.3">RC 3 notes and checksum</a></p>
+        <div class="release-intro">
+          <div class="section-heading">
+            <h2 id="release-title">What’s new</h2>
+            <p>The approved Android build makes setup easier to follow and places compact microphone, calendar, and clock controls beside their fields.</p>
+            <p>On Android, open <strong>Profile → Settings → Appearance</strong> for Light, Dark, or Use device settings. Use the sun or moon in the website header to switch themes here.</p>
+            <dl class="release-versions">
+              <div>
+                <dt>Public stable release</dt>
+                <dd><a class="text-link" href="https://github.com/SammyRyuga/LifeAnchor/releases/tag/v1.3.0">LifeAnchor 1.3.0</a></dd>
+              </div>
+              <div>
+                <dt>Approved development build shown here</dt>
+                <dd>1.3.2 UI QA.3</dd>
+              </div>
+            </dl>
+          </div>
+          <div class="release-comparison" role="group" aria-label="Screens from the approved Android build">
+            <figure class="release-shot">
+              <a href="/screenshots/ui-qa-3-home.webp">
+                <img src="/screenshots/ui-qa-3-home.webp" width="394" height="820" loading="lazy" decoding="async"
+                     alt="Home with a question field, a Save a memory action, and suggested questions.">
+              </a>
+              <figcaption>Home in light mode</figcaption>
+            </figure>
+            <figure class="release-shot">
+              <a href="/screenshots/ui-qa-3-settings-dark.webp">
+                <img src="/screenshots/ui-qa-3-settings-dark.webp" width="394" height="820" loading="lazy" decoding="async"
+                     alt="Dark Settings with Appearance choices and the Dark option selected in mint.">
+              </a>
+              <figcaption>Settings in dark mode</figcaption>
+            </figure>
+          </div>
         </div>
         <div class="release-gallery">
           <article class="release-card">
             <figure class="release-picture release-picture-mint">
-              <img src="/screenshots/rc4-phone-quick-memory.webp" width="432" height="930" loading="lazy" decoding="async"
-                   alt="LifeAnchor Quick memory with prominent actions to type or speak.">
+              <img src="/screenshots/ui-qa-3-remember.webp" width="394" height="820" loading="lazy" decoding="async"
+                   alt="Remember with Quick memory, Add a memory, and a fictional saved detail.">
             </figure>
             <div class="release-copy">
               <h3>Save a detail for later</h3>
@@ -103,8 +131,8 @@
           </article>
           <article class="release-card">
             <figure class="release-picture release-picture-blue">
-              <img src="/screenshots/rc4-phone-routine.webp" width="432" height="930" loading="lazy" decoding="async"
-                   alt="LifeAnchor Guide showing a routine instruction and labeled repeat, next and pause icons.">
+              <img src="/screenshots/ui-qa-3-guide.webp" width="394" height="820" loading="lazy" decoding="async"
+                   alt="A Guide routine with controls to repeat the current step, finish, or pause.">
             </figure>
             <div class="release-copy">
               <h3>Follow a routine at your pace</h3>
@@ -113,12 +141,12 @@
           </article>
           <article class="release-card">
             <figure class="release-picture release-picture-lavender">
-              <img src="/screenshots/rc4-optional-name.webp" width="393" height="820" loading="lazy" decoding="async"
-                   alt="LifeAnchor offers an optional name after the tutorial and a button to open the app.">
+              <img src="/screenshots/ui-qa-3-tutorial.webp" width="394" height="820" loading="lazy" decoding="async"
+                   alt="The guided tour on Remember, with Next, Back, and Skip tutorial controls.">
             </figure>
             <div class="release-copy">
               <h3>Set up the phone for everyday use</h3>
-              <p>Choose your language and regional preferences, try the tutorial, and add a name if you like. Set up Family space later from Profile.</p>
+              <p>Choose your answer language and add a name if you like. The guided tour walks through the main screens. You can skip it and return from Profile → Settings.</p>
             </div>
           </article>
         </div>
@@ -165,7 +193,7 @@
             </div>
             <div class="feature-copy">
               <h3>Guide</h3>
-              <p>Follow a routine saved by family. Repeat a step, pause, and come back to the same place.</p>
+              <p>Follow a routine you or someone you trust saved. Repeat a step, pause, and come back to the same place.</p>
               <p class="feature-example">“Help me get ready.”</p>
             </div>
           </article>
@@ -206,16 +234,16 @@
         <div class="sharing-instructions">
           <div class="sharing-prerequisite">
             <h3>Pair in LifeAnchor</h3>
-            <p>Each person uses their own account for connected sharing. If asked to verify your email, follow the instructions in the confirmation email.</p>
+            <p>Each person uses their own account. In the approved development build, use the steps below. In stable 1.3.0, choose your family role when prompted.</p>
           </div>
           <ol class="sharing-steps">
             <li>
               <h3>Show your QR code</h3>
-              <p>Open <strong>Profile → Family sharing</strong> and choose <strong>Create account</strong> or <strong>Log in</strong>. Select <strong>I use LifeAnchor</strong>, start a family, then tap <strong>Invite someone you trust</strong>.</p>
+              <p>Open <strong>Profile → Family sharing → Start a family</strong>. Create an account or log in when prompted, then tap <strong>Create family</strong> to show your invitation. Use <strong>Invite someone you trust</strong> if you already started a family.</p>
             </li>
             <li>
               <h3>Scan in LifeAnchor</h3>
-              <p>On the other phone, choose <strong>Scan a family invitation</strong> under <strong>Family sharing</strong>. You can also use the text code.</p>
+              <p>On the other phone, open <strong>Profile → Family sharing → Join a family</strong>. Select <strong>Scan a family invitation</strong> or <strong>Enter an invitation code</strong>.</p>
             </li>
             <li>
               <h3>Review and join</h3>
@@ -261,7 +289,7 @@
       <div class="start-layout">
         <div class="start-download">
           <h3>Install on Android</h3>
-          <p class="start-version">Version 1.3.0 · Android 8 and later</p>
+          <p class="start-version">Stable 1.3.0 · Android 8 and later</p>
           <div class="start-download-actions">
             <a class="button" href="https://github.com/SammyRyuga/LifeAnchor/releases/download/v1.3.0/LifeAnchor-1.3.0.apk">Download the Android APK</a>
             <a class="text-link" href="https://github.com/SammyRyuga/LifeAnchor/releases/tag/v1.3.0">Release notes</a>
@@ -269,7 +297,7 @@
           <ol class="start-checklist">
             <li>On your Android phone, open the downloaded APK to install it.</li>
             <li>Follow the setup instructions for the version you installed.</li>
-            <li>Go to <strong>Profile → How to use LifeAnchor</strong> to try your first question.</li>
+            <li>To replay the tutorial, choose <strong>How to use LifeAnchor</strong> in Profile on stable 1.3.0 or in <strong>Profile → Settings</strong> on the approved development build.</li>
           </ol>
         </div>
         <div class="start-faq">
@@ -330,7 +358,7 @@
 
   <footer class="wrap footer">
     <a class="wordmark footer-wordmark" href="/" aria-label="LifeAnchor home">
-      <span class="mark" aria-hidden="true"></span>
+      <img src="/favicon.svg" width="24" height="24" alt="">
       LifeAnchor
     </a>
     <nav aria-label="Footer">
