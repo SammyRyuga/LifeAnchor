@@ -1,6 +1,6 @@
 # LifeAnchor 1.3.0 release verification
 
-LifeAnchor v1.3.0 is the current stable Android release. The published APK identifies itself as `com.lifeanchor.app`, version name `1.3.0` and version code `5`. The QA builds use the separate `com.lifeanchor.app.qa` package and keep their own records. [Stable release](https://github.com/SammyRyuga/LifeAnchor/releases/tag/v1.3.0) · [APK](https://github.com/SammyRyuga/LifeAnchor/releases/download/v1.3.0/LifeAnchor-1.3.0.apk) · [SHA-256 file](https://github.com/SammyRyuga/LifeAnchor/releases/download/v1.3.0/LifeAnchor-1.3.0.apk.sha256)
+This report records the v1.3.0 release and its QA checkpoint. For the current stable APK, see [Android downloads](../README.md#android-download-and-installation). The published APK identifies itself as `com.lifeanchor.app`, version name `1.3.0` and version code `5`. The QA builds use the separate `com.lifeanchor.app.qa` package and keep their own records. [Stable release](https://github.com/SammyRyuga/LifeAnchor/releases/tag/v1.3.0) · [APK](https://github.com/SammyRyuga/LifeAnchor/releases/download/v1.3.0/LifeAnchor-1.3.0.apk) · [SHA-256 file](https://github.com/SammyRyuga/LifeAnchor/releases/download/v1.3.0/LifeAnchor-1.3.0.apk.sha256)
 
 | Area | Evidence or remaining work |
 | --- | --- |
@@ -10,7 +10,7 @@ LifeAnchor v1.3.0 is the current stable Android release. The published APK ident
 | Android devices | RC 2 passed phone-only smoke tests on APIs 26, 31, 33 and 34. RC 4 revision 5 passed the Android 16 layout matrix and verified spoken English commands, an appointment draft, and routine reminder delivery on the OnePlus. Broader English, Hindi and Automatic speech checks, TalkBack, reduced motion, reminder delivery after reboot, device unlock, and two-phone camera pairing remain pending. [Physical QA matrix](PHYSICAL_QA_RC4.md) |
 | Account security | Two synthetic users passed isolated Auth and sharing API tests. Android recovery uses a one-time email code when the approved project is configured. The public QA build leaves it off while the owner approves and stages the hosted reset template and mail settings. [Backend setup](backend.md) |
 | Plans | Profile and the website footer link to the plans. LifeAnchor Free is ₹0. Family Plus is proposed at ₹149/month and is unavailable for purchase. |
-| Release and deployment | GitHub lists v1.3.0 as the latest stable release. The website source uses its APK and release notes. Ryan handles the manual Render deployment. Public RC 3 remains available under the separate QA application ID. |
+| Release and deployment | At this checkpoint, GitHub listed v1.3.0 as stable and the website source used its APK and release notes. Ryan handles the manual Render deployment. Public RC 3 remains available under the separate QA application ID. |
 
 Use the [accessibility audit](ACCESSIBILITY_AUDIT.md) for the scope of device checks and a consent-based usability protocol.
 
