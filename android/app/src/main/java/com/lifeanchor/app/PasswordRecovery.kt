@@ -9,7 +9,7 @@ internal fun MainActivity.openPasswordRecovery(initialEmail: String) {
     openPanel("Reset your password") { panel ->
         val instruction = "Enter the email you use for LifeAnchor."
         copy(instruction)
-        listenControl("Listen to instructions", status()) { instruction }
+        listenControl("Listen to instructions") { instruction }
         val email = field("Account email", initial = initialEmail,
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS)
         val feedback = status()
@@ -30,14 +30,14 @@ internal fun MainActivity.openPasswordRecovery(initialEmail: String) {
                 }.onFailure { feedback.text = "Couldn’t send a code right now. Try again later." }
             }
         }
-        action("Cancel", Tone.TEXT) { panel.cancel() }
+        action("Cancel", Tone.SECONDARY) { panel.cancel() }
     }
 }
 
 private fun MainActivity.openPasswordChange(address: String) {
     openPanel("Choose a new password") { panel ->
         copy("If an account uses $address, a code will arrive in that inbox.")
-        listenControl("Listen to instructions", status()) { "Get the code from your email, then enter a new password." }
+        listenControl("Listen to instructions") { "Get the code from your email, then enter a new password." }
         val code = field("Code from email", inputType = InputType.TYPE_CLASS_NUMBER).apply {
             filters = arrayOf(InputFilter.LengthFilter(6))
             isSaveEnabled = false
@@ -78,7 +78,7 @@ private fun MainActivity.openPasswordChange(address: String) {
                 }
             }
         }
-        action("Request a new code", Tone.TEXT) { openPasswordRecovery(address) }
-        action("Cancel", Tone.TEXT) { panel.cancel() }
+        action("Request a new code", Tone.SECONDARY) { openPasswordRecovery(address) }
+        action("Cancel", Tone.SECONDARY) { panel.cancel() }
     }
 }

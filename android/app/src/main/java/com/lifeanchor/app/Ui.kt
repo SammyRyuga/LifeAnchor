@@ -9,6 +9,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.Typeface
+import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
@@ -33,7 +34,7 @@ import android.widget.LinearLayout
 import android.widget.Switch
 import android.widget.TextView
 
-enum class Tone { MIC, KEYBOARD, PRIMARY, SECONDARY, TEXT, LAVENDER, BLUE }
+enum class Tone { MIC, KEYBOARD, PRIMARY, SECONDARY, DESTRUCTIVE, LAVENDER, BLUE }
 
 internal object UiSpace {
     const val XS = 4
@@ -315,7 +316,7 @@ internal fun LinearLayout.backAndSkip(onBack: () -> Unit, onSkip: (() -> Unit)? 
     }
     addView(row)
     val back = row.action("Back", Tone.SECONDARY, onBack)
-    val skip = row.action("Skip tutorial", Tone.TEXT, onSkip)
+    val skip = row.action("Skip tutorial", onClick = onSkip)
     if (row.orientation == LinearLayout.HORIZONTAL) {
         listOf(back, skip).forEach { control ->
             control.layoutParams = (control.layoutParams as LinearLayout.LayoutParams).apply {
@@ -374,7 +375,7 @@ fun LinearLayout.action(text: String, tone: Tone = Tone.SECONDARY, onClick: () -
         Tone.MIC -> Palette.yellow
         Tone.PRIMARY -> Palette.mint
         Tone.SECONDARY -> Palette.surface
-        Tone.TEXT -> Palette.paper
+        Tone.DESTRUCTIVE -> Palette.rose
         Tone.LAVENDER -> Palette.lavender
         Tone.BLUE, Tone.KEYBOARD -> Palette.blue
     }
@@ -388,15 +389,9 @@ fun LinearLayout.action(text: String, tone: Tone = Tone.SECONDARY, onClick: () -
         minWidth = context.dp(UiSpace.TARGET)
         minimumHeight = minHeight
         stateListAnimator = null
-        themeControl(fill, offset = if (tone == Tone.PRIMARY || tone == Tone.MIC) 2 else 0,
-            border = if (tone == Tone.TEXT) 0 else 1)
+        themeControl(fill, offset = if (tone == Tone.PRIMARY || tone == Tone.MIC) 2 else 0)
         setPadding(context.dp(UiSpace.M), context.dp(UiSpace.S), context.dp(UiSpace.M), context.dp(UiSpace.S))
-        if (tone == Tone.KEYBOARD) {
-            setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_type_question, 0, 0, 0)
-            compoundDrawablePadding = context.dp(8)
-            val iconSpace = compoundDrawablesRelative[0].intrinsicWidth + compoundDrawablePadding
-            setPaddingRelative(paddingStart, paddingTop, paddingEnd + iconSpace, paddingBottom)
-        }
+        if (tone == Tone.KEYBOARD) leadingIcon(R.drawable.ic_type_question)
         setOnClickListener { onClick() }
         val params = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         params.topMargin = context.dp(UiSpace.S)
@@ -469,6 +464,16 @@ internal fun LinearLayout.accessoryRow(anchor: View): LinearLayout {
         this@accessoryRow.addView(this, index, previous)
         addView(anchor, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
     }
+}
+
+internal fun Button.leadingIcon(resource: Int) {
+    val icon = context.getDrawable(resource)?.mutate() ?: return
+    val width = icon.intrinsicWidth
+    val height = icon.intrinsicHeight
+    icon.setBounds(0, 0, width, height)
+    val balance = ColorDrawable(Color.TRANSPARENT).apply { setBounds(0, 0, width, height) }
+    setCompoundDrawablesRelative(icon, null, balance, null)
+    compoundDrawablePadding = context.dp(UiSpace.S)
 }
 
 internal fun Button.accessoryIcon(resource: Int) {

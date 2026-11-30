@@ -36,7 +36,7 @@ fun MainActivity.renderFamily() {
         action("Manage memories", Tone.LAVENDER) { navigate(Screen.FAMILY_MEMORY) }
         action("Record activities", Tone.BLUE) { navigate(Screen.FAMILY_EVENTS) }
         action("Teach a routine") { navigate(Screen.FAMILY_GUIDES) }
-        action("Family space access", Tone.TEXT) { openFamilyAccess() }
+        action("Family space access", Tone.SECONDARY) { openFamilyAccess() }
         gap(8)
         card {
             heading("Today’s overview")
@@ -50,7 +50,7 @@ fun MainActivity.renderFamily() {
                     eyebrow(eventSummary(event))
                 }
                 if (eventsToday.size > 3) {
-                    action("View all activities", Tone.TEXT) { navigate(Screen.FAMILY_EVENTS) }
+                    action("View all activities", Tone.SECONDARY) { navigate(Screen.FAMILY_EVENTS) }
                 }
             }
         }
@@ -200,18 +200,18 @@ internal fun MainActivity.renderMemoryEditor(memory: Memory?, destination: Scree
             aliases.hint = hints.alias
         }
         name = field("Name", examples.name, memory?.name ?: draft?.name.orEmpty()).limited(80)
-        this@renderMemoryEditor.dictation(this, "Dictate name", name) { transcript ->
+        this@renderMemoryEditor.dictateField(this, "Dictate name", name) { transcript ->
             name.setText(transcript)
             name.requestFocus()
         }
         detail = field("Answer to read aloud", examples.answer, memory?.detail ?: draft?.detail.orEmpty(), lines = 3).limited(480)
-        this@renderMemoryEditor.dictation(this, "Dictate answer", detail) { transcript ->
+        this@renderMemoryEditor.dictateField(this, "Dictate answer", detail) { transcript ->
             detail.setText(transcript)
             detail.requestFocus()
         }
         aliases = field("Other ways to ask (Optional)", examples.alias,
             memory?.aliases?.joinToString(", ").orEmpty()).limited(240)
-        this@renderMemoryEditor.dictation(this, "Dictate other ways to ask", aliases) { transcript ->
+        this@renderMemoryEditor.dictateField(this, "Dictate other ways to ask", aliases) { transcript ->
             aliases.setText(transcript)
             aliases.requestFocus()
         }
@@ -241,7 +241,7 @@ internal fun MainActivity.renderMemoryEditor(memory: Memory?, destination: Scree
         }
         action("Cancel") { navigate(destination) }
         if (memory != null) {
-            action("Delete memory", Tone.TEXT) {
+            action("Delete memory", Tone.DESTRUCTIVE) {
                 confirmDelete(memory.name, "memory", memory.id, destination, feedback, memory.recordedByYou)
             }
         }
@@ -294,6 +294,7 @@ private fun MainActivity.renderEventEditor(event: DayEvent?, destination: Screen
         val types = EventType.entries
         val type = choice("Type", types.map { it.label }, event?.type?.ordinal ?: EventType.ACTIVITY.ordinal)
         val title = field("Title", "For example, Morning walk", event?.title ?: initialTitle).limited(120)
+        dictateField(this, "Dictate activity title", title)
         val date = dateField("Date", event?.day ?: today().toString())
         val time = timeField("Time", event?.time.orEmpty())
         val feedback = status()
@@ -314,7 +315,7 @@ private fun MainActivity.renderEventEditor(event: DayEvent?, destination: Screen
         }
         action("Cancel") { navigate(destination) }
         if (event != null) {
-            action("Delete activity", Tone.TEXT) {
+            action("Delete activity", Tone.DESTRUCTIVE) {
                 confirmDelete(event.title, "event", event.id, destination, feedback, event.recordedByYou)
             }
         }
@@ -334,9 +335,8 @@ internal fun MainActivity.renderActivityReview(words: String, destination: Scree
         eyebrow("Activities · Draft")
         heading("Review dictation")
         gap()
-        copy(words)
-        val listenStatus = status()
-        listenControl("Listen to what I said", listenStatus) { words }
+        transcriptPreview(words)
+        listenControl("Listen to what I said") { words }
         if (drafts.isEmpty()) {
             card {
                 heading("No activity to save")
@@ -356,6 +356,7 @@ internal fun MainActivity.renderActivityReview(words: String, destination: Scree
                 heading(draft.type.label)
                 val type = choice("Type", types.map { it.label }, draft.type.ordinal)
                 val title = field("Title", initial = draft.title).limited(120)
+                dictateField(this, "Dictate activity title", title)
                 val day = dateField("Date", draft.day?.toString().orEmpty())
                 val time = timeField("Time", draft.time)
                 entry = ReviewEntry(newId(), type, title, day, time)
@@ -385,7 +386,7 @@ internal fun MainActivity.renderActivityReview(words: String, destination: Scree
                 }
             }
         }
-        action("Discard draft", Tone.TEXT) { navigate(destination) }
+        action("Discard draft", Tone.DESTRUCTIVE) { navigate(destination) }
     }
 }
 
@@ -426,7 +427,7 @@ fun renderRequestCards(host: LinearLayout, requests: List<Question>, review: ((Q
                 copy(reply)
                 eyebrow("Reported by ${request.author}")
                 copy(timestamp(replyAt))
-                if (listenToReplies) listenControl("Listen to reply", status()) {
+                if (listenToReplies) listenControl("Listen to reply") {
                     "$reply. Reported by ${request.author}. ${timestamp(replyAt)}."
                 }
             }
@@ -448,7 +449,9 @@ fun MainActivity.renderFamilyReply(request: Question, connected: Boolean = false
             copy("Only enter a lunch time if you can confirm it.")
             timeField("Confirmed lunch time · IST", "")
         } else {
-            field("Answer to read aloud", "Write a short, confirmed answer.", lines = 3).limited(480)
+            field("Answer to read aloud", "Write a short, confirmed answer.", lines = 3).limited(480).also {
+                dictateField(this, "Dictate reply", it)
+            }
         }
         val feedback = status()
         gap(5)
@@ -573,7 +576,7 @@ internal fun MainActivity.saveLocalChange(
 private fun MainActivity.confirmDelete(
     name: String, kind: String, id: String, screen: Screen, feedback: android.widget.TextView, recordedByYou: Boolean,
 ) {
-    confirmAction("Delete $name?", "This will remove the saved record from this phone.", "Delete", "Cancel") {
+    confirmAction("Delete $name?", "This will remove the saved record from this phone.", "Delete", "Cancel", acceptTone = Tone.DESTRUCTIVE) {
         saveLocalChange(feedback, screen, recordedByYou) { store.delete(kind, id) }
     }
 }

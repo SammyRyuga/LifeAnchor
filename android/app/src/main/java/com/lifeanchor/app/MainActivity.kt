@@ -56,7 +56,8 @@ class MainActivity : Activity() {
     lateinit var cloud: CloudLunch
         private set
     val displayName: String get() = cloud.displayName ?: store.profileName
-    private var visible = false
+    internal var visible = false
+        private set
 
     var familyUnlocked = false
     var lastQuestion = ""

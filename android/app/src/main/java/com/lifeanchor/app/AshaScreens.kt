@@ -102,13 +102,15 @@ private fun MainActivity.homeQuestionControls(
     if (isTutorialVisible) input.practiceHighlight()
     val speechAvailable = voice.canRecognize
     lateinit var mic: MicrophoneControl
-    lateinit var cancel: Button
     lateinit var feedback: TextView
-    lateinit var interim: TextView
+    lateinit var capture: CapturePresentation
     val inputHelp = words("Ask about a memory, your day, or a routine.", "किसी याद, आज की गतिविधि या दिनचर्या के बारे में पूछें।")
 
     fun askTyped() {
-        if (speechAvailable) mic.cancel()
+        if (speechAvailable) {
+            mic.cancel()
+            capture.status("")
+        }
         getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(input.windowToken, 0)
         submit(input.text.toString(), store.language)
     }
@@ -118,24 +120,18 @@ private fun MainActivity.homeQuestionControls(
             words("Finish listening", "सुनना पूरा करें"), iconOnly = true) {
             voice.listen(
                 store.language, store.speechMode,
-                status = { message -> if (host.isAttachedToWindow) feedback.text = message },
-                onPhase = { phase -> if (host.isAttachedToWindow) {
+                status = { if (input.isAttachedToWindow) capture.status(it) },
+                onPhase = { phase -> if (input.isAttachedToWindow) {
                     mic.update(phase)
-                    cancel.visibility = if (phase == null) View.INVISIBLE else View.VISIBLE
-                    if (phase == null || phase == VoiceInputPhase.PREPARING) interim.text = ""
-                    feedback.text = when (phase) {
-                        null -> inputHelp
-                        VoiceInputPhase.PREPARING -> words("Getting ready…", "तैयार हो रहा है…")
-                        VoiceInputPhase.LISTENING -> words("Listening…", "सुन रहा है…")
-                        VoiceInputPhase.PROCESSING -> words("Checking your words…", "आपके शब्द समझ रहा है…")
-                    }
+                    capture.phase(phase)
+                    feedback.text = if (phase == null) inputHelp else ""
                 } },
-                onPartial = { if (host.isAttachedToWindow) interim.text = it },
+                onPartial = { if (input.isAttachedToWindow) capture.partial(it) },
                 onUncertain = { spoken, language -> if (host.isAttachedToWindow) {
                     openTypedQuestion(spoken) { submit(it, speechLanguage(null, it, language)) }
                 } },
                 onNoSpeech = { if (host.isAttachedToWindow) {
-                    feedback.text = words("I didn’t catch that. Try again or type your question.", "मैं सुन नहीं पाया। फिर कोशिश करें या अपना सवाल लिखें।")
+                    capture.status(words("I didn’t catch that. Try again or type your question.", "मैं सुन नहीं पाया। फिर कोशिश करें या अपना सवाल लिखें।"))
                 } },
             ) { spoken, language ->
                 if (host.isAttachedToWindow) submit(spoken, language)
@@ -151,20 +147,24 @@ private fun MainActivity.homeQuestionControls(
         LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT,
     ).apply { marginStart = dp(UiSpace.S) }
     if (speechAvailable) {
-        val controls = if (inlineAsk) row else host.accessoryRow(ask)
-        cancel = controls.iconAction(words("Cancel listening", "सुनना रद्द करें"), R.drawable.ic_context_close) {
+        capture = CapturePresentation(host, if (inlineAsk) row else ask,
+            cancelLabel = words("Cancel listening", "सुनना रद्द करें"),
+            cancelCaption = words("Cancel", "रद्द करें"),
+            phaseLabel = { phase ->
+                when (phase) {
+                    VoiceInputPhase.PREPARING -> words("Getting ready…", "तैयार हो रहा है…")
+                    VoiceInputPhase.LISTENING -> words("Listening…", "सुन रहा है…")
+                    VoiceInputPhase.PROCESSING -> words("Checking your words…", "आपके शब्द समझ रहा है…")
+                }
+            },
+        ) {
             mic.cancel()
-            feedback.text = words("Listening cancelled.", "सुनना रद्द किया गया।")
-        }.apply { visibility = View.INVISIBLE }
+            capture.phase(null)
+            capture.status(words("Listening cancelled.", "सुनना रद्द किया गया।"))
+        }
     }
     host.gap(UiSpace.XS)
     feedback = host.status(inputHelp)
-    interim = host.status().apply {
-        maxLines = 1
-        ellipsize = android.text.TextUtils.TruncateAt.END
-        accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_NONE
-        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-    }
     return feedback
 }
 
@@ -179,6 +179,7 @@ fun MainActivity.renderHome() {
     }
     lateinit var micStatus: TextView
     lateinit var refreshReceipt: () -> Unit
+    var answerPlayback: ListenControl? = null
     var requestedAtDay = today()
     var askSequence = 0
     var sharedPending = false
@@ -197,7 +198,7 @@ fun MainActivity.renderHome() {
             resultArea.requestRectangleOnScreen(Rect(0, 0, resultArea.width, minOf(resultArea.height, dp(140))))
         }
         val accessibility = getSystemService(android.view.accessibility.AccessibilityManager::class.java)
-        if (speakAutomatically && !accessibility.isTouchExplorationEnabled) speak(spokenAnswer(response), micStatus, language)
+        if (speakAutomatically && visible && !accessibility.isTouchExplorationEnabled) answerPlayback?.play(language)
     }
 
     fun submitQuestion(voiceOrText: String, language: Language = store.language) {
@@ -286,6 +287,7 @@ fun MainActivity.renderHome() {
     host.addView(resultArea)
 
     refreshReceipt = {
+        answerPlayback = null
         resultArea.removeAllViews()
         val answer = lastAnswer
         val language = lastAnswerLanguage ?: store.language
@@ -378,7 +380,7 @@ fun MainActivity.renderHome() {
                         refreshReceipt()
                     }
                 }
-                listenControl(words("Listen", "सुनें"), micStatus) { spokenAnswer(answer) }
+                answerPlayback = listenControl(words("Listen", "सुनें")) { spokenAnswer(answer) }
             }
         }
     }
@@ -417,7 +419,10 @@ private fun MainActivity.openTypedQuestion(transcript: String = "", onAsk: (Stri
         else words("Type your question", "अपना सवाल लिखें")
     val typeImmediately = !reviewing && getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled != true
     openPanel(title, animateEntry = true, showKeyboard = typeImmediately) { dialog ->
-        if (reviewing) copy(words("Edit the words if needed, then tap Ask.", "ज़रूरत हो तो शब्द ठीक करें, फिर पूछें दबाएँ।"))
+        if (reviewing) {
+            transcriptPreview(transcript)
+            copy(words("Edit the words if needed, then tap Ask.", "ज़रूरत हो तो शब्द ठीक करें, फिर पूछें दबाएँ।"))
+        }
         val input = field(
             words("Your question", "आपका सवाल"),
             words("What’s on today?", "आज क्या है?"),
@@ -444,7 +449,7 @@ private fun MainActivity.openTypedQuestion(transcript: String = "", onAsk: (Stri
             onAsk(question)
         }
         action(words("Ask", "पूछें"), Tone.PRIMARY, ::submit)
-        action(words("Cancel", "रद्द करें"), Tone.TEXT) { dialog.cancel() }
+        action(words("Cancel", "रद्द करें"), Tone.SECONDARY) { dialog.cancel() }
         input.setOnEditorActionListener { _, action, event ->
             val enter = event?.keyCode == KeyEvent.KEYCODE_ENTER && event.isShiftPressed == false
             if (action != EditorInfo.IME_ACTION_GO && !enter) return@setOnEditorActionListener false
@@ -478,7 +483,6 @@ fun MainActivity.renderRemember() {
     }
     val date = today().toString()
     val search = host.field(words("Find a memory", "याद ढूँढें"), words("Search by name", "नाम से खोजें"))
-    val playbackStatus = host.status()
     val matches = host.status()
     val results = answerSection().apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_NONE }
     host.addView(results)
@@ -521,7 +525,7 @@ fun MainActivity.renderRemember() {
                             eyebrow(if (latest.recordedByYou) words("Recorded by you", "आपने दर्ज किया")
                                 else words("Reported by ${latest.author}", "${latest.author} ने दर्ज किया"))
                             copy(recordedTime(latest.recordedAt))
-                            listenControl(words("Listen", "सुनें"), playbackStatus) {
+                            listenControl(words("Listen", "सुनें")) {
                                 spokenAnswer(memoryAnswer(latest, location = false, store.language))
                             }
                         }
@@ -565,7 +569,7 @@ fun MainActivity.renderDay(selection: String? = null) {
             }
         }.apply { if (isTutorialVisible) practiceHighlight() }
         action(words("Record an activity", "गतिविधि दर्ज करें")) { navigate(Screen.LOCAL_ACTIVITY) }
-        if (!isToday) action(words("Back to today", "आज पर लौटें"), Tone.TEXT) { navigate(Screen.DAY) }
+        if (!isToday) action(words("Back to today", "आज पर लौटें"), Tone.SECONDARY) { navigate(Screen.DAY) }
     }
     if (isTutorialVisible) return
     val time = openedAt.toLocalTime()
@@ -576,13 +580,13 @@ fun MainActivity.renderDay(selection: String? = null) {
     host.eyebrow(words("Daily record", "दिन का रिकॉर्ड"))
     val summary = dayOverview(date, current, time, all, store.language, use24Hour,
         LifeNotifications(this).agendaReminders(store.routines(), openedAt))
-    host.listenControl(words("Listen to this day", "इस दिन की जानकारी सुनें"), host.status()) { summary.message }
+    host.listenControl(words("Listen to this day", "इस दिन की जानकारी सुनें")) { summary.message }
     if (events.isEmpty()) {
         host.card {
             illustration(R.drawable.illustration_calendar, 66)
             copy(if (isToday) words("Nothing has been logged for today yet.", "आज के लिए अभी कुछ दर्ज नहीं है।")
                 else words("Nothing has been logged for this date.", "इस तारीख के लिए कुछ दर्ज नहीं है।"))
-            if (isToday) action(words("Ask about today", "आज के बारे में पूछें"), Tone.TEXT) { navigate(Screen.HOME) }
+            if (isToday) action(words("Ask about today", "आज के बारे में पूछें"), Tone.SECONDARY) { navigate(Screen.HOME) }
         }
     } else {
         val conflictingMeals = events.filter { it.type in setOf(EventType.BREAKFAST, EventType.LUNCH, EventType.DINNER) }
@@ -620,13 +624,12 @@ fun MainActivity.renderQuestions() {
     host.heading(words("Questions on this phone", "इस फ़ोन के सवाल"))
     host.copy(words("These questions and replies stayed on this phone.", "ये सवाल और जवाब इसी फ़ोन पर रहे।"))
     val questions = store.questions().sortedByDescending { it.askedAt }
-    val playbackStatus = host.status()
     host.gap()
     if (questions.isEmpty()) {
         host.card {
             illustration(R.drawable.illustration_trusted, 62)
             copy(words("You haven’t shared a question yet.", "आपने अभी तक कोई सवाल साझा नहीं किया है।"))
-            action(words("Go to Ask aloud", "बोलकर पूछें"), Tone.TEXT) { navigate(Screen.HOME) }
+            action(words("Go to Ask aloud", "बोलकर पूछें"), Tone.SECONDARY) { navigate(Screen.HOME) }
         }
         return
     }
@@ -649,7 +652,7 @@ fun MainActivity.renderQuestions() {
                 copy(reply)
                 eyebrow(words("Reported by ${item.author}", "${item.author} ने दर्ज किया"))
                 copy(recordedTime(repliedAt))
-                action(words("Listen to reply", "जवाब सुनें"), Tone.TEXT) { speak(reply, playbackStatus) }
+                listenControl(words("Listen to reply", "जवाब सुनें"), store.language) { reply }
             }
         }
     }

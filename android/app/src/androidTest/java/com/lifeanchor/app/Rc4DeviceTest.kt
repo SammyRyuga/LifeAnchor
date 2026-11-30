@@ -339,7 +339,7 @@ class Rc4DeviceTest {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity {
                 it.navigate(Screen.FAMILY_MEMORY)
-                assertTrue(it.shows("Unlock family space"))
+                assertTrue(it.shows("Unlock Family space"))
                 assertFalse(it.shows("Add a memory"))
                 it.enter("Family passcode", "Fixture709")
                 it.button("Unlock").performClick()

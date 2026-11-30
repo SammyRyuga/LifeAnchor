@@ -1,9 +1,13 @@
 # LifeAnchor stabilization progress
 
+## Android UI polish QA
+
+- Candidate `1.3.3-ui-qa.1` (13014) is based on public v1.3.2 (7). It adds outlined secondary and destructive actions, attached capture and transcript review, field-specific microphones and answer-scoped playback. [Screen audit and QA evidence](ANDROID_FINAL_UI_POLISH.md)
+
 ## Approved Android development baseline
 
 - The owner approved `1.3.2-ui-qa.3` (13013), built from `31419bf1fd2a436ba999736575332b57de8c979f`, as the development baseline. It restores the original visual styling, keeps the improved layouts, and adds a clock button next to time fields. [QA.3 evidence](ANDROID_VISUAL_IDENTITY.md)
-- The README shows the approved build using genuine emulator captures and fictional data. QA.3 remains an internal build, and v1.3.0 remains the latest public stable release. [Initial UI review](ANDROID_UI_OVERHAUL.md)
+- The README shows the approved build using genuine emulator captures and fictional data. QA.3 was an internal build. At that checkpoint the public stable release was v1.3.0. [Initial UI review](ANDROID_UI_OVERHAUL.md)
 - Final regression verified the approved APK hash, the private scanner launch, manual invitation fallback and restoration after recreation, and QR decoding. The 39 JVM tests, four Node tests, two Compose browser suites, and disposable PostgreSQL assertions passed. Live two-phone camera scanning and the remaining physical release checks stay on the checklist. [Verification](ANDROID_VISUAL_IDENTITY.md#development-baseline-verification)
 
 ## v1.3.1 physical QA candidate
