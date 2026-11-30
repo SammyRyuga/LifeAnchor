@@ -2,6 +2,18 @@ services:
   - type: web
     name: life-anchor
     runtime: static
-    buildCommand: 'test -s site/index.html && test -s site/plans.html && test -s site/product.css && test -s site/appearance.css && test -s site/appearance.js && test -s site/demo-links.js && test -s site/screenshots/rc4-phone-quick-memory.webp && test -s site/screenshots/rc4-phone-routine.webp && test -s site/screenshots/rc4-optional-name.webp && test -s site/screenshots/rc4-dark-home.webp'
+    buildCommand: >-
+      test -s site/index.html &&
+      test -s site/plans.html &&
+      test -s site/product.css &&
+      test -s site/appearance.css &&
+      test -s site/appearance.js &&
+      test -s site/demo-links.js &&
+      test -s site/favicon.svg &&
+      test -s site/screenshots/qa-1-home.webp &&
+      test -s site/screenshots/qa-1-transcript-dark.webp &&
+      test -s site/screenshots/qa-1-remember.webp &&
+      test -s site/screenshots/qa-1-routine-editor.webp &&
+      test -s site/screenshots/qa-1-family-invitation.webp
     staticPublishPath: ./site
     autoDeployTrigger: 'off'
