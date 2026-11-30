@@ -216,13 +216,13 @@ fun MainActivity.renderSignIn(fromWelcome: Boolean, fromInvitation: Boolean, fro
         }
         if (BuildConfig.LIFE_ANCHOR_RECOVERY_CODES && BuildConfig.LIFE_ANCHOR_URL.isNotBlank() &&
             BuildConfig.LIFE_ANCHOR_PUBLISHABLE_KEY.isNotBlank()) {
-            action("Forgot password?", Tone.TEXT) { openPasswordRecovery(email.text.toString().trim()) }
+            action("Forgot password?", Tone.SECONDARY) { openPasswordRecovery(email.text.toString().trim()) }
         }
     }
-    host.action("Create account", Tone.TEXT) {
+    host.action("Create account", Tone.SECONDARY) {
         navigate(Screen.SIGN_UP, if (fromInvitation) FAMILY_INVITE_SIGN_IN else if (fromStart) FAMILY_START_SIGN_IN else if (fromWelcome) "welcome" else null)
     }
-    host.action(if (fromWelcome) "Back to welcome" else "Back to Family sharing", Tone.TEXT) {
+    host.action(if (fromWelcome) "Back to welcome" else "Back to Family sharing", Tone.SECONDARY) {
         if (fromWelcome) openWelcomeSetup() else navigate(Screen.CONNECTED)
     }
 }
@@ -230,7 +230,7 @@ fun MainActivity.renderSignIn(fromWelcome: Boolean, fromInvitation: Boolean, fro
 private fun MainActivity.showUnavailableAccountEntry(fromWelcome: Boolean): Boolean {
     if (familyConnectionAvailable) return false
     content.card { copy(FAMILY_CONNECTION_UNAVAILABLE) }
-    content.action(if (fromWelcome) "Back to welcome" else "Back to Family sharing", Tone.TEXT) {
+    content.action(if (fromWelcome) "Back to welcome" else "Back to Family sharing", Tone.SECONDARY) {
         if (fromWelcome) openWelcomeSetup() else navigate(Screen.CONNECTED)
     }
     return true

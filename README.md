@@ -50,9 +50,9 @@ Open **Profile → Settings → Appearance** and choose **Light**, **Dark**, or 
 
 ### Approved Android development baseline
 
-**1.3.2 UI QA.3** (version code **13013**) retains LifeAnchor’s solid offset shadows, dark outlines, and original light and dark palettes. It improves onboarding, the guided tour, large-text layouts, and the organization of Profile and Settings. Compact microphone controls sit beside the field they apply to. Activities and appointments use matching calendar and clock buttons beside their date and time fields.
+**1.3.3-ui-qa.1** (version code **13014**) passed the owner’s physical UI review. Dictation feedback and transcript review now sit beside the relevant input. Compact microphones cover memory details, activity titles, routine fields, and written family replies. Playback stays on the answer’s Listen control. Secondary actions have visible outlines, and destructive actions use a rose outline and fill. [Screen audit and QA evidence](docs/ANDROID_FINAL_UI_POLISH.md)
 
-These screenshots are genuine Android emulator captures from the approved QA APK. Records and the invitation QR use fictional fixtures. [Visual and device verification](docs/ANDROID_VISUAL_IDENTITY.md)
+The gallery shows genuine emulator captures from the earlier 1.3.2 UI QA.3 baseline. Records and the invitation QR use fictional fixtures. [QA.3 visual and device verification](docs/ANDROID_VISUAL_IDENTITY.md)
 
 <p>
   <a href="docs/screenshots/ui-qa-3/welcome.png"><img src="docs/screenshots/ui-qa-3/welcome.png" width="148" alt="Welcome with an illustration and a Get started action"></a>
@@ -102,18 +102,19 @@ Personal memories, activities, routines, and their audio stay in private applica
 
 | Channel | Install or review |
 | --- | --- |
-| Stable · v1.3.0 | [APK](https://github.com/SammyRyuga/LifeAnchor/releases/download/v1.3.0/LifeAnchor-1.3.0.apk) · [SHA-256](https://github.com/SammyRyuga/LifeAnchor/releases/download/v1.3.0/LifeAnchor-1.3.0.apk.sha256) · [Release notes](https://github.com/SammyRyuga/LifeAnchor/releases/tag/v1.3.0) |
+| Stable · v1.3.2 | [APK](https://github.com/SammyRyuga/LifeAnchor/releases/download/v1.3.2/LifeAnchor-1.3.2.apk) · [SHA-256](https://github.com/SammyRyuga/LifeAnchor/releases/download/v1.3.2/LifeAnchor-1.3.2.apk.sha256) · [Release notes](https://github.com/SammyRyuga/LifeAnchor/releases/tag/v1.3.2) |
+| Earlier stable · v1.3.0 | [APK](https://github.com/SammyRyuga/LifeAnchor/releases/download/v1.3.0/LifeAnchor-1.3.0.apk) · [SHA-256](https://github.com/SammyRyuga/LifeAnchor/releases/download/v1.3.0/LifeAnchor-1.3.0.apk.sha256) · [Release notes](https://github.com/SammyRyuga/LifeAnchor/releases/tag/v1.3.0) |
 | Earlier stable · v1.2.5 | [Release notes and downloads](https://github.com/SammyRyuga/LifeAnchor/releases/tag/v1.2.5) |
 | Public testing · v1.3.0 RC 3 | [QA APK](https://github.com/SammyRyuga/LifeAnchor/releases/download/v1.3.0-rc.3/LifeAnchor-1.3.0-rc.3-qa.apk) · [Testing notes and checksum](https://github.com/SammyRyuga/LifeAnchor/releases/tag/v1.3.0-rc.3) |
 
-The approved **1.3.2 UI QA.3** APK is an internal development build. The QA package installs separately from the stable app. Use fictional records when testing. [Public product website](https://life-anchor.onrender.com/)
+The approved **1.3.3-ui-qa.1** APK is an internal build that installs separately from the stable app. Use fictional records when testing. [Public product website](https://life-anchor.onrender.com/)
 
 ## Development and verification
 
 - **Android** takes JDK 17 and Android SDK Platform 36. From `android/`, run `./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug`. Use `gradlew.bat` on Windows. Connected QA builds require the project's approved publishable client settings. [Build and install](docs/android.md)
 - **Browser and database** checks cover the local demo with synthetic audio and household access rules against disposable PostgreSQL. [Commands and observed results](docs/QA_REPORT.md)
-- **Device testing** separates emulator regression results from OnePlus verification and earlier owner-confirmed speech and playback. [QA.3 verification](docs/ANDROID_VISUAL_IDENTITY.md) · [Physical QA history](docs/PHYSICAL_QA_RC4.md)
-- **Known limitations.** Android 12 or later and compatible installed models are required for on-device recognition. Automatic language switching and interim transcripts vary by device. Saved text keeps its original language. Android can delay reminders. Physical upgrade with the stable signer, live-account migration, a QA.3 two-phone camera scan and attributed reply after reconnect, extended Hindi recognition, physical TalkBack, and reminders after reboot remain pending. [Release checklist](docs/RELEASE_READINESS.md)
+- **Device testing** records the owner’s QA.1 physical UI approval separately from the emulator tests, including a QA.3-to-QA.1 upgrade with synthetic records and 200% text checks. [QA.1 verification](docs/ANDROID_FINAL_UI_POLISH.md) · [Physical QA history](docs/PHYSICAL_QA_RC4.md)
+- **Known limitations.** Android 12 or later and compatible installed models are required for on-device recognition. Automatic language switching and interim transcripts vary by device. Saved text keeps its original language. Android can delay reminders. Physical upgrade with the stable signer, live-account migration, two-phone camera scanning and attributed replies after reconnect, extended Hindi recognition, physical TalkBack, and reminders after reboot remain pending. [Release checklist](docs/RELEASE_READINESS.md)
 
 ## Plans and submission
 

@@ -100,7 +100,7 @@ class FamilyInviteScannerActivity : Activity() {
                 setResult(RESULT_OK, Intent().putExtra(ENTER_CODE, true))
                 finish()
             }
-            action("Cancel", Tone.TEXT) { finish() }
+            action("Cancel") { finish() }
         }
         page.addView(contentColumn(content), FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         setContentView(page)

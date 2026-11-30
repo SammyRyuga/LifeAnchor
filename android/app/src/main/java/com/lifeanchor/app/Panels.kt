@@ -105,12 +105,13 @@ fun MainActivity.confirmAction(
     accept: String,
     cancel: String,
     onCancel: () -> Unit = {},
+    acceptTone: Tone = Tone.PRIMARY,
     onConfirm: () -> Unit,
 ) {
     openPanel(title, onCancel) { dialog ->
         gap(5)
         copy(message)
-        action(accept, Tone.PRIMARY) {
+        action(accept, acceptTone) {
             dialog.dismiss()
             onConfirm()
         }
@@ -149,7 +150,7 @@ fun MainActivity.chooseDate(initial: LocalDate, language: Language = Language.EN
                     date.requestFocus()
                 }
             }
-            action(if (hindi) "रद्द करें" else "Cancel", Tone.TEXT) { dialog.cancel() }
+            action(if (hindi) "रद्द करें" else "Cancel", Tone.SECONDARY) { dialog.cancel() }
             return@openPanel
         }
         val monthLabel = heading(month.format(monthFormat)).apply {
@@ -227,7 +228,7 @@ fun MainActivity.chooseDate(initial: LocalDate, language: Language = Language.EN
             month = YearMonth.from(currentDay)
             updateCalendar()
         }
-        val cancel = shortcuts.action(if (hindi) "रद्द करें" else "Cancel", Tone.TEXT) { dialog.cancel() }
+        val cancel = shortcuts.action(if (hindi) "रद्द करें" else "Cancel", Tone.SECONDARY) { dialog.cancel() }
         for (button in listOf(today, cancel)) {
             button.layoutParams = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply {
                 setMargins(dp(4), dp(4), dp(4), dp(4))

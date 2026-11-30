@@ -56,8 +56,8 @@ android {
 androidComponents {
     onVariants(selector().withBuildType('qa')) { variant ->
         variant.outputs.each { output ->
-            output.versionName.set('1.3.2-ui-qa.3')
-            output.versionCode.set(13013)
+            output.versionName.set('1.3.3-ui-qa.1')
+            output.versionCode.set(13014)
         }
     }
 }

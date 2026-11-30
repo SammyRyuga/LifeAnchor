@@ -48,7 +48,7 @@ fun MainActivity.renderGuideList() {
                 progress.paused || progress.index > 0 -> "Continue routine"
                 else -> "Open routine"
             }, Tone.PRIMARY) { navigate(Screen.GUIDE_DETAIL, routine.id) }
-            if (routine.recordedByYou) action("Edit ${routine.name}", Tone.TEXT) { navigate(Screen.LOCAL_ROUTINE, routine.id) }
+            if (routine.recordedByYou) action("Edit ${routine.name}", Tone.SECONDARY) { navigate(Screen.LOCAL_ROUTINE, routine.id) }
         }
     }
 }
@@ -78,7 +78,7 @@ fun MainActivity.renderGuideDetail(id: String?, speakStep: Boolean = false) {
                 heading("You reached the end")
                 copy("You’ve gone through all $total steps.")
                 action("Back to routines", Tone.PRIMARY) { navigate(Screen.GUIDE_LIST) }
-                action("Start over", Tone.TEXT) { confirmGuideRestart(routine) }
+                action("Start over", Tone.SECONDARY) { confirmGuideRestart(routine) }
                 if (speakStep) {
                     val announcement = status()
                     announcement.post { if (announcement.isAttachedToWindow) speak("You reached the end.", announcement, Language.ENGLISH) }
@@ -90,7 +90,7 @@ fun MainActivity.renderGuideDetail(id: String?, speakStep: Boolean = false) {
                 copy("Start from this step whenever you’re ready.")
                 guideAction("Resume routine", R.drawable.ic_step_resume, Tone.PRIMARY) { move(GuideCommand.RESUME, false) }
                 routineVoiceControls(this, paused = true) { move(it, store.autoSpeak) }
-                action("Start over", Tone.TEXT) { confirmGuideRestart(routine) }
+                action("Start over", Tone.SECONDARY) { confirmGuideRestart(routine) }
                 if (speakStep) {
                     val announcement = status()
                     announcement.post { if (announcement.isAttachedToWindow) speak("Your routine is paused.", announcement, Language.ENGLISH) }
@@ -129,10 +129,7 @@ fun MainActivity.renderGuideDetail(id: String?, speakStep: Boolean = false) {
 }
 
 private fun LinearLayout.guideAction(label: String, icon: Int, tone: Tone = Tone.SECONDARY, onClick: () -> Unit) =
-    action(label, tone, onClick).apply {
-        setCompoundDrawablesRelativeWithIntrinsicBounds(icon, 0, 0, 0)
-        compoundDrawablePadding = context.dp(8)
-    }
+    action(label, tone, onClick).apply { leadingIcon(icon) }
 
 private fun MainActivity.routineVoiceControls(
     card: LinearLayout,
@@ -150,34 +147,27 @@ private fun MainActivity.routineVoiceControls(
     val prompt = "Say a command"
     val meter = MicLevelMeter(this).apply { visibility = View.INVISIBLE }
     lateinit var mic: MicrophoneControl
-    lateinit var feedback: TextView
-    lateinit var cancel: Button
+    lateinit var capture: CapturePresentation
     mic = MicrophoneControl(card, voice, prompt) {
         voice.listen(
             store.language, store.speechMode,
-            status = { message -> if (card.isAttachedToWindow && !voice.listening) feedback.text = message },
+            status = { if (card.isAttachedToWindow) capture.status(it) },
             onLevel = meter::showLevel,
             onPhase = { phase ->
                 if (card.isAttachedToWindow) {
                     mic.update(phase)
-                    cancel.visibility = if (phase == null) View.INVISIBLE else View.VISIBLE
-                    feedback.text = when (phase) {
-                        null -> ""
-                        VoiceInputPhase.PREPARING -> "Getting ready…"
-                        VoiceInputPhase.LISTENING -> "Listening… $hint"
-                        VoiceInputPhase.PROCESSING -> "Checking your words…"
-                    }
+                    capture.phase(phase)
                 }
             },
             onUncertain = { heard, _ ->
                 if (card.isAttachedToWindow) {
                     val command = guideCommand(heard, paused)
                     if (command == null || command !in allowed) {
-                        feedback.text = "I heard “$heard”. $hint"
+                        capture.status("I heard “$heard”. $hint")
                     } else openPanel("Use this command?") { dialog ->
                         copy("I heard “$heard”.")
                         action("Confirm command", Tone.PRIMARY) { dialog.dismiss(); onCommand(command) }
-                        action("Keep my place", Tone.TEXT) { dialog.dismiss() }
+                        action("Keep my place", Tone.SECONDARY) { dialog.dismiss() }
                     }
                 }
             },
@@ -197,16 +187,16 @@ private fun MainActivity.routineVoiceControls(
             if (card.isAttachedToWindow) {
                 val command = guideCommand(heard, paused)
                 if (command != null && command in allowed) onCommand(command)
-                else feedback.text = "I heard “$heard”. $hint"
+                else capture.status("I heard “$heard”. $hint")
             }
         }
     }
-    cancel = card.action("Cancel listening", Tone.TEXT) {
+    capture = CapturePresentation(card, mic.button, cancelLabel = "Cancel listening", meter = meter) {
         mic.cancel()
-    }.apply { visibility = View.INVISIBLE }
-    card.copy(hint)
-    card.addView(meter, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(32)))
-    feedback = card.status().apply { minLines = 2 }
+        capture.phase(null)
+        capture.status("Cancelled.")
+    }
+    card.supporting(hint)
 }
 
 private fun MainActivity.routineReminder(routine: Routine, host: LinearLayout = content, family: Boolean = false) {
@@ -243,7 +233,7 @@ private fun MainActivity.routineReminder(routine: Routine, host: LinearLayout = 
             notifications.pauseReminder(routine.id, !paused)
             refresh()
         }
-        if (saved != null) action("Remove reminder", Tone.TEXT) {
+        if (saved != null) action("Remove reminder", Tone.DESTRUCTIVE) {
             notifications.removeReminder(routine.id)
             refresh()
         }
@@ -323,11 +313,13 @@ private class GuideEditor(
         heading(if (original == null) "Create a routine" else "Edit routine")
         copy("Review each step before saving. Each step is shown separately.")
         val name = field("Routine name", "For example, Get ready", original?.name.orEmpty())
+        activity.dictateField(this, "Dictate routine name", name)
         val aliases = field("Other names (Optional)", "Separate names with commas", original?.aliases.orEmpty().joinToString(", "))
+        activity.dictateField(this, "Dictate other routine names", aliases)
 
         val phrase = field("Draft steps", "One step per line", lines = 3)
         val announcement = status()
-        activity.dictation(this, "Dictate a draft", phrase) { words ->
+        activity.dictateField(this, "Dictate a draft", phrase) { words ->
             val draft = guideSteps(words).joinToString("\n")
             phrase.setText(listOf(phrase.text.toString(), draft).filter(String::isNotBlank).joinToString("\n"))
             announcement.text = "Review and edit the draft steps before applying them."
@@ -382,10 +374,10 @@ private class GuideEditor(
             save(name.text.toString().trim(), aliases.text.toString(), consent.isChecked, announcement)
         }
         action("Cancel editing") { activity.navigate(destination) }
-        if (original != null) action("Delete routine", Tone.TEXT) {
+        if (original != null) action("Delete routine", Tone.DESTRUCTIVE) {
             activity.confirmAction(
                 "Delete this routine?", "The steps and saved recordings will be removed from this phone.",
-                "Delete routine", "Keep routine",
+                "Delete routine", "Keep routine", acceptTone = Tone.DESTRUCTIVE,
             ) {
                 if (disposed || activity.store !== store ||
                     !activity.canEditRecord(destination, original.recordedByYou)) return@confirmAction
@@ -430,6 +422,7 @@ private class GuideEditor(
         for ((index, step) in drafts.withIndex()) rows.card {
             eyebrow("Step ${index + 1}")
             val words = field("Step ${index + 1} words", "One short action", step.words, lines = 2)
+            activity.dictateField(this, "Dictate step ${index + 1} instructions", words)
             words.addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
                 override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
@@ -439,9 +432,9 @@ private class GuideEditor(
             })
             val file = step.draftFile ?: store.audio(step.originalAudio)
             if (file != null) {
-                action("Preview recording") { voice.play(file) { announcement.text = it } }
+                guideAction("Preview recording", R.drawable.ic_speaker) { voice.play(file) { announcement.text = it } }
                     .contentDescription = "Preview recording for step ${index + 1}"
-                action("Remove recording", Tone.TEXT) {
+                action("Remove recording", Tone.DESTRUCTIVE) {
                     if (recordingStep != null) {
                         announcement.text = "Finish recording the step first."
                     } else {
@@ -502,7 +495,7 @@ private class GuideEditor(
                     isEnabled = false
                     contentDescription = "Finish recording step ${index + 1}"
                 }
-                cancel = action("Cancel recording", Tone.TEXT) {
+                cancel = action("Cancel recording", Tone.SECONDARY) {
                     voice.cancelPendingPermission()
                     voice.cancelRecording()
                     recordingStatus.text = "Cancelled."
@@ -511,7 +504,7 @@ private class GuideEditor(
                     contentDescription = "Cancel recording step ${index + 1}"
                 }
             }
-            action("Remove step", Tone.TEXT) {
+            action("Remove step", Tone.DESTRUCTIVE) {
                 if (recordingStep != null) {
                     announcement.text = "Finish recording the step first."
                 } else {

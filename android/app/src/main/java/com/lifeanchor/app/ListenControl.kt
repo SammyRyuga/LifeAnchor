@@ -1,6 +1,7 @@
 package com.lifeanchor.app
 
-import android.widget.Button
+import android.os.Build
+import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
 
@@ -58,31 +59,54 @@ internal fun MainActivity.spokenAnswer(answer: Answer): String {
     return "${answer.message}. $attribution"
 }
 
-internal fun LinearLayout.listenControl(label: String, feedback: TextView, text: () -> String): Button {
-    val activity = context as MainActivity
-    feedback.minLines = maxOf(1, feedback.minLines)
-    var playing = false
-    var played = false
-    lateinit var control: Button
-    control = action(label) {
-        if (playing) {
-            activity.voice.stopPlayback()
-        } else {
-            val words = text().trim()
-            if (words.isBlank()) return@action
-            val language = speechLanguage(null, words, activity.store.language)
-            feedback.text = ""
-            activity.voice.speak(words, language, onState = { active ->
-                playing = active
-                played = played || active
-                control.text = if (active) "Stop speaking" else if (played) "Listen again" else label
-                if (control.isAttachedToWindow && active) feedback.text = "Speaking…"
-                else if (control.isAttachedToWindow) feedback.text = ""
-            }) { feedback.text = it }
+
+internal class ListenControl(
+    host: LinearLayout, private val label: String, private val language: Language?, private val text: () -> String,
+) {
+    private val activity = host.context as MainActivity
+    private var playing = false
+    private var played = false
+    val button = host.action(label) {
+        if (playing) activity.voice.stopPlayback() else play()
+    }.apply {
+        leadingIcon(R.drawable.ic_speaker)
+        if (resources.configuration.fontScale > 1.4f) minLines = 2
+    }
+    private val feedback = host.status().apply { visibility = View.GONE }
+
+    init {
+        button.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) = Unit
+            override fun onViewDetachedFromWindow(v: View) {
+                if (playing) activity.voice.stopPlayback()
+            }
+        })
+    }
+
+    fun play(preferred: Language? = null) {
+        val words = text().trim()
+        if (words.isBlank() || !button.isAttachedToWindow) return
+        feedback.visibility = View.GONE
+        val voiceLanguage = preferred ?: language ?: speechLanguage(null, words, activity.store.language)
+        activity.voice.speak(words, voiceLanguage, onState = ::renderPlayback) {
+            if (button.isAttachedToWindow) {
+                feedback.text = it
+                feedback.visibility = View.VISIBLE
+            }
         }
     }
-    control.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_speaker, 0, 0, 0)
-    control.compoundDrawablePadding = context.dp(8)
-    if (resources.configuration.fontScale > 1.4f) control.minLines = 2
-    return control
+
+    internal fun renderPlayback(active: Boolean) {
+        playing = active
+        played = played || active
+        button.text = when {
+            active -> "Stop speaking"
+            played -> "Listen again"
+            else -> label
+        }
+        if (Build.VERSION.SDK_INT >= 30) button.stateDescription = if (active) "Speaking" else null
+    }
 }
+
+internal fun LinearLayout.listenControl(label: String, language: Language? = null, text: () -> String): ListenControl =
+    ListenControl(this, label, language, text)

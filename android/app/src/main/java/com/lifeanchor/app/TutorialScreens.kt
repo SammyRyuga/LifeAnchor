@@ -43,7 +43,7 @@ internal fun MainActivity.renderTutorial(session: TutorialSession) {
                     if (index > 0) marginStart = dp(UiSpace.S)
                 }
         }
-        action("Skip tutorial", Tone.TEXT, ::finishTutorial)
+        action("Skip tutorial", Tone.SECONDARY, ::finishTutorial)
     }
     content.gap(16)
     when (step.screen) {
@@ -64,7 +64,7 @@ internal fun MainActivity.practiceQuestion() = openPanel("Practice answer") { di
     eyebrow("From an example memory")
     val answer = if (store.language == Language.HINDI) "चश्मा मेज़ पर है।" else "The example glasses are on the table."
     copy(answer)
-    listenControl("Listen", status()) { answer }
+    listenControl("Listen") { answer }
     action("Done", Tone.PRIMARY) { dialog.dismiss() }
 }
 
@@ -75,7 +75,7 @@ internal fun MainActivity.practiceMemory() = openPanel("Practice saving a memory
     action("Save practice memory", Tone.PRIMARY) {
         feedback.text = "Practice complete. Your own memories haven’t changed."
     }
-    action("Done", Tone.TEXT) { dialog.dismiss() }
+    action("Done", Tone.SECONDARY) { dialog.dismiss() }
 }
 
 internal fun MainActivity.practiceRoutine() = openPanel("Practice routine · Get ready") { dialog ->
@@ -83,8 +83,8 @@ internal fun MainActivity.practiceRoutine() = openPanel("Practice routine · Get
     action("Next routine step", Tone.PRIMARY) {
         instruction.text = "Step 2 of 2. Put on your shoes."
     }
-    listenControl("Repeat step", status()) { instruction.text.toString() }
-    action("Done", Tone.TEXT) { dialog.dismiss() }
+    listenControl("Repeat step") { instruction.text.toString() }
+    action("Done", Tone.SECONDARY) { dialog.dismiss() }
 }
 
 internal fun MainActivity.practiceFamilySharing() = openPanel("Practice Family sharing") { dialog ->

@@ -1,11 +1,21 @@
 # LifeAnchor changelog
 
-## 1.3.2 UI QA.3 · Approved development baseline
+## 1.3.3-ui-qa.1 · Approved development build
+
+- Move dictation feedback and transcript review beside the corresponding input. Add compact microphones to memory, activity, routine and family reply fields.
+- Keep playback state on the Listen control. Give secondary actions a visible outline and use rose for sign-out and destructive actions.
+- The owner approved the UI on a physical device. The QA build (13014) installs separately. [QA evidence and remaining checks](docs/ANDROID_FINAL_UI_POLISH.md)
+
+## 1.3.2 · Stable
+
+- Published as the public stable Android build (version code 7), with the layout and accessibility improvements from UI QA.3. [Release notes and downloads](https://github.com/SammyRyuga/LifeAnchor/releases/tag/v1.3.2)
+
+## 1.3.2 UI QA.3 · Development checkpoint
 
 - Retain the original solid offset shadows, outlines, mint selections, and light and dark palettes alongside improved typography, spacing, large-text layouts, onboarding and tutorial controls.
 - Place compact microphones beside the controls they apply to, and matching calendar and clock buttons beside date and time fields. Keep the existing pickers and the transcript review flow.
 - Organize Profile and Settings for easier navigation. Make the invitation dialog easier to scan and scroll, with the QR, send-code instructions, and a reachable Close button.
-- The owner approved the separately installed QA APK (13013). The latest public stable release is v1.3.0. [Verification and remaining physical checks](docs/ANDROID_VISUAL_IDENTITY.md)
+- The owner approved the separately installed QA APK (13013). At that checkpoint, the latest public stable release was v1.3.0. [Verification and remaining physical checks](docs/ANDROID_VISUAL_IDENTITY.md)
 
 ## 1.3.0 · Stable
 

@@ -52,19 +52,13 @@ fun MainActivity.renderConnectedSharing() {
             }
             val feedback = status()
             lateinit var signOut: Button
-            signOut = action("Sign out", Tone.TEXT) {
-                confirmAction(
-                    "Sign out of Family sharing?",
-                    "You’ll return to the phone profile. Log back in to open this account’s saved records and shared questions.",
-                    "Sign out", "Stay signed in",
-                ) {
-                    signOut.isEnabled = false
-                    feedback.text = "Signing out…"
-                    cloudWork(feedback, cloud::signOut) { result ->
-                        signOut.isEnabled = true
-                        result.onSuccess { resumeLocalSpace() }
-                            .onFailure { feedback.text = cloudFeedback(it) }
-                    }
+            signOut = familySignOutAction(this) {
+                signOut.isEnabled = false
+                feedback.text = "Signing out…"
+                cloudWork(feedback, cloud::signOut) { result ->
+                    signOut.isEnabled = true
+                    result.onSuccess { resumeLocalSpace() }
+                        .onFailure { feedback.text = cloudFeedback(it) }
                 }
             }
         } else {
@@ -79,7 +73,7 @@ fun MainActivity.renderConnectedSharing() {
                     if (!cloud.reconnectRequired) action("Create account") { navigate(Screen.SIGN_UP) }
                 }
                 val feedback = status()
-                if (cloud.reconnectRequired) action("Disconnect and use this phone", Tone.TEXT) {
+                if (cloud.reconnectRequired) action("Disconnect and use this phone", Tone.DESTRUCTIVE) {
                     feedback.text = "Disconnecting…"
                     cloudWork(feedback, cloud::signOut) { result ->
                         result.onSuccess { resumeLocalSpace() }.onFailure { feedback.text = cloudFeedback(it) }
@@ -89,6 +83,15 @@ fun MainActivity.renderConnectedSharing() {
         }
     }
 }
+
+internal fun MainActivity.familySignOutAction(host: LinearLayout, onSignOut: () -> Unit): Button =
+    host.action("Sign out", Tone.DESTRUCTIVE) {
+        confirmAction(
+            "Sign out of Family sharing?",
+            "You’ll return to the phone profile. Log back in to open this account’s saved records and shared questions.",
+            "Sign out", "Stay signed in", acceptTone = Tone.DESTRUCTIVE, onConfirm = onSignOut,
+        )
+    }
 
 internal fun LinearLayout.familyRole(role: CloudRole) {
     gap(8)
@@ -257,7 +260,7 @@ private fun MainActivity.openFamilySetup(code: String? = null) {
                     }
                 }
             }
-            retry = action("Try checking again", Tone.TEXT, ::checkInvitation)
+            retry = action("Try checking again", Tone.SECONDARY, ::checkInvitation)
             checkInvitation()
         }
         cancel = action("Cancel") { dialog.dismiss() }

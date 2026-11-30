@@ -140,7 +140,7 @@ fun MainActivity.renderSettings() {
                         val feedback = status()
                         action("Download English") { voice.downloadOfflineModel(Language.ENGLISH) { feedback.text = it } }
                         action("Download Hindi") { voice.downloadOfflineModel(Language.HINDI) { feedback.text = it } }
-                        action("Done", Tone.TEXT) { dialog.dismiss() }
+                        action("Done", Tone.SECONDARY) { dialog.dismiss() }
                     }
                 }
             }

@@ -45,6 +45,7 @@ enum class Palette(private val light: Int, private val night: Int, val accent: B
     yellow(0xFFFFDB75.toInt(), 0xFFFFDB75.toInt(), true),
     lavender(0xFFE9E0F9.toInt(), 0xFFCBBBE3.toInt(), true),
     blue(0xFFD9EEF5.toInt(), 0xFFB8DCE5.toInt(), true),
+    rose(0xFFF4DADD.toInt(), 0xFF4E353C.toInt()),
     onAccent(0xFF21271F.toInt(), 0xFF21271F.toInt()),
     border(0xFF21271F.toInt(), 0xFF8B9D88.toInt()),
     focus(0xFF1859A5.toInt(), 0xFFA4D4FF.toInt()),
