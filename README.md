@@ -8,7 +8,7 @@
 
 LifeAnchor is a voice-first, local-first Android companion for people experiencing everyday memory difficulties or early-stage dementia. Use it to remember details, check your day, and follow familiar routines on your own phone.
 
-[Official website](https://life-anchor.onrender.com/) · [Stable Android APK](https://github.com/SammyRyuga/LifeAnchor/releases/download/v1.3.2/LifeAnchor-1.3.2.apk) · [GitHub Releases](https://github.com/SammyRyuga/LifeAnchor/releases) · [Run locally with Docker](#quick-start-for-judges)
+[Official website](https://life-anchor.onrender.com/) · [Stable Android APK](https://github.com/SammyRyuga/LifeAnchor/releases/download/v1.3.3/LifeAnchor-1.3.3.apk) · [GitHub Releases](https://github.com/SammyRyuga/LifeAnchor/releases) · [Run locally with Docker](#quick-start-for-judges)
 
 [Product screens](#product-showcase) · [Demo walkthrough](#five-step-demo) · [Architecture](#architecture) · [Configuration](#environment-variables-and-api-keys) · [Engineering evidence](#engineering-evidence)
 
@@ -182,16 +182,16 @@ Live two-phone QR pairing and reply testing, stable physical upgrade and live-ac
 
 ## Android download and installation
 
-**Latest stable v1.3.2** · version code 7 · Android 8 (API 26) or later.
+**Latest stable v1.3.3** · version code 8 · Android 8 (API 26) or later.
 
-[Download the APK](https://github.com/SammyRyuga/LifeAnchor/releases/download/v1.3.2/LifeAnchor-1.3.2.apk) · [SHA-256 file](https://github.com/SammyRyuga/LifeAnchor/releases/download/v1.3.2/LifeAnchor-1.3.2.apk.sha256) · [Release notes](https://github.com/SammyRyuga/LifeAnchor/releases/tag/v1.3.2) · [Earlier releases](https://github.com/SammyRyuga/LifeAnchor/releases)
+[Download the APK](https://github.com/SammyRyuga/LifeAnchor/releases/download/v1.3.3/LifeAnchor-1.3.3.apk) · [SHA-256 file](https://github.com/SammyRyuga/LifeAnchor/releases/download/v1.3.3/LifeAnchor-1.3.3.apk.sha256) · [Release notes](https://github.com/SammyRyuga/LifeAnchor/releases/tag/v1.3.3) · [Earlier releases](https://github.com/SammyRyuga/LifeAnchor/releases)
 
 Save the APK and checksum file together. Verify the download before opening the APK on your phone.
 
 **Windows PowerShell**
 
 ```powershell
-$apk = 'LifeAnchor-1.3.2.apk'
+$apk = 'LifeAnchor-1.3.3.apk'
 $expected = ((Get-Content "$apk.sha256" -TotalCount 1) -split '\s+')[0]
 if ((Get-FileHash $apk -Algorithm SHA256).Hash -ne $expected) { throw 'Checksum mismatch' }
 'SHA-256 verified'
@@ -200,11 +200,11 @@ if ((Get-FileHash $apk -Algorithm SHA256).Hash -ne $expected) { throw 'Checksum 
 **macOS or Linux**
 
 ```sh
-shasum -a 256 -c LifeAnchor-1.3.2.apk.sha256    # macOS
-sha256sum -c LifeAnchor-1.3.2.apk.sha256       # Linux
+shasum -a 256 -c LifeAnchor-1.3.3.apk.sha256    # macOS
+sha256sum -c LifeAnchor-1.3.3.apk.sha256       # Linux
 ```
 
-Follow Android’s installer prompts. To keep your local records when upgrading, leave the existing stable app installed and choose **Update** if prompted. The v1.3.2 release notes record an in-place emulator upgrade from v1.3.0 with existing test data. QA.1 is a separate internal package. The planned stable v1.3.3 (8) follows the [release handoff](docs/WEB_RELEASE_HANDOFF.md).
+Open the APK on your phone and follow Android’s installer prompts. To upgrade from v1.3.2, leave the existing stable app installed and choose **Update** when prompted. The v1.3.3 release notes report that an in-place emulator upgrade from v1.3.2 preserved test records and started successfully offline. QA.1 installs as a separate internal package. [Previous v1.3.2 release notes](https://github.com/SammyRyuga/LifeAnchor/releases/tag/v1.3.2) · [Website release handoff](docs/WEB_RELEASE_HANDOFF.md)
 
 ## Pilot and roadmap
 
